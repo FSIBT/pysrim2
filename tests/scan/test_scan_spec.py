@@ -220,6 +220,35 @@ def test_yaml_round_trip_of_points_and_integer_ions(base, tmp_path):
     assert len(loaded.points()) == 2
 
 
+def test_a_reader_never_sees_a_half_written_scan_file(base, tmp_path):
+    """The app writes a run's scan.yaml and the scan writes it again while ``pysrim2 mcp`` may
+    read it: every read sees a whole file, and no temporary file is left behind."""
+    import threading
+
+    scan = Scan(base, grid={"ion.energy_keV": [10.0, 20.0, 30.0]})
+    path = tmp_path / "scan.yaml"
+    scan.to_yaml(path)
+    stop = threading.Event()
+
+    def write_again():
+        while not stop.is_set():
+            scan.to_yaml(path)
+
+    writer = threading.Thread(target=write_again)
+    writer.start()
+    try:
+        for _ in range(500):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except PermissionError:  # Windows: the file is being replaced at this moment
+                continue
+            assert yaml.safe_load(text)["scan"] == scan.to_dict()
+    finally:
+        stop.set()
+        writer.join(10)
+    assert [p.name for p in tmp_path.iterdir()] == ["scan.yaml"]
+
+
 def test_yaml_errors_name_the_dotted_key(base, tmp_path):
     spec = base.to_dict()
     path = tmp_path / "run.yaml"

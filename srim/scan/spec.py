@@ -438,7 +438,12 @@ class Scan:
 
         Python extractors are written as ``python:<module>:<name>`` (see
         :func:`srim.scan.extract.reference`).
+
+        The file is replaced as a whole, so a reader of a running scan's ``scan.yaml`` (the app,
+        ``pysrim2 mcp``, the web view) never sees it empty or half written.
         """
+        from srim.scan.batches import _write_atomic  # batches imports this module
+
         spec = self.base.to_dict()
         document = {
             "version": spec.pop("version"),
@@ -446,10 +451,8 @@ class Scan:
             "provenance": dict(provenance or {}),
             "scan": self.to_dict(),
         }
-        Path(path).write_text(
-            yaml.safe_dump(document, sort_keys=False, default_flow_style=False),
-            encoding="utf-8",
-        )
+        text = yaml.safe_dump(document, sort_keys=False, default_flow_style=False)
+        _write_atomic(path, lambda temporary: Path(temporary).write_text(text, encoding="utf-8"))
 
     @classmethod
     def from_yaml(cls, path):
