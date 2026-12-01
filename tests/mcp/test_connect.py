@@ -120,9 +120,16 @@ def test_an_unknown_client_is_rejected_by_the_snippet():
         connect.snippet("emacs", command_for(PLAIN_EXE))
 
 
-def test_pysrim2_command_uses_the_installed_executable(monkeypatch):
-    monkeypatch.setattr(connect.shutil, "which", lambda name: "/opt/x/bin/pysrim2")
-    assert connect.pysrim2_command() == ["/opt/x/bin/pysrim2", "mcp"]
+def test_pysrim2_command_uses_the_installed_executable(monkeypatch, tmp_path):
+    exe = tmp_path / "bin" / "pysrim2"  # absolute on every platform (a drive letter on Windows)
+    monkeypatch.setattr(connect.shutil, "which", lambda name: str(exe))
+    assert connect.pysrim2_command() == [str(exe), "mcp"]
+
+
+def test_pysrim2_command_makes_a_relative_executable_absolute(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(connect.shutil, "which", lambda name: "pysrim2")
+    assert connect.pysrim2_command() == [str(tmp_path / "pysrim2"), "mcp"]
 
 
 def test_pysrim2_command_falls_back_to_the_module(monkeypatch):

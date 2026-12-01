@@ -5,6 +5,10 @@ calls, and the server's choice of backend and retries.
 The app is a fake: a Unix socket in a short folder, served by a thread that speaks the socket
 protocol (:mod:`srim.mcp.protocol`) and answers each request with what the test says. No Qt, no
 SRIM, no network. Every wait is bounded.
+
+The fake is POSIX-only (Windows has no Unix sockets here), so the tests that use it skip on
+Windows. The client's Windows side, the named pipe, is tested against the real app's server in
+``tests/app/test_agent_server.py``.
 """
 
 import asyncio
@@ -190,6 +194,8 @@ def home(tmp_path, monkeypatch):
 @pytest.fixture
 def fake_app(folder):
     """Start fake apps; each is stopped at the end of the test."""
+    if os.name == "nt":
+        pytest.skip("the fake app is a Unix socket")
     apps: list[FakeApp] = []
 
     def make(answer=None, token=None, publish=True, reads=True):
