@@ -218,6 +218,40 @@ def test_delete_removes_a_finished_run(tmp_path, fast):
     assert not Path(folder).exists()
 
 
+def finished_run_whose_runner_lingers(tmp_path, monkeypatch, alive):
+    """A finished run, and a runner that ``alive()`` says is still there: the moment after the
+    scan_finished event, before the runner process has exited and closed runner.log."""
+    from srim.mcp import headless
+
+    b = boron_setup(HeadlessBackend(tmp_path))
+    b.save_setup("boron.yaml")
+    folder = b.start_run()["folder"]
+    wait_until(finished(b))
+    wait_until(lambda: not headless.runner_alive(folder))
+    monkeypatch.setattr(headless, "runner_alive", lambda target: alive())
+    return b, folder
+
+
+def test_delete_waits_for_the_runner_of_a_finished_run_to_exit(tmp_path, fast, monkeypatch):
+    answers = iter([True, True, True])
+    b, folder = finished_run_whose_runner_lingers(
+        tmp_path, monkeypatch, lambda: next(answers, False)
+    )
+    assert b.delete_run(folder)["deleted"] is True
+    assert next(answers, "used up") == "used up"  # it asked until the runner was gone
+    assert not Path(folder).exists()
+
+
+def test_delete_refuses_when_the_runner_does_not_exit(tmp_path, fast, monkeypatch):
+    from srim.mcp import headless
+
+    monkeypatch.setattr(headless, "RUNNER_EXIT_SECONDS", 0.2)
+    b, folder = finished_run_whose_runner_lingers(tmp_path, monkeypatch, lambda: True)
+    with pytest.raises(BackendError, match="has not exited yet"):
+        b.delete_run(folder)
+    assert Path(folder).is_dir()
+
+
 def test_delete_refuses_a_running_run(tmp_path, slow):
     b = boron_setup(HeadlessBackend(tmp_path))
     b.save_setup("boron.yaml")

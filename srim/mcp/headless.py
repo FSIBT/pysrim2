@@ -9,6 +9,7 @@ and redo need the app.
 
 import os
 import shutil
+import time
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
@@ -433,10 +434,30 @@ def delete_run_folder(target: Path, runs: Path) -> None:
             raise BackendError(f"cannot tell whether {target} is going: {error}") from error
         if status in LIVE_STATUSES:
             raise BackendError(f"the run in {target} is {status}: stop it first (control_run)")
+        _wait_for_runner_exit(target)
     try:
         shutil.rmtree(target)
     except OSError as error:
         raise BackendError(f"cannot delete {target}: {error}") from error
+
+
+#: how long a delete waits for the runner of a run that has ended to exit
+RUNNER_EXIT_SECONDS = 10.0
+
+
+def _wait_for_runner_exit(target: Path) -> None:
+    """Wait for the detached runner of an ended run to exit. A run reads as finished once its
+    ``scan_finished`` event is written, a moment before the runner exits and closes
+    ``runner.log``; Windows refuses to delete a file that is still open. Raises
+    :class:`BackendError` when the runner is still there after :data:`RUNNER_EXIT_SECONDS`.
+    An app run's pid is the app's, which is not waited for."""
+    if runner_backend(target) == "app":
+        return
+    deadline = time.monotonic() + RUNNER_EXIT_SECONDS
+    while runner_alive(target):
+        if time.monotonic() >= deadline:
+            raise BackendError(f"the runner of {target} has not exited yet: try again in a moment")
+        time.sleep(0.05)
 
 
 def _doctor_checks() -> list[dict]:
