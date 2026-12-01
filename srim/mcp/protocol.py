@@ -22,6 +22,7 @@ waits with ``select``; Windows polls the named pipe with ``PeekNamedPipe`` and r
 bytes are there, so neither leaves a read blocked on an app that has gone quiet.
 """
 
+import errno
 import json
 import os
 import select
@@ -201,20 +202,53 @@ def exception_for(error: dict) -> BackendError:
     return BackendError(message)
 
 
-class Stream:
-    """A connected byte stream to the app: ``read``, ``write``, ``wait_readable`` and ``close``."""
+#: Windows errors of a named pipe whose other end has gone: ERROR_BROKEN_PIPE,
+#: ERROR_NO_DATA (the pipe is being closed) and ERROR_PIPE_NOT_CONNECTED.
+_PIPE_GONE_WINERRORS = (109, 232, 233)
+#: what the C runtime turns them into on a file object: EINVAL (QLocalServer disconnects the
+#: pipe, and a read then fails with errno 22) and EPIPE
+_PIPE_GONE_ERRNOS = (errno.EINVAL, errno.EPIPE)
 
-    def __init__(self, handle, sock: socket.socket | None = None):
+
+def _pipe_gone(error: OSError) -> bool:
+    """Whether ``error``, from a named pipe, means the other end has closed it."""
+    return (
+        getattr(error, "winerror", None) in _PIPE_GONE_WINERRORS or error.errno in _PIPE_GONE_ERRNOS
+    )
+
+
+class Stream:
+    """A connected byte stream to the app: ``read``, ``write``, ``wait_readable`` and ``close``.
+
+    ``pipe`` is true for a Windows named pipe: a pipe the app has closed fails a read or write
+    with an ``OSError`` instead of reporting the end of the stream, so that error reads as the
+    end of the stream (``read``) or as ``BrokenPipeError`` (``write``).
+    """
+
+    def __init__(self, handle, sock: socket.socket | None = None, pipe: bool = False):
         self._handle = handle
         self._sock = sock
+        self._pipe = pipe
 
     def read(self, size: int) -> bytes:
         """Up to ``size`` bytes; ``b""`` at the end of the stream."""
-        return self._handle.read(size) or b""
+        try:
+            return self._handle.read(size) or b""
+        except OSError as error:
+            if self._pipe and _pipe_gone(error):
+                return b""
+            raise
 
     def write(self, data: bytes) -> int:
         """Write some of ``data``; the count written (the caller writes the rest)."""
-        return self._handle.write(data)
+        try:
+            return self._handle.write(data)
+        except BrokenPipeError:
+            raise
+        except OSError as error:
+            if self._pipe and _pipe_gone(error):
+                raise BrokenPipeError(errno.EPIPE, "the app closed the connection") from error
+            raise
 
     def set_write_timeout(self, seconds: float | None) -> None:
         """Limit how long one write may wait for the peer to take its bytes (None: no limit).
@@ -311,7 +345,7 @@ def socket_connect(name: str, timeout: float = 2.0) -> Stream:
     """
     if os.name == "nt":
         path = name if name.startswith("\\\\.\\pipe\\") else rf"\\.\pipe\{name}"
-        return Stream(open(path, "r+b", buffering=0))
+        return Stream(open(path, "r+b", buffering=0), pipe=True)
     if not socket_is_ours(name):
         raise PermissionError(f"{name} is not a socket of this user")
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

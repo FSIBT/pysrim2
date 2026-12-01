@@ -1,5 +1,6 @@
 """The app socket's protocol: JSON lines, limits, requests and replies (Qt-free)."""
 
+import errno
 import os
 import shutil
 import socket
@@ -17,6 +18,7 @@ from srim.mcp.protocol import (
     Channel,
     LineReader,
     ProtocolError,
+    Stream,
     check_hello,
     encode,
     error_reply,
@@ -446,3 +448,45 @@ def test_a_long_partial_line_is_not_scanned_again_on_each_read():
         assert reader._scanned == len(reader._buffer)  # only the new bytes were searched
     with pytest.raises(ProtocolError):  # the finished line is not JSON, found after all of it
         reader.feed(b"\n")
+
+
+class GonePipe:
+    """A file object for a named pipe whose other end has gone: every read and write fails
+    as it does on Windows once QLocalServer has disconnected the pipe."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def read(self, size):
+        raise self.error
+
+    def write(self, data):
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        OSError(errno.EINVAL, "Invalid argument"),
+        OSError(errno.EPIPE, "Broken pipe"),
+    ],
+)
+def test_a_closed_pipe_is_the_end_of_the_stream(error):
+    stream = Stream(GonePipe(error), pipe=True)
+    assert stream.read(10) == b""
+    with pytest.raises(ConnectionError, match="the connection closed"):
+        Channel(stream, timeout=None).receive()
+    with pytest.raises(BrokenPipeError):
+        stream.write(b"x")
+    with pytest.raises(ConnectionError):
+        Channel(stream).send({"id": 1})
+
+
+def test_a_socket_stream_keeps_its_errors():
+    stream = Stream(GonePipe(OSError(errno.EINVAL, "Invalid argument")))
+    with pytest.raises(OSError) as raised:
+        stream.read(10)
+    assert raised.value.errno == errno.EINVAL
+    with pytest.raises(OSError) as raised:
+        stream.write(b"x")
+    assert not isinstance(raised.value, ConnectionError)
