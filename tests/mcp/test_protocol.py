@@ -301,6 +301,24 @@ def test_deep_nesting_cannot_be_encoded():
         encode({"value": deep})
 
 
+def nested(depth):
+    """An object nested ``depth`` levels deep: the object itself and ``depth - 1`` lists."""
+    value = []
+    for _ in range(depth - 2):
+        value = [value]
+    return {"value": value}
+
+
+def test_the_depth_limit_is_the_same_on_both_sides():
+    line = encode(nested(protocol.MAX_DEPTH))
+    assert LineReader().feed(line) == [nested(protocol.MAX_DEPTH)]
+    with pytest.raises(ProtocolError, match="nested too deeply"):
+        encode(nested(protocol.MAX_DEPTH + 1))
+    too_deep = line.replace(b":[", b":[[", 1).replace(b"]}", b"]]}", 1)
+    with pytest.raises(ProtocolError, match="nested too deeply"):
+        LineReader().feed(too_deep)
+
+
 @pytest.mark.skipif(os.name == "nt", reason="the POSIX socket test")
 def test_a_receive_with_no_answer_times_out(short_dir):
     import time

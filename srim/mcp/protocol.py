@@ -41,6 +41,9 @@ MAX_TOKEN = 128
 #: how much is asked of the socket at a time
 CHUNK = 64 * 1024
 MAX_CLIENT = 200
+#: the deepest nesting of lists and objects in a message. Checked here, not left to
+#: ``RecursionError``: since Python 3.14 that depends on the C stack, so it differs by platform.
+MAX_DEPTH = 200
 ERROR_TYPES = ("NeedsApp", "BackendError")
 
 
@@ -59,8 +62,27 @@ def _reject_constant(name: str):
     raise ValueError(f"{name} is not allowed in JSON")
 
 
+def _too_deep(value: Any) -> bool:
+    """Whether ``value`` nests lists and objects deeper than :data:`MAX_DEPTH`. No recursion."""
+    stack = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, dict):
+            children = item.values()
+        elif isinstance(item, (list, tuple)):
+            children = item
+        else:
+            continue
+        if depth > MAX_DEPTH:
+            return True
+        stack.extend((child, depth + 1) for child in children)
+    return False
+
+
 def encode(message: dict, max_line: int = MAX_LINE) -> bytes:
     """``message`` as one JSON line, newline included. Raises :class:`ProtocolError`."""
+    if _too_deep(message):
+        raise ProtocolError("the message cannot be sent as JSON: it is nested too deeply")
     try:
         text = json.dumps(message, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError, RecursionError) as error:
@@ -114,6 +136,8 @@ class LineReader:
             value = json.loads(line.decode("utf-8"), parse_constant=_reject_constant)
         except (UnicodeDecodeError, ValueError, RecursionError):
             self._fail("a line is not JSON", messages)
+        if _too_deep(value):
+            self._fail("a line is nested too deeply", messages)
         if not isinstance(value, dict):
             self._fail("a line is not a JSON object", messages)
         return value
