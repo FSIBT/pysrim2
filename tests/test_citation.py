@@ -73,9 +73,37 @@ def test_every_git_author_is_listed():
 
     listed = {a["name"] for a in _load_pyproject()["project"]["authors"]}
 
-    authors = set(_git("log", "--format=%aN").splitlines())
-    trailers = _git("log", "--format=%(trailers:key=Co-authored-by,valueonly)").splitlines()
-    co_authors = {line.split(" <", 1)[0].strip() for line in trailers if line.strip()}
+    people = _git("log", "--format=%aN <%aE>").splitlines()
+    people += _git("log", "--format=%(trailers:key=Co-authored-by,valueonly)").splitlines()
+    names = {_person_name(line) for line in people if not _is_tool(line)}
 
-    missing = sorted((authors | co_authors) - listed - {""})
+    missing = sorted(names - listed - {""})
     assert missing == []
+
+
+#: commit authors and co-authors that are tools, not people: they are not cited
+TOOL_EMAILS = ("noreply@anthropic.com",)
+
+
+def _person_name(line):
+    """The name of ``Name <email>``."""
+    return line.split(" <", 1)[0].strip()
+
+
+def _is_tool(line):
+    """Whether ``Name <email>`` is a bot account (``dependabot[bot]``) or an AI assistant."""
+    email = line.rpartition("<")[2].rstrip(">").strip().lower()
+    return _person_name(line).endswith("[bot]") or email in TOOL_EMAILS
+
+
+@pytest.mark.parametrize(
+    ("line", "tool"),
+    [
+        ("dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>", True),
+        ("Claude Opus 5.5 <noreply@anthropic.com>", True),
+        ("Arun Persaud <apersaud@lbl.gov>", False),
+        ("Mirochill <200482516+Mirochill@users.noreply.github.com>", False),
+    ],
+)
+def test_bots_and_ai_assistants_are_not_authors(line, tool):
+    assert _is_tool(line) is tool
