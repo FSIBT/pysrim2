@@ -29,13 +29,17 @@ from mcp.types import ElicitResult, ErrorData, Implementation  # noqa: E402
 from test_headless_status import fake_checks, n15_backend  # noqa: E402
 from test_results import run_folder  # noqa: E402
 
+from srim.app.settings import AppSettings, save_settings  # noqa: E402
 from srim.mcp import server  # noqa: E402
 from srim.mcp.activity import ActivityLog, activity_path  # noqa: E402
 from srim.mcp.headless import HeadlessBackend  # noqa: E402
 
 READY = fake_checks({"name": "trim-exe", "ok": True, "detail": "ok", "fix": ""})
-#: a run of about two hours by the library's stand-in rate: over the 30 minute limit
-LONG = ["number_ions=100000000"]
+#: the agent's time limit in these tests (minutes), saved by ``long_setup``
+LIMIT_MINUTES = 1
+#: a run of a few minutes by the library's stand-in rate on 8 cores: over the 1 minute limit,
+#: and only 21 batches, so the fake run of it is quick on a slow machine too
+LONG = ["number_ions=2000000"]
 TIMEOUT = 60.0
 #: a stdio exchange that takes longer than this has hung
 STDIO_SECONDS = 60.0
@@ -56,8 +60,11 @@ def fast(monkeypatch):
 
 
 def long_setup(tmp_path, checks=READY):
-    """A saved N15 setup whose run is over the time limit."""
-    backend = n15_backend(tmp_path, checks=checks)
+    """A saved N15 setup whose run is over the time limit. The cores are fixed: the estimate
+    depends on them, and the test machine's count must not change the wording. The limit is
+    saved in the test's data directory, where the server reads it at each run request."""
+    save_settings(AppSettings(agent_max_minutes=LIMIT_MINUTES))
+    backend = n15_backend(tmp_path, checks=checks, cores=8)
     backend.set_values(LONG)
     backend.save_setup("n15.yaml")
     return backend
@@ -100,10 +107,13 @@ def error_text(result) -> str:
 def wait_finished(backend):
     deadline = time.monotonic() + TIMEOUT
     while time.monotonic() < deadline:
-        if backend.run_status()["status"] == "finished":
+        status = backend.run_status()["status"]
+        if status == "finished":
             return
+        if status in ("failed", "crashed", "stopped"):
+            raise AssertionError(f"the run ended {status}, not finished")
         time.sleep(0.1)
-    raise AssertionError("the run did not finish in time")
+    raise AssertionError(f"the run did not finish in time (it is {status})")
 
 
 def test_the_tools_are_listed(tmp_path):
@@ -177,7 +187,7 @@ def test_an_allowed_long_run_starts_after_the_user_says_yes(tmp_path, fast):
     )
     assert not result.is_error, result
     assert len(asked) == 1
-    assert "start the run" in asked[0] and "120 min" in asked[0]
+    assert "start the run" in asked[0] and f"(limit {LIMIT_MINUTES} min)" in asked[0]
     wait_finished(backend)
     assert backend.list_runs("n15.yaml")[0]["status"] == "finished"
 

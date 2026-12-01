@@ -22,7 +22,7 @@ from runners import fixture_runner  # noqa: E402
 
 from srim.app.approval_dialog import ApprovalQueue  # noqa: E402
 from srim.app.runs import ParallelChoice  # noqa: E402
-from srim.app.settings import AppSettings  # noqa: E402
+from srim.app.settings import AppSettings, save_settings  # noqa: E402
 from srim.app.window import MainWindow  # noqa: E402
 from srim.mcp import server  # noqa: E402
 from srim.mcp.app_client import AppLink  # noqa: E402
@@ -31,8 +31,11 @@ from srim.mcp.headless import HeadlessBackend  # noqa: E402
 #: the bound of any wait on the window or a run (milliseconds)
 TIMEOUT = 60_000
 READY = [{"name": "trim-exe", "ok": True, "detail": "ok", "fix": ""}]
-#: a run of about two hours by the library's stand-in rate: over the 30 minute limit
-LONG = "number_ions=100000000"
+#: the agent's time limit in these tests (minutes), saved by the ``srv`` fixture
+LIMIT_MINUTES = 1
+#: a run of a few minutes by the library's stand-in rate: over the 1 minute limit, and only 51
+#: batches, so the fake run of it finishes well within TIMEOUT on a slow machine too
+LONG = "number_ions=5000000"
 #: the N15 request of the spec: 40 keV N into 1 µm of Si
 N15 = {"symbol": "N", "mass_amu": 15.0001, "energy_keV": 40}
 SI_LAYER = [
@@ -92,7 +95,9 @@ def window(qtbot, monkeypatch, tmp_path):
 
 @pytest.fixture
 def srv(tmp_path):
-    """The MCP server: the app's connection, or headless when there is no app."""
+    """The MCP server: the app's connection, or headless when there is no app. Its time limit
+    for runs is saved in the test's data directory, where the server reads it at each request."""
+    save_settings(AppSettings(agent_max_minutes=LIMIT_MINUTES))
     headless = HeadlessBackend(tmp_path, checks=lambda: READY)
     return server.build_server(
         tmp_path, headless=headless, link=AppLink(cwd=tmp_path, retry_seconds=0.0)
