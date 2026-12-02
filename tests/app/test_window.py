@@ -1011,10 +1011,13 @@ def test_a_run_whose_point_folders_are_gone_cannot_save_its_results(
     import shutil
 
     from srim.app.runs import MISSING_OUTPUTS_TEXT
+    from srim.app.workers import wait_for_threads
 
     win, folder = a_run_of(qtbot, tmp_path, write_setup, boron_data)
     win.run.finished.emit(win.run.result)  # the window looks again: the points have outputs now
     assert win.save_results_action.isEnabled()
+    # the window reads the outputs again in a thread; Windows refuses to delete a file still open
+    wait_for_threads(10_000)
     shutil.rmtree(folder / "points")
     win.run.finished.emit(win.run.result)
     assert not win.save_results_action.isEnabled()
