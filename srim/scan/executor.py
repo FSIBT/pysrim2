@@ -433,7 +433,9 @@ def _worker_main(ident, tasks, results, runner, parent_pid):
             if task is None:
                 return
             index, batch, attempt, spec, out = task
-            began = time.monotonic()
+            # perf_counter: on Windows monotonic() moves in 15.6 ms steps, so a quick unit
+            # measured 0 s and gave no rate
+            began = time.perf_counter()
             try:
                 _run_point(RunSpec.from_dict(spec), out, runner)
             except BaseException as exc:  # reported; the parent decides on a retry
@@ -449,7 +451,7 @@ def _worker_main(ident, tasks, results, runner, parent_pid):
                     )
                 )
             else:
-                results.put(("done", ident, index, batch, attempt, time.monotonic() - began))
+                results.put(("done", ident, index, batch, attempt, time.perf_counter() - began))
     finally:
         _release_run_dir()
 
