@@ -1,0 +1,71 @@
+{
+  "label": "wow64-amd64",
+  "env": {
+    "machine": "x86_64",
+    "python": "3.13.18",
+    "wine": "wine-11.23",
+    "cpu": "Intel(R) Core(TM) i9-14900K"
+  },
+  "cases": {
+    "boron200": {
+      "seconds": [
+        5.6,
+        5.25,
+        5.3
+      ],
+      "best": 5.25,
+      "repeatable": true,
+      "fingerprint": {
+        "hashes": {
+          "RANGE_3D.txt": "7d770472067ea873",
+          "RANGE.txt": "f2cd864f72f8b43c",
+          "VACANCY.txt": "fcd5b3bcfa66a978",
+          "IONIZ.txt": "d5daf1b30410c504"
+        },
+        "mean_depth_A": 281.97663945578233,
+        "straggle_depth_A": 146.42908291401795,
+        "n_ions": 147
+      }
+    },
+    "boron2000": {
+      "seconds": [
+        17.38,
+        17.3,
+        17.29
+      ],
+      "best": 17.29,
+      "repeatable": true,
+      "fingerprint": {
+        "hashes": {
+          "RANGE_3D.txt": "24c298c8af0b8f16",
+          "RANGE.txt": "490bf8f7513ffcce",
+          "VACANCY.txt": "2c026b1ec71c0063",
+          "IONIZ.txt": "4524d94823bc3d27"
+        },
+        "mean_depth_A": 306.8370541409993,
+        "straggle_depth_A": 171.45901862829626,
+        "n_ions": 1461
+      }
+    },
+    "ni_cascade": {
+      "seconds": [
+        56.0,
+        56.46,
+        57.77
+      ],
+      "best": 56.0,
+      "repeatable": true,
+      "fingerprint": {
+        "hashes": {
+          "RANGE_3D.txt": "7d65e05367ac47c2",
+          "RANGE.txt": "e7f08edd428ea36e",
+          "VACANCY.txt": "d195e2564f21a452",
+          "IONIZ.txt": "589e5ce53ada7a64"
+        },
+        "mean_depth_A": 1560.0843,
+        "straggle_depth_A": 616.0410342446697,
+        "n_ions": 100
+      }
+    }
+  }
+}
