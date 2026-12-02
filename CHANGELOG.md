@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-01
+
 ### Changed
 
 - run.yaml files now carry a `major.minor` schema version — `1` for plain runs, `"1.1"` for files using azimuth, position, beam, distributions or a scan section — and pysrim2 refuses files from a newer schema with a clear message. pysrim2 0.9 to 0.13 cannot read a `"1.1"` file (they stop with `spec.version must be an integer`), so scans, `scan.yaml`, per-point run files of a distributed beam and files using azimuth, position, beam or distributions need pysrim2 0.14.0 or newer. To share one with 0.9 to 0.13, change the line to `version: 1` by hand; they accept it with those features.
@@ -343,7 +345,8 @@ Changes since pysrim 0.5.10. See
 
 Versions up to and including 0.5.10 were released as `pysrim` by Chris Ostrouchov.
 
-[Unreleased]: https://github.com/FSIBT/pysrim2/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/FSIBT/pysrim2/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/FSIBT/pysrim2/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/FSIBT/pysrim2/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/FSIBT/pysrim2/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/FSIBT/pysrim2/compare/v0.11.0...v0.12.0
