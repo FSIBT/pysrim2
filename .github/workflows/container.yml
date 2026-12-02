@@ -17,9 +17,19 @@ env:
   IMAGE: ghcr.io/fsibt/pysrim2
 
 jobs:
+  # One image per architecture, each built and tested on a runner of its own CPU
+  # (amd64: Debian wine; arm64: Hangover wine with Box64, see the Dockerfile).
   build:
-    name: build and test image
-    runs-on: ubuntu-latest
+    name: build and test image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - name: Check out the repository
@@ -34,11 +44,11 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           load: true
           tags: pysrim2:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=min
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=min,scope=${{ matrix.arch }}
 
       - name: pysrim2 doctor
         run: docker run --rm --security-opt seccomp=srim/data/seccomp-docker.json pysrim2:ci pysrim2 doctor
@@ -67,22 +77,31 @@ jobs:
       - name: Run the SRIM tests inside the image
         run: >
           mkdir -m 777 "$RUNNER_TEMP/out" && docker run --rm --security-opt seccomp=srim/data/seccomp-docker.json -v "$RUNNER_TEMP/out:/out" -v "$PWD/tests:/tests-src:ro" -v "$PWD/examples:/examples-src:ro"
-          -e PYTHONDONTWRITEBYTECODE=1 -e PYSRIM2_REPRO_LABEL=container -e PYSRIM2_REPRO_OUT=/out/repro-digest.txt -w /data pysrim2:ci
+          -e PYTHONDONTWRITEBYTECODE=1 -e PYSRIM2_REPRO_LABEL=container-${{ matrix.arch }} -e PYSRIM2_REPRO_OUT=/out/repro-digest.txt -w /data pysrim2:ci
           sh -c 'cp -r /tests-src /data/tests && cp -r /examples-src /data/examples && pytest -m srim -p no:cacheprovider tests/integration'
 
       - name: Upload the reproducibility digest
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: repro-container
+          name: repro-container-${{ matrix.arch }}
           path: ${{ runner.temp }}/out/repro-digest.txt
           if-no-files-found: warn
 
+  # Each architecture is pushed by digest from its own runner; the merge job then
+  # puts both under the tags, so a pull picks the image for the host's CPU.
   publish:
-    name: publish image
+    name: publish image (${{ matrix.arch }})
     needs: build
     if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -92,6 +111,61 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+
+      - name: Keep the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir -p "$RUNNER_TEMP/digests" && touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload the digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    name: tag the multi-arch image
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download the digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -114,12 +188,13 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
           # latest is added for tags only (flavor default)
 
-      - name: Build and push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
+      - name: Create the tags (amd64 + arm64)
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          args=()
+          for tag in $TAGS; do args+=(-t "$tag"); done
+          for digest in *; do args+=("$IMAGE@sha256:$digest"); done
+          docker buildx imagetools create "${args[@]}"
+          docker buildx imagetools inspect "$(echo "$TAGS" | head -n1)"

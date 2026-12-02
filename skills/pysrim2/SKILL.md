@@ -36,7 +36,7 @@ part of the PyPI package.
 
 ## 2. Container route (no native SRIM)
 
-The image `ghcr.io/fsibt/pysrim2` (linux/amd64) has pysrim2, SRIM and wine. Prefer Podman:
+The image `ghcr.io/fsibt/pysrim2` (linux/amd64 and linux/arm64) has pysrim2, SRIM and wine. Prefer Podman:
 
 ```bash
 podman run --rm --userns=keep-id:uid=1000,gid=1000 -v "$PWD:/data:Z" ghcr.io/fsibt/pysrim2:<tag> python /data/run.py
@@ -49,7 +49,7 @@ podman run --rm --userns=keep-id:uid=1000,gid=1000 -v "$PWD:/data:Z" ghcr.io/fsi
 - Never pass `-u`: the image's own non-root user owns what it needs.
 - `/data` is the working directory. SRIM writes its raw output inside the container, so have
   the script copy what you need under `/data` (the example does this into `output/`).
-- Apple silicon runs the amd64 image under emulation; expect it to be several times slower.
+- Apple silicon and ARM Linux get the arm64 image (wine with Box64), which is much faster than the amd64 one under emulation.
 
 ## 3. Building and running a calculation
 

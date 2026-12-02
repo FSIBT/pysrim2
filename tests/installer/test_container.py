@@ -10,15 +10,16 @@ from srim.installer import container, steps
 class FakeRun:
     """Stands in for subprocess.run; ``results`` maps argv tuples to return codes."""
 
-    def __init__(self, results=None, default=0):
+    def __init__(self, results=None, default=0, stdout=None):
         self.results = results or {}
         self.default = default
+        self.stdout = stdout or {}
         self.calls = []
 
     def __call__(self, cmd, **kwargs):
         self.calls.append(list(cmd))
         code = self.results.get(tuple(cmd), self.default)
-        return subprocess.CompletedProcess(cmd, code, "", "")
+        return subprocess.CompletedProcess(cmd, code, self.stdout.get(tuple(cmd), ""), "")
 
 
 def installed(monkeypatch, *names):
@@ -97,6 +98,61 @@ def test_pull_image_command(monkeypatch):
     assert run.calls == [
         ["podman", "pull", "--platform", "linux/amd64", "ghcr.io/fsibt/pysrim2:0.7.0"]
     ]
+
+
+def test_pull_image_command_on_arm64_host(monkeypatch):
+    monkeypatch.setattr(container, "host_is_arm64", lambda: True)
+    run = FakeRun()
+    monkeypatch.setattr(container.subprocess, "run", run)
+    container.pull_image("docker", "main")
+    assert run.calls == [
+        ["docker", "pull", "--platform", "linux/arm64", "ghcr.io/fsibt/pysrim2:main"]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("arm64", "override", "expected"),
+    [
+        (False, None, "linux/amd64"),
+        (True, None, "linux/arm64"),
+        (True, "linux/amd64", "linux/amd64"),
+        (False, "linux/arm64", "linux/arm64"),
+    ],
+)
+def test_image_platform(monkeypatch, arm64, override, expected):
+    monkeypatch.setattr(container, "host_is_arm64", lambda: arm64)
+    if override:
+        monkeypatch.setenv("PYSRIM2_IMAGE_PLATFORM", override)
+    assert container.image_platform() == expected
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "sysctl", "expected"),
+    [
+        ("darwin", "arm64", "", True),
+        ("darwin", "x86_64", "1", True),  # Python running under Rosetta on an M-series Mac
+        ("darwin", "x86_64", "0", False),  # Intel Mac
+        ("darwin", "x86_64", "", False),
+        ("linux", "aarch64", "", True),
+        ("linux", "x86_64", "", False),
+        ("win32", "ARM64", "", True),
+        ("win32", "AMD64", "", False),
+    ],
+)
+def test_host_is_arm64(monkeypatch, system, machine, sysctl, expected):
+    monkeypatch.setattr(container.sys, "platform", system)
+    monkeypatch.setattr(container.platform, "machine", lambda: machine)
+    run = FakeRun(stdout={("sysctl", "-n", "hw.optional.arm64"): sysctl})
+    monkeypatch.setattr(container.subprocess, "run", run)
+    assert container._host_is_arm64() is expected
+
+
+@pytest.mark.parametrize(("arch", "present"), [("amd64", True), ("arm64", False), ("", False)])
+def test_image_present_checks_the_architecture(monkeypatch, arch, present):
+    inspect = ("docker", "image", "inspect", "--format", "{{.Architecture}}")
+    inspect += ("ghcr.io/fsibt/pysrim2:main",)
+    monkeypatch.setattr(container.subprocess, "run", FakeRun(stdout={inspect: arch + "\n"}))
+    assert container.image_present("docker", "main") is present
 
 
 def test_pull_failure_explains(monkeypatch):
@@ -218,10 +274,12 @@ def test_image_step_check(monkeypatch):
     monkeypatch.setattr(container, "find_runtime", lambda: None)
     assert not image.check()
     monkeypatch.setattr(container, "find_runtime", lambda: "podman")
-    run = FakeRun({("podman", "image", "inspect", "ghcr.io/fsibt/pysrim2:0.7.0"): 1})
+    inspect = ("podman", "image", "inspect", "--format", "{{.Architecture}}")
+    inspect += ("ghcr.io/fsibt/pysrim2:0.7.0",)
+    run = FakeRun({inspect: 1})
     monkeypatch.setattr(container.subprocess, "run", run)
     assert not image.check()
-    monkeypatch.setattr(container.subprocess, "run", FakeRun())
+    monkeypatch.setattr(container.subprocess, "run", FakeRun(stdout={inspect: "amd64\n"}))
     assert image.check()
     assert image.commands() == ["podman pull --platform linux/amd64 ghcr.io/fsibt/pysrim2:0.7.0"]
 

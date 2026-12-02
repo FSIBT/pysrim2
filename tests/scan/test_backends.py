@@ -584,3 +584,10 @@ def test_seeds_in_the_container_match_the_derivation(tmp_path, fake_runtime):
     result = run_container(tmp_path, workers=1)
     expected = [str(derive_seed(7, int(p.id[:15], 16))) for p in scan.points()]
     assert result.table["seeds"].tolist() == expected
+
+
+@pytest.mark.parametrize(("arm64", "platform"), [(False, "linux/amd64"), (True, "linux/arm64")])
+def test_container_runner_uses_the_hosts_image_platform(monkeypatch, tmp_path, arm64, platform):
+    monkeypatch.setattr(container_module, "host_is_arm64", lambda: arm64)
+    command = ContainerRunner("podman", "img:tag").command("unit", tmp_path)
+    assert command[command.index("--platform") + 1] == platform

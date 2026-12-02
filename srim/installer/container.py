@@ -1,16 +1,20 @@
 """Find a container runtime and pull the pysrim2 image.
 
 Podman is preferred; Docker is used when it is already there. pysrim2 never
-installs Docker Desktop. The image is ``linux/amd64`` only.
+installs Docker Desktop. The image is published for ``linux/amd64`` and
+``linux/arm64``; an arm64 host (an Apple M-series Mac, an ARM Linux machine)
+uses the arm64 one, which runs SRIM much faster than amd64 under emulation.
 """
 
 import contextlib
 import functools
 import importlib.resources
 import os
+import platform
 import re
 import shutil
 import subprocess
+import sys
 import uuid
 from pathlib import Path
 
@@ -21,7 +25,6 @@ from srim.installer.wine import distro_ids
 from srim.paths import data_dir
 
 IMAGE = "ghcr.io/fsibt/pysrim2"
-PLATFORM = "linux/amd64"
 RUNTIMES = ("podman", "docker")
 SECCOMP_PROFILE = "seccomp-docker.json"
 PODMAN_DOCS = "https://podman.io/docs/installation"
@@ -86,6 +89,40 @@ def start_hint(runtime: str) -> str:
     return "start Docker Desktop"
 
 
+def _host_is_arm64() -> bool:
+    """Return whether this machine's CPU is arm64.
+
+    On macOS this is also true for a Python that runs under Rosetta (its
+    ``platform.machine()`` says ``x86_64``): ``hw.optional.arm64`` tells.
+    """
+    if platform.machine().lower() in ("arm64", "aarch64"):
+        return True
+    if sys.platform != "darwin":
+        return False
+    try:
+        result = subprocess.run(
+            ["sysctl", "-n", "hw.optional.arm64"],
+            capture_output=True,
+            text=True,
+            timeout=INFO_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == "1"
+
+
+host_is_arm64 = functools.cache(_host_is_arm64)
+
+
+def image_platform() -> str:
+    """Return the image platform to pull and run: ``$PYSRIM2_IMAGE_PLATFORM`` if set, else
+    ``linux/arm64`` on an arm64 host and ``linux/amd64`` elsewhere."""
+    override = os.environ.get("PYSRIM2_IMAGE_PLATFORM", "").strip()
+    if override:
+        return override
+    return "linux/arm64" if host_is_arm64() else "linux/amd64"
+
+
 def image_tag() -> str:
     """Return the image tag for this pysrim2: its version if a release, else ``main``."""
     version = srim.__version__
@@ -97,7 +134,7 @@ def image_ref(tag: str) -> str:
 
 
 def pull_command(runtime: str, tag: str) -> list[str]:
-    return [runtime, "pull", "--platform", PLATFORM, image_ref(tag)]
+    return [runtime, "pull", "--platform", image_platform(), image_ref(tag)]
 
 
 def pull_image(runtime: str, tag: str) -> None:
@@ -115,16 +152,19 @@ def pull_image(runtime: str, tag: str) -> None:
 
 
 def image_present(runtime: str, tag: str) -> bool:
+    """Return whether the image is there for this host's platform (an amd64 copy pulled
+    before the arm64 image existed does not count on an arm64 host)."""
     try:
         result = subprocess.run(
-            [runtime, "image", "inspect", image_ref(tag)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            [runtime, "image", "inspect", "--format", "{{.Architecture}}", image_ref(tag)],
+            capture_output=True,
+            text=True,
             timeout=INSPECT_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.SubprocessError):
         return False
-    return result.returncode == 0
+    wanted = image_platform().rpartition("/")[2]
+    return result.returncode == 0 and result.stdout.strip() == wanted
 
 
 def runtime_install_commands(os_release: Path = Path("/etc/os-release")) -> list[str]:

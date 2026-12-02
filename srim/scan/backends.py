@@ -49,7 +49,7 @@ from pathlib import Path
 
 import yaml
 
-from ..installer.container import PLATFORM, seccomp_profile_path
+from ..installer.container import image_platform, seccomp_profile_path
 from ..output import Results
 from ..rundir import remove_tree
 from ..spec import RunSpec, SpecError
@@ -231,6 +231,8 @@ class ContainerRunner:
     def __init__(self, runtime: str, image: str):
         self.runtime = runtime
         self.image = image
+        #: the image platform for this host (resolved once, here in the parent)
+        self.platform = image_platform()
         #: Docker's seccomp profile file (resolved once, here in the parent), else None
         self.seccomp = str(seccomp_profile_path()) if self._is_docker() else None
 
@@ -271,7 +273,7 @@ class ContainerRunner:
     def command(self, name: str, job: Path) -> list[str]:
         """The runtime's command line for one unit (``name`` names the container)."""
         mount = f"{job}:{CONTAINER_JOB}"
-        # the image is amd64 (run it under emulation on other hosts); SRIM needs no network
+        # the image for this host's CPU (amd64 or arm64); SRIM needs no network
         run = [
             self._executable(),
             "run",
@@ -279,7 +281,7 @@ class ContainerRunner:
             "--name",
             name,
             "--platform",
-            PLATFORM,
+            self.platform,
             "--network=none",
         ]
         if self._is_docker():

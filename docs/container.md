@@ -1,8 +1,14 @@
 # Container
 
 The image `ghcr.io/fsibt/pysrim2` contains pysrim2, SRIM-2013 and wine, so
-SRIM runs the same on macOS, Windows and Linux. It is `linux/amd64` only
-(Apple silicon runs it under emulation, which is slower). SRIM © SRIM.com
+SRIM runs the same on macOS, Windows and Linux. It is published for
+`linux/amd64` and `linux/arm64`, and a pull picks the one for your CPU. The arm64
+image (for Apple M-series Macs and ARM Linux machines) uses
+[Hangover](https://github.com/AndreRH/hangover)'s wine with Box64, which emulates
+only SRIM's own 32-bit x86 code. On an M4 Pro it runs SRIM about twice as fast as
+the amd64 image under emulation, with the same results. pysrim2 pulls and runs the
+arm64 image on an arm64 host; set `PYSRIM2_IMAGE_PLATFORM=linux/amd64` to use the
+amd64 one instead. SRIM © SRIM.com
 (James F. Ziegler) — free for non-commercial use only; `LEGAL.rtf` is in the
 image at `/opt/srim/Data/LEGAL.rtf`.
 
