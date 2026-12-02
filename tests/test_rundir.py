@@ -482,6 +482,8 @@ def test_launch_env_and_failure_cleanup_use_the_run_prefix(tmp_path, monkeypatch
         raise subprocess.CalledProcessError(1, cmd)
 
     monkeypatch.setattr(subprocess, "check_call", fail)
+    # Under wine the child runs through _run_wine; never start a real wine here.
+    monkeypatch.setattr(srim_module, "_run_wine", lambda cmd, env, cwd, timeout=None: fail(cmd))
     monkeypatch.setattr(srim_module, "_launch_command", lambda exe: ["wine", exe])
     with pytest.raises(subprocess.CalledProcessError):
         srim_module._run_srim("TRIM.exe", tmp_path / "mine")
