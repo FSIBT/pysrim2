@@ -11,7 +11,7 @@ of a point differ.
 import os
 import shutil
 import threading
-import time
+import uuid
 from pathlib import Path
 
 import numpy as np
@@ -74,9 +74,11 @@ def beam_base(*, mode="binned", bins=None, energy=None):
 
 
 def recording_runner(spec):
-    """Stands in for SRIM: records the spec (inline, so histograms are complete)."""
+    """Stands in for SRIM: records the spec (inline, so histograms are complete). The files have
+    unique names: on Windows time.monotonic_ns() moves in 15.6 ms steps, so two quick runs of one
+    worker would share a name and one record would be lost."""
     directory = Path(os.environ[SPEC_DIR_VAR])
-    name = f"{os.getpid()}-{time.monotonic_ns()}.yaml"
+    name = f"{os.getpid()}-{uuid.uuid4().hex}.yaml"
     (directory / name).write_text(
         yaml.safe_dump(spec.to_dict(inline=True), sort_keys=True), encoding="utf-8"
     )
@@ -106,7 +108,7 @@ def scale_ioniz(path: Path, factor: float) -> None:
 def record(spec):
     """Write the spec of a run into its own file under the spec directory."""
     directory = Path(os.environ[SPEC_DIR_VAR])
-    name = f"{os.getpid()}-{time.monotonic_ns()}.yaml"
+    name = f"{os.getpid()}-{uuid.uuid4().hex}.yaml"
     (directory / name).write_text(
         yaml.safe_dump(spec.to_dict(inline=True), sort_keys=True), encoding="utf-8"
     )
@@ -123,9 +125,7 @@ def scaled_runner(spec):
     spec, so a test can count the runs that were really computed."""
     record(spec)
     energy = spec.to_dict()["ion"]["energy_keV"]
-    directory = (
-        Path(os.environ[SPEC_DIR_VAR]).parent / "work" / f"{os.getpid()}-{time.monotonic_ns()}"
-    )
+    directory = Path(os.environ[SPEC_DIR_VAR]).parent / "work" / f"{os.getpid()}-{uuid.uuid4().hex}"
     shutil.copytree(FIXTURE, directory)
     scale_ioniz(directory / "IONIZ.txt", float(energy) / 10.0)
     return Results(str(directory))
