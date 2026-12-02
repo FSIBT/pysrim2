@@ -49,7 +49,73 @@ if TYPE_CHECKING:  # srim.beam imports this module, so its types are only named 
     from .beam.shapes import Shape
     from .beam.spec import BeamOptions, PositionSpec
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 1  # in-memory major version (RunSpec.version); part of spec_hash
+
+#: newest run.yaml schema (major, minor) this pysrim2 reads and writes
+SCHEMA: tuple[int, int] = (1, 1)
+#: schema minor versions after 1.0 -> the features each one added
+SCHEMA_FEATURES: dict[tuple[int, int], tuple[str, ...]] = {
+    (1, 1): ("ion.azimuth_deg", "ion.position", "beam", "distributions", "scan"),
+}
+_SCHEMA_RE = re.compile(r"^(\d+)(?:\.(\d+))?$")
+
+
+def parse_schema(value, where: str = "version") -> tuple[int, int]:
+    """``(major, minor)`` from a run.yaml ``version`` value. Raises :class:`SpecError`.
+
+    A version newer than :data:`SCHEMA` is refused.
+    """
+    if isinstance(value, int) and not isinstance(value, bool):
+        parsed = (value, 0)
+    elif isinstance(value, str) and (m := _SCHEMA_RE.match(value.strip())):
+        parsed = (int(m.group(1)), int(m.group(2) or 0))
+    elif isinstance(value, float):
+        raise SpecError(
+            f'{where}: write the version quoted, e.g. version: "1.1" (quote it), got {value!r}'
+        )
+    else:
+        raise SpecError(f'{where} must be a version like 1 or "1.1", got {value!r}')
+    if parsed[0] < 1:
+        raise SpecError(f"{where} must be at least 1, got {value!r}")
+    if parsed > SCHEMA:
+        from . import __version__
+
+        raise SpecError(
+            f"{where}: this file needs schema {parsed[0]}.{parsed[1]}; this pysrim2 "
+            f"({__version__}) reads up to {SCHEMA[0]}.{SCHEMA[1]} \u2014 upgrade pysrim2"
+        )
+    return parsed
+
+
+def _has_distribution(spec, scan):
+    return any(isinstance(spec.get("ion", {}).get(name), dict) for name in _SHAPED)
+
+
+_FEATURE_DETECTORS = {
+    "ion.azimuth_deg": lambda spec, scan: "azimuth_deg" in spec.get("ion", {}),
+    "ion.position": lambda spec, scan: "position" in spec.get("ion", {}),
+    "beam": lambda spec, scan: "beam" in spec,
+    "distributions": _has_distribution,
+    "scan": lambda spec, scan: bool(scan),
+}
+
+
+def required_schema(spec: dict, scan: bool = False) -> tuple[int, int]:
+    """Lowest schema that can express ``spec`` (a :meth:`RunSpec.to_dict` result).
+
+    ``scan`` says a ``scan:`` section goes with it.
+    """
+    needed = (1, 0)
+    for version, features in SCHEMA_FEATURES.items():
+        if version > needed and any(_FEATURE_DETECTORS[f](spec, scan) for f in features):
+            needed = version
+    return needed
+
+
+def schema_text(version: tuple[int, int]) -> "int | str":
+    """The ``version:`` value to write: ``1`` for (1, 0), else ``"major.minor"``."""
+    return version[0] if version[1] == 0 else f"{version[0]}.{version[1]}"
+
 
 #: TRIMSettings keys allowed in ``settings`` -> (type, default)
 SETTINGS_SCHEMA = {
@@ -108,7 +174,7 @@ _LAYER = {
     "elements": list,
 }
 _TOP = {
-    "version": int,
+    "version": object,
     "ion": dict,
     "target": list,
     "settings": dict,
@@ -331,8 +397,9 @@ class RunSpec:
         """
         self.validate(base_dir=Path(path).parent)
         spec = self.to_dict()
+        spec.pop("version")
         document = {
-            "version": spec.pop("version"),
+            "version": schema_text(required_schema(spec)),
             "spec": spec,
             "provenance": dict(provenance or {}),
         }
@@ -516,9 +583,8 @@ def _build(data, prefix="", base_dir=None):
     _require(data, "", prefix)
     top = {k: v for k, v in data.items() if k not in ("ion", "target", "settings", "beam")}
     top = _typed(top, _TOP, prefix)
-    version = top.get("version", SCHEMA_VERSION)
-    if version != SCHEMA_VERSION:
-        raise SpecError(f"{prefix}version {version} is not supported (this is version 1)")
+    parse_schema(top.get("version", SCHEMA_VERSION), f"{prefix}version")
+    version = SCHEMA_VERSION
 
     p = f"{prefix}ion."
     ion_raw = dict(_mapping(data["ion"], f"{prefix}ion"))

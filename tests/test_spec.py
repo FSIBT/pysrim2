@@ -241,7 +241,7 @@ DELETE = object()
         ("settings.ranges", "yes", "settings.ranges must be an integer"),
         ("settings.random_seed", 5, "unknown key 'settings.random_seed'"),
         ("target", "Au", "target must be a list"),
-        ("version", 2, "version 2 is not supported"),
+        ("version", 2, "needs schema 2.0"),
         ("seed", -3, "seed must be >= 0"),
         ("colour", 1, "unknown key 'colour'"),
     ],
