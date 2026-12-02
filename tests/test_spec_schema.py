@@ -145,3 +145,16 @@ def test_write_read_write_identical(tmp_path):
     RunSpec.from_dict(with_ion(azimuth_deg=5.0)).to_yaml(a)
     RunSpec.from_yaml(a).to_yaml(b)
     assert a.read_text() == b.read_text()
+
+
+def test_override_version_1():
+    assert RunSpec.from_dict(plain()).with_overrides(["version=1"]).version == 1
+
+
+def test_override_version_quoted_minor():
+    assert RunSpec.from_dict(plain()).with_overrides(["version=1.1"]).version == 1
+
+
+def test_override_version_newer():
+    with pytest.raises(SpecError, match="needs schema 2.0"):
+        RunSpec.from_dict(plain()).with_overrides(["version=2"])

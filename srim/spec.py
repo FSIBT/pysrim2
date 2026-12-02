@@ -844,7 +844,7 @@ def _assign_quantity(container, key, rest, raw, dotted, where):
 def _convert(raw, kind, key):
     if kind in (dict, list):
         raise SpecError(f"{key} is a {kind.__name__}; set one of its keys")
-    if kind is str:
+    if kind in (str, object):  # object: a version, read by parse_schema
         return raw
     text = raw.strip()
     try:
