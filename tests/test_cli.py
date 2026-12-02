@@ -1,12 +1,25 @@
 import json
+from pathlib import Path
 
 import pytest
 
 import srim
 from srim import cli
-from srim.installer import steps
+from srim.installer import skill, steps
 from srim.installer.steps import Step
 from srim.installer.wine import WineStatus
+
+
+@pytest.fixture(autouse=True)
+def no_installed_skill(monkeypatch, tmp_path_factory):
+    """The doctor reports the agent skill in the home folder and the working directory: a
+    test must not depend on whether the person running it has the skill installed."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setattr(Path, "home", lambda: home)
+    targets = skill.skill_targets
+    monkeypatch.setattr(
+        skill, "skill_targets", lambda agent, scope, cwd: targets(agent, scope, home / "project")
+    )
 
 
 class Recorder:
