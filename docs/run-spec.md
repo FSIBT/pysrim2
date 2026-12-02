@@ -53,15 +53,15 @@ that uses 1.1 features still loads.
 A file from a newer schema is refused:
 
 ```
-version: this file needs schema 1.2; this pysrim2 (0.13.0) reads up to 1.1 — upgrade pysrim2
+version: this file needs schema 1.2; this pysrim2 (0.14.0) reads up to 1.1 — upgrade pysrim2
 ```
 
 pysrim2 0.9 to 0.13 cannot read a `"1.1"` file, even though they understand its
 features: they need an integer and stop with `spec.version must be an integer`.
-The next release reads them. To share such a file with 0.9 to 0.13, change the
+pysrim2 0.14.0 and newer read them. To share such a file with 0.9 to 0.13, change the
 line to `version: 1` by hand; those versions accept `version: 1` with these features.
 
-Every pysrim2 from the next release on reads all older 1.x files. A 2.0 would be converted on load.
+Every pysrim2 from 0.14.0 on reads all older 1.x files. A 2.0 would be converted on load.
 
 Contributors: adding a key to the schema needs a new minor version (see
 `test_accepted_keys_snapshot` in `tests/test_spec_schema.py`).

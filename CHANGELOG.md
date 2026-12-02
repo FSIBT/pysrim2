@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- run.yaml files now carry a `major.minor` schema version — `1` for plain runs, `"1.1"` for files using azimuth, position, beam, distributions or a scan section — and pysrim2 refuses files from a newer schema with a clear message. pysrim2 0.9 to 0.13 cannot read a `"1.1"` file (they stop with `spec.version must be an integer`), so scans, `scan.yaml`, per-point run files of a distributed beam and files using azimuth, position, beam or distributions need this release or newer. To share one with 0.9 to 0.13, change the line to `version: 1` by hand; they accept it with those features.
+- run.yaml files now carry a `major.minor` schema version — `1` for plain runs, `"1.1"` for files using azimuth, position, beam, distributions or a scan section — and pysrim2 refuses files from a newer schema with a clear message. pysrim2 0.9 to 0.13 cannot read a `"1.1"` file (they stop with `spec.version must be an integer`), so scans, `scan.yaml`, per-point run files of a distributed beam and files using azimuth, position, beam or distributions need pysrim2 0.14.0 or newer. To share one with 0.9 to 0.13, change the line to `version: 1` by hand; they accept it with those features.
+
+### Fixed
+
+- A paused scan reports that it resumed before the point the resume lets start, so its `ScanPaused` and `PointStarted` events always come in that order (a pause set by an event handler holds from the next point on).
 
 ## [0.13.0] - 2026-12-01
 
