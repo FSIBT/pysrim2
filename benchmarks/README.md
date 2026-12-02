@@ -98,5 +98,7 @@ python3 compare.py results/darwin-arm64/image-main.json results/darwin-arm64/arm
 - SR Module (He 1 MeV in Si) runs headless too: 0.5 s against 3.6 s, identical table.
 - A new prefix (wineboot, winetricks' OCX installers, VB5) sets up with no X server
   at all, and TRIM runs in it with the null driver.
-- Unrelated: SR Module with B 20 keV in Si (`energy_min` 1 keV) hangs after writing
-  most of its table, with Xvfb and with the null driver.
+- Unrelated: SR Module with B 20 keV in Si (`energy_min` 1 keV) hung after writing
+  most of its table, with Xvfb and with the null driver. SR Module hangs for any
+  table that ends below 33 keV; since 0.13.0 pysrim2 asks for at least 33 keV and
+  cuts the table back.
