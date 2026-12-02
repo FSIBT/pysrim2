@@ -215,6 +215,13 @@ class TRIMInput:
             f.write(input_str.encode("utf-8"))
 
 
+#: SR Module never finishes a table whose highest energy is below this (keV): it loops
+#: forever after most of the table (any ion, E-min and target; seen under wine 10 and
+#: 11). The rows do not depend on E-max, so a lower ion energy is asked for up to this
+#: and :meth:`srim.srim.SR.run` cuts the table at the ion energy.
+SR_MIN_EMAX_KEV = 33.0
+
+
 class SRInput:
     """Input file for Stopping and Range (Calculations)
 
@@ -288,7 +295,7 @@ class SRInput:
         return (
             ("---Ion Energy : E-Min(keV), E-Max(keV)")
             + self.newline
-            + f"{self._sr.settings.energy_min / 1.0e3} {self._sr.ion.energy / 1.0e3}"
+            + f"{self._sr.settings.energy_min / 1.0e3} {max(self._sr.ion.energy / 1.0e3, SR_MIN_EMAX_KEV)}"
             + self.newline
         )
 

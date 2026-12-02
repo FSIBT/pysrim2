@@ -101,7 +101,7 @@ class SRIMProcessError(subprocess.CalledProcessError):
         return f"{text}\n{self.stderr}" if self.stderr else text
 
 
-def _run_srim(executable, prefix=None, cwd=None):
+def _run_srim(executable, prefix=None, cwd=None, timeout=None):
     """Run a SRIM executable and wait for it.
 
     ``prefix`` is the run's private wine prefix (see :class:`srim.rundir.RunDir`); it
@@ -114,6 +114,9 @@ def _run_srim(executable, prefix=None, cwd=None):
     harmless Mesa/EGL warning lines are dropped; other lines are passed on to
     ``sys.stdout``/``sys.stderr`` after the run (stderr is included in the error if SRIM
     fails). Without wine (Windows) the child is run unchanged.
+
+    ``timeout`` (seconds, default none) stops the child after that long and raises
+    :class:`SRIMRunError`.
     """
     # An absolute path: on Windows a relative executable is looked up from the parent's
     # working directory, not from ``cwd``.
@@ -123,20 +126,28 @@ def _run_srim(executable, prefix=None, cwd=None):
         if command[0] == "wine":
             if env.get("WINEPREFIX"):
                 set_headless(env["WINEPREFIX"])
-            _run_wine(command, env, cwd)
+            _run_wine(command, env, cwd, timeout)
         else:
-            subprocess.check_call(command, env=env, cwd=cwd)
+            subprocess.check_call(command, env=env, cwd=cwd, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        if prefix is not None:
+            _kill_wineserver(env)
+        raise SRIMRunError(
+            f"{os.path.basename(executable)} did not finish within {timeout:g} s and was stopped"
+        ) from exc
     except BaseException:
         if prefix is not None:
             _kill_wineserver(env)
         raise
 
 
-def _run_wine(command, env, cwd):
+def _run_wine(command, env, cwd, timeout=None):
     # Output goes to temp files, not pipes: wine's daemonised wineserver would
     # keep a pipe open and block us. It is shown only after the run ends, not live.
     with tempfile.TemporaryFile() as out_log, tempfile.TemporaryFile() as err_log:
-        done = subprocess.run(command, env=env, cwd=cwd, stdout=out_log, stderr=err_log)
+        done = subprocess.run(
+            command, env=env, cwd=cwd, stdout=out_log, stderr=err_log, timeout=timeout
+        )
         out_log.seek(0)
         err_log.seek(0)
         out_text = out_log.read().decode(errors="replace")
@@ -292,7 +303,11 @@ BEAM_FOLDER = "beam"
 
 
 class SRIMRunError(RuntimeError):
-    """SRIM exited without writing its main output file."""
+    """SRIM exited without writing its main output file, or did not finish in time."""
+
+
+#: seconds ``SRModule.exe`` may take; it needs about a second, so more means it hangs
+SR_TIMEOUT_SECONDS = 300
 
 
 #: the name of a histogram copy in a run's ``beam`` folder (see :func:`_with_beam_files`)
@@ -1005,6 +1020,15 @@ class SR:
         See :class:`srim.srim.SRSettings` for available SR
         options. There are a few and none are required. Defaults are
         appropriate for most cases.
+
+    Notes
+    -----
+    The table goes from ``energy_min`` to the ion energy, on SR's own energy grid. SR
+    Module never finishes a table that ends below 33 keV, so for a lower ion energy
+    SR is asked for a table up to 33 keV and :meth:`run` keeps the rows up to the ion
+    energy (the rows do not depend on where the table ends). The table then ends at
+    the last grid point at or below the ion energy, and the output file on disk keeps
+    all rows up to 33 keV.
     """
 
     def __init__(self, layer, ion, **kwargs):
@@ -1052,7 +1076,7 @@ class SR:
             _remove_stale(sr_directory, [self.settings.output_filename])
             self._write_input_file(sr_directory)
             # Make sure compatible with Windows, OSX, and Linux
-            _run_srim("SRModule.exe", prefix, sr_directory)
+            _run_srim("SRModule.exe", prefix, sr_directory, timeout=SR_TIMEOUT_SECONDS)
             _require_output(sr_directory, self.settings.output_filename)
 
         def collect(where, destination):
@@ -1068,5 +1092,7 @@ class SR:
             keep,
             lock_timeout,
             run_dir,
-            lambda _value, where: SRResults(where),
+            lambda _value, where: SRResults(
+                where, self.settings.output_filename, max_energy=self.ion.energy / 1.0e3
+            ),
         )

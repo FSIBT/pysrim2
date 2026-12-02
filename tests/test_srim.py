@@ -115,6 +115,64 @@ def test_simple_srim_init():
     # test_files/SRIM/SR_OUTPUT.txt
 
 
+def _fake_sr_module(tmp_path, monkeypatch, name="SR_OUTPUT.txt"):
+    """A SRIM directory whose fake SRModule.exe writes the fixture table as ``name``."""
+    hide_wine(monkeypatch)
+    sr_module = tmp_path / "srim" / "SR Module"
+    sr_module.mkdir(parents=True)
+    sample = os.path.abspath(os.path.join(TESTDATA_DIRECTORY, "SRIM", "SR_OUTPUT.txt"))
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(kw)
+        shutil.copy(sample, sr_module / name)
+
+    monkeypatch.setattr(subprocess, "check_call", fake_run)
+    monkeypatch.chdir(tmp_path)
+    return calls
+
+
+SIC = Layer.from_formula("SiC", density=3.21, width=10000.0)
+
+
+@pytest.mark.parametrize(("energy", "line"), [(20e3, "1.0 33.0"), (1.2e9, "1.0 1200000.0")])
+def test_sr_input_asks_for_a_table_up_to_at_least_33_kev(tmp_path, energy, line):
+    SR(SIC, Ion("Xe", energy=energy))._write_input_file(str(tmp_path))
+    assert (tmp_path / "SR.IN").read_bytes().decode().splitlines()[-1] == line
+
+
+def test_sr_run_cuts_the_table_at_the_ion_energy(tmp_path, monkeypatch):
+    full = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM")).data
+    _fake_sr_module(tmp_path, monkeypatch)
+    results = SR(SIC, Ion("Xe", energy=100e6), output_type=5).run(srim_directory="srim")
+    assert results.data[0].max() == 100e3
+    assert results.data.shape == (6, int((full[0] <= 100e3).sum()))
+    assert (results.data == full[:, : results.data.shape[1]]).all()
+
+
+def test_sr_run_reads_the_output_file_it_asked_for(tmp_path, monkeypatch):
+    _fake_sr_module(tmp_path, monkeypatch, name="mine.txt")
+    results = SR(SIC, Ion("Xe", energy=1.2e9), output_filename="mine.txt").run(
+        srim_directory="srim"
+    )
+    assert results.data.shape == (6, 159)
+
+
+def test_sr_run_stops_a_hanging_sr_module(tmp_path, monkeypatch):
+    from srim import srim as srim_module
+
+    calls = _fake_sr_module(tmp_path, monkeypatch)
+
+    def hang(cmd, **kw):
+        calls.append(kw)
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+
+    monkeypatch.setattr(subprocess, "check_call", hang)
+    with pytest.raises(SRIMRunError, match=r"SRModule.exe did not finish within 300 s"):
+        SR(SIC, Ion("Xe", energy=1.2e9)).run(srim_directory="srim")
+    assert calls[0]["timeout"] == srim_module.SR_TIMEOUT_SECONDS == 300
+
+
 def test_sr_run_reads_results_from_relative_srim_directory(tmp_path, monkeypatch):
     hide_wine(monkeypatch)  # these fake the native (no wine) launch
     sr_module = tmp_path / "srim" / "SR Module"

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from srim import SR, TRIM, Ion, Layer, Target
 from srim.output import Results, SRResults
@@ -61,6 +62,16 @@ def test_b_into_au_on_si():
     print(f"mean depth from RANGE_3D.txt: {mean:.1f} A")
     low, high = 0.7 * REFERENCE_MEAN_DEPTH_A, 1.3 * REFERENCE_MEAN_DEPTH_A
     assert low <= mean <= high
+
+
+def test_sr_table_below_33_kev_finishes():
+    # SR Module alone never finishes a table that ends below 33 keV; SR.run asks for
+    # 33 keV and cuts the table at the ion energy.
+    layer = Layer.from_formula("Si", density=2.33, width=10000.0)
+    results = SR(layer, Ion("B", energy=20e3)).run()
+    assert results.data[0, -1] == 20.0
+    assert results.data[0, 0] == pytest.approx(1.0, rel=1e-3)
+    assert (results.data[1:4] > 0).all()
 
 
 def test_sr_table_for_he_in_si():

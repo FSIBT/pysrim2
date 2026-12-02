@@ -98,6 +98,14 @@ def test_resuls_init_kp_calculation():
     assert isinstance(results.range, Range)
 
 
+def test_sr_results_max_energy_drops_the_rows_above_it():
+    full = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM")).data
+    cut = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM"), max_energy=50.0).data
+    assert cut.shape == (6, int((full[0] <= 50.0).sum())) and 0 < cut.shape[1] < 159
+    assert cut[0].max() <= 50.0
+    assert (cut == full[:, : cut.shape[1]]).all()
+
+
 def test_results_srim_calcluation():
     results = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM"))
     assert results.ion == {"A1": 131.293, "Z1": 54, "name": "Xenon"}

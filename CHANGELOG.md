@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A scan folder's `scan.yaml` is written as a whole (a temporary file, then a rename), so a reader of a running scan (the app, the web view, `pysrim2 mcp`) no longer sees it empty and reports a broken run file.
 - `pysrim2 install wine` works with a WoW64-only wine (no 32-bit Unix side, as on Arch and Fedora and on arm64): it makes a 64-bit prefix and puts SRIM's VB5 DLLs in its `syswow64`, where such a wine used to refuse the 32-bit prefix. Existing prefixes keep their kind.
+- `SR(...).run()` no longer hangs for an ion energy below 33 keV. SR Module never finishes a table that ends below 33 keV (any ion and target), so pysrim2 asks for a table up to 33 keV and returns the rows up to the ion energy (they are the same rows; the table ends at SR's last grid energy at or below the ion energy). `SRResults` takes `max_energy=` for this. An `SRModule.exe` that still runs after 300 s is stopped and raises `SRIMRunError`.
+- `SR(..., output_filename=...)` runs read the file they asked SR to write instead of `SR_OUTPUT.txt`.
 
 ## [0.12.1] - 2026-11-15
 
