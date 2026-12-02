@@ -3,7 +3,7 @@
 A `run.yaml` describes a TRIM run completely. It round-trips to `TRIM.IN`: a
 `TRIM` object, its spec and the `TRIM.IN` written from the spec are
 equivalent (byte-identical text for typical values). The file has a schema
-`version` (currently `1`), a `spec:` section (everything needed to regenerate
+`version` (see [Schema versions](#schema-versions)), a `spec:` section (everything needed to regenerate
 `TRIM.IN`) and an informational `provenance:` section.
 
 ## Example
@@ -34,7 +34,34 @@ provenance:
   seed: 12345
 ```
 
-## Schema (version 1)
+## Schema versions
+
+The `version` is `major.minor`. Write `1` or a quoted string such as `"1.1"`;
+an unquoted `1.1` is read as a float and refused with a "quote it" message.
+
+pysrim2 writes the lowest version that holds what the file uses.
+
+| Version | Adds |
+|---|---|
+| `1` (1.0) | the baseline of pysrim2 0.8: `ion`, `target`, `number_ions`, `calculation`, `seed`, `settings` |
+| `"1.1"` | `ion.azimuth_deg`, `ion.position`, `beam`, a distribution (a shaped quantity written as a mapping), and a `scan:` section |
+
+A file that uses none of the 1.1 features is written as `version: 1`. A file
+that uses any of them is written as `version: '1.1'`. A file marked `version: 1`
+that uses 1.1 features still loads.
+
+A file from a newer schema is refused:
+
+```
+version: this file needs schema 1.2; this pysrim2 (0.13.0) reads up to 1.1 — upgrade pysrim2
+```
+
+Every pysrim2 reads all older 1.x files. A 2.0 would be converted on load.
+
+Contributors: adding a key to the schema needs a new minor version (see
+`test_accepted_keys_snapshot` in `tests/test_spec_schema.py`).
+
+## Schema (version 1.1)
 
 Units are part of the key names. Unknown keys are rejected.
 
@@ -48,7 +75,7 @@ Top level of `spec:`
 | `calculation` | int | 1 | TRIM calculation type, 1 to 7 (1 = quick Kinchin-Pease, 2 = full cascade) |
 | `seed` | int | picked at load | random seed (>= 0), see [Seed](#seed) |
 | `settings` | mapping | `{}` | `TRIMSettings` values that differ from the defaults |
-| `beam` | mapping | absent | how a distributed beam runs: `mode` (`exact` or `binned`), `bins`, `max_bins`; see [Beam distributions](beam.md) |
+| `beam` | mapping | absent | (schema 1.1) how a distributed beam runs: `mode` (`exact` or `binned`), `bins`, `max_bins`; see [Beam distributions](beam.md) |
 
 `ion`
 
@@ -58,8 +85,8 @@ Top level of `spec:`
 | `mass_amu` | float | from the element table | mass in amu (> 0); written only if it differs from the table |
 | `energy_keV` | float or distribution | required | energy in keV (> 0); a number or a distribution (see below) |
 | `angle_deg` | float or distribution | 0.0 | angle of incidence in degrees, `0 <= angle < 90`; a number or a distribution |
-| `azimuth_deg` | float or distribution | absent | direction around the beam axis in degrees, `0 <= azimuth < 360` |
-| `position` | mapping | absent | start position: `y_nm`, `z_nm` and `depth_nm` (numbers or distributions, default 0); exact mode only |
+| `azimuth_deg` | float or distribution | absent | (schema 1.1) direction around the beam axis in degrees, `0 <= azimuth < 360` |
+| `position` | mapping | absent | (schema 1.1) start position: `y_nm`, `z_nm` and `depth_nm` (numbers or distributions, default 0); exact mode only |
 
 A beam is *distributed* when `energy_keV` or `angle_deg` is a distribution, or when
 `azimuth_deg` or `position` is given. A distributed beam is run with `run_beam` (or
@@ -213,7 +240,7 @@ applies the same `key=value` assignments as `--set`.
 
 ## Scan section
 
-A `run.yaml` with a `scan:` section (next to `spec:`) is a scan, read with
+A `run.yaml` with a `scan:` section (schema 1.1, next to `spec:`) is a scan, read with
 `Scan.from_yaml`. Its keys are described in [Scans](scans.md):
 
 | Key | Meaning |

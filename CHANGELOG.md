@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- run.yaml files now carry a `major.minor` schema version — `1` for plain runs, `"1.1"` for files using azimuth, position, beam, distributions or a scan section — and pysrim2 refuses files from a newer schema with a clear message.
+
 ## [0.13.0] - 2026-12-01
 
 ### Added
