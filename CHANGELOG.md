@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A scan folder's `scan.yaml` is written as a whole (a temporary file, then a rename), so a reader of a running scan (the app, the web view, `pysrim2 mcp`) no longer sees it empty and reports a broken run file.
+- `pysrim2 install wine` works with a WoW64-only wine (no 32-bit Unix side, as on Arch and Fedora and on arm64): it makes a 64-bit prefix and puts SRIM's VB5 DLLs in its `syswow64`, where such a wine used to refuse the 32-bit prefix. Existing prefixes keep their kind.
 
 ## [0.12.1] - 2026-11-15
 

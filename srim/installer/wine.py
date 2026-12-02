@@ -84,10 +84,55 @@ def _system32(prefix: Path) -> Path:
     return Path(prefix) / "drive_c" / "windows" / "system32"
 
 
+def _syswow64(prefix: Path) -> Path:
+    return Path(prefix) / "drive_c" / "windows" / "syswow64"
+
+
+def _dll_dir(prefix: Path) -> Path:
+    """Where SRIM's 32-bit DLLs go: ``syswow64`` in a 64-bit prefix, else ``system32``."""
+    return _syswow64(prefix) if _syswow64(prefix).is_dir() else _system32(prefix)
+
+
+# Library folders that wine builds install their ``<arch>-unix`` folders under.
+WINE_LIB_ROOTS = (
+    "/usr/lib",
+    "/usr/lib64",
+    "/usr/lib32",
+    "/usr/local/lib",
+    "/opt/wine-stable/lib",
+    "/opt/wine-devel/lib",
+    "/opt/wine-staging/lib",
+)
+
+
+def wine_is_wow64() -> bool:
+    """Return True when the installed wine runs 32-bit programs only through WoW64.
+
+    Such builds (Arch, Fedora, Hangover on arm64) have no ``i386-unix`` folder and
+    refuse ``WINEARCH=win32``; pysrim2 then makes a 64-bit prefix, and SRIM's
+    32-bit DLLs live in its ``syswow64``. Unknown layouts count as classic wine.
+    """
+    roots = [Path(root) for root in WINE_LIB_ROOTS]
+    exe = shutil.which("wine")
+    if exe:
+        top = Path(os.path.realpath(exe)).parent.parent
+        roots += [top / "lib", top / "lib64", top / "lib32"]
+    folders = []
+    for root in roots:
+        folders.append(root / "wine")
+        try:
+            folders += root.glob("*-linux-gnu/wine")
+        except OSError:
+            pass
+    has_unix = any((f / f"{arch}-unix").is_dir() for f in folders for arch in ("x86_64", "aarch64"))
+    has_i386 = any((f / "i386-unix").is_dir() for f in folders)
+    return has_unix and not has_i386
+
+
 def _prefix_ready(prefix: Path) -> bool:
     prefix = Path(prefix)
     return (prefix / MARKER_NAME).is_file() and all(
-        (_system32(prefix) / dll).is_file() for dll in DLLS
+        (_dll_dir(prefix) / dll).is_file() for dll in DLLS
     )
 
 
@@ -116,7 +161,13 @@ def wine_env(prefix: Path) -> dict[str, str]:
     """Return a copy of ``os.environ`` that points wine at ``prefix``."""
     env = dict(os.environ)
     env["WINEPREFIX"] = str(prefix)
-    env["WINEARCH"] = "win32"
+    # An existing prefix keeps its kind; a new one is 32-bit unless wine is WoW64-only.
+    if _syswow64(prefix).is_dir():
+        env["WINEARCH"] = "win64"
+    elif _system32(prefix).is_dir():
+        env["WINEARCH"] = "win32"
+    else:
+        env["WINEARCH"] = "win64" if wine_is_wow64() else "win32"
     env["WINEDEBUG"] = "-all"
     # SRIM needs no controller/USB/Bluetooth drivers (they crash without SDL on
     # some distros and keep wineserver alive) and no Mono/Gecko install prompts.
@@ -128,7 +179,10 @@ def wine_env(prefix: Path) -> dict[str, str]:
 
 
 def setup_wine_prefix(prefix: Path, progress: Callable[[str], None] | None = None) -> None:
-    """Create a 32-bit wine prefix at ``prefix`` with what SRIM needs installed.
+    """Create a wine prefix at ``prefix`` with what SRIM needs installed.
+
+    The prefix is 32-bit, or 64-bit with WoW64 when wine has no 32-bit Unix side
+    (see :func:`wine_is_wow64`).
 
     That is the OCX components (via winetricks) and the VB5 runtime. Does
     nothing if the prefix was already set up by this function. ``progress`` is
@@ -185,10 +239,10 @@ def setup_wine_prefix(prefix: Path, progress: Callable[[str], None] | None = Non
             raise
 
         note("  - installing VB5 runtime DLLs…")
-        system32 = _system32(prefix)
-        system32.mkdir(parents=True, exist_ok=True)
+        dll_dir = _dll_dir(prefix)
+        dll_dir.mkdir(parents=True, exist_ok=True)
         for dll in DLLS:
-            shutil.copyfile(found[dll], system32 / dll)
+            shutil.copyfile(found[dll], dll_dir / dll)
     (prefix / MARKER_NAME).write_text("1\n")
 
 

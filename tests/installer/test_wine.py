@@ -35,6 +35,7 @@ def fake_system(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(wine, "MSVBVM50_SHA256", hashlib.sha256(FAKE_EXE).hexdigest())
     monkeypatch.setattr(wine, "_download", lambda url, dest: dest.write_bytes(FAKE_EXE))
+    monkeypatch.setattr(wine, "wine_is_wow64", lambda: False)
 
     def run(cmd, **kwargs):
         calls.append((cmd, kwargs))
@@ -82,6 +83,53 @@ def test_setup_runs_recipe_and_copies_dlls(tmp_path, fake_system):
     assert (system32 / "msvbvm50.dll").read_bytes() == b"vb5"
     assert (system32 / "comcat.dll").read_bytes() == b"comcat"
     assert (prefix / MARKER_NAME).exists()
+
+
+def test_setup_on_wow64_wine_makes_a_64_bit_prefix(tmp_path, fake_system, monkeypatch):
+    monkeypatch.setattr(wine, "wine_is_wow64", lambda: True)
+    prefix = tmp_path / "wine"
+    syswow64 = prefix / "drive_c" / "windows" / "syswow64"
+    real_run = subprocess.run
+
+    def run(cmd, **kwargs):
+        if "wineboot" in cmd:
+            syswow64.mkdir(parents=True)  # what wineboot makes in a 64-bit prefix
+        return real_run(cmd, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    setup_wine_prefix(prefix)
+    assert fake_system[1][1]["env"]["WINEARCH"] == "win64"
+    assert (syswow64 / "msvbvm50.dll").read_bytes() == b"vb5"
+    assert (syswow64 / "comcat.dll").read_bytes() == b"comcat"
+    assert wine._prefix_ready(prefix)
+    # The prefix keeps its kind, whatever wine is installed later.
+    monkeypatch.setattr(wine, "wine_is_wow64", lambda: False)
+    assert wine.wine_env(prefix)["WINEARCH"] == "win64"
+
+
+def test_existing_32_bit_prefix_stays_win32(tmp_path, monkeypatch):
+    monkeypatch.setattr(wine, "wine_is_wow64", lambda: True)
+    (tmp_path / "drive_c" / "windows" / "system32").mkdir(parents=True)
+    assert wine.wine_env(tmp_path)["WINEARCH"] == "win32"
+
+
+@pytest.mark.parametrize(
+    ("folders", "expected"),
+    [
+        (["wine/x86_64-unix", "wine/i386-unix"], False),  # classic (openSUSE)
+        (["x86_64-linux-gnu/wine/x86_64-unix", "i386-linux-gnu/wine/i386-unix"], False),  # Debian
+        (["wine/x86_64-unix", "wine/i386-windows"], True),  # WoW64 (Arch, Fedora)
+        (["wine/aarch64-unix", "wine/i386-windows"], True),  # Hangover on arm64
+        ([], False),  # unknown layout
+    ],
+)
+def test_wine_is_wow64(tmp_path, monkeypatch, folders, expected):
+    lib = tmp_path / "lib"
+    for folder in folders:
+        (lib / folder).mkdir(parents=True)
+    monkeypatch.setattr(wine, "WINE_LIB_ROOTS", (str(lib),))
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert wine.wine_is_wow64() is expected
 
 
 def test_setup_without_xvfb_and_with_cabextract(tmp_path, fake_system, monkeypatch):
