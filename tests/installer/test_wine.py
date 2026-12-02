@@ -71,7 +71,9 @@ def test_setup_runs_recipe_and_copies_dlls(tmp_path, fake_system):
     assert env["WINEPREFIX"] == str(prefix)
     assert env["WINEARCH"] == "win32"
     assert env["WINEDEBUG"] == "-all"
-    assert env["WINEDLLOVERRIDES"] == "winebus.sys,wineusb.sys,winebth.sys=d;mscoree,mshtml="
+    assert env["WINEDLLOVERRIDES"] == (
+        "winebus.sys,wineusb.sys,winebth.sys,winemenubuilder.exe=d;mscoree,mshtml="
+    )
     system32 = prefix / "drive_c" / "windows" / "system32"
     assert (system32 / "msvbvm50.dll").read_bytes() == b"vb5"
     assert (system32 / "comcat.dll").read_bytes() == b"comcat"

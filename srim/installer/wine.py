@@ -35,7 +35,11 @@ SETUP_TIMEOUT_SECONDS = 600
 OUTPUT_TAIL_LINES = 20
 KILL_TIMEOUT_SECONDS = 15
 SHUTDOWN_TIMEOUT_SECONDS = 60
-DLL_OVERRIDES = "winebus.sys,wineusb.sys,winebth.sys=d;mscoree,mshtml="
+# Off: the controller, USB and Bluetooth drivers (SRIM needs none; they crash without SDL
+# on some distros and keep wineserver alive) and winemenubuilder, which would register
+# file associations and menu entries for this prefix in the user's desktop. No Mono or
+# Gecko install prompts.
+DLL_OVERRIDES = "winebus.sys,wineusb.sys,winebth.sys,winemenubuilder.exe=d;mscoree,mshtml="
 AEDEBUG_KEY = r"HKLM\Software\Microsoft\Windows NT\CurrentVersion\AeDebug"
 DLLS = ("msvbvm50.dll", "comcat.dll")
 MARKER_NAME = ".pysrim2-vb5"
@@ -169,8 +173,6 @@ def wine_env(prefix: Path) -> dict[str, str]:
     else:
         env["WINEARCH"] = "win64" if wine_is_wow64() else "win32"
     env["WINEDEBUG"] = "-all"
-    # SRIM needs no controller/USB/Bluetooth drivers (they crash without SDL on
-    # some distros and keep wineserver alive) and no Mono/Gecko install prompts.
     overrides = os.environ.get("WINEDLLOVERRIDES")
     overrides = (overrides or "").rstrip(";")
     ours = f"{overrides};{DLL_OVERRIDES}" if overrides else DLL_OVERRIDES
