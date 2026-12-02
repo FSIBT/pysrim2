@@ -36,7 +36,7 @@ from typing import Any
 
 import yaml
 
-from ..spec import RunSpec, SpecError
+from ..spec import RunSpec, SpecError, required_schema, schema_text
 from .extract import reference, resolve
 from .precision import Precision
 
@@ -445,8 +445,9 @@ class Scan:
         from srim.scan.batches import _write_atomic  # batches imports this module
 
         spec = self.base.to_dict()
+        spec.pop("version")
         document = {
-            "version": spec.pop("version"),
+            "version": schema_text(required_schema(spec, scan=True)),
             "spec": spec,
             "provenance": dict(provenance or {}),
             "scan": self.to_dict(),

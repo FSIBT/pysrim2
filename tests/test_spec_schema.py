@@ -158,3 +158,131 @@ def test_override_version_quoted_minor():
 def test_override_version_newer():
     with pytest.raises(SpecError, match="needs schema 2.0"):
         RunSpec.from_dict(plain()).with_overrides(["version=2"])
+
+
+ACCEPTED_KEYS = {
+    "beam",
+    "beam.bins",
+    "beam.bins.angle_deg",
+    "beam.bins.energy_keV",
+    "beam.max_bins",
+    "beam.mode",
+    "calculation",
+    "ion",
+    "ion.angle_deg",
+    "ion.azimuth_deg",
+    "ion.energy_keV",
+    "ion.mass_amu",
+    "ion.position",
+    "ion.position.depth_nm",
+    "ion.position.y_nm",
+    "ion.position.z_nm",
+    "ion.symbol",
+    "number_ions",
+    "scan.batch_ions",
+    "scan.extract",
+    "scan.grid",
+    "scan.ions",
+    "scan.keep_seed",
+    "scan.points",
+    "scan.precision",
+    "scan.seed",
+    "seed",
+    "settings",
+    "settings.autosave",
+    "settings.backscattered",
+    "settings.bragg_correction",
+    "settings.collisions",
+    "settings.description",
+    "settings.exyz",
+    "settings.plot_mode",
+    "settings.plot_xmax",
+    "settings.plot_xmin",
+    "settings.ranges",
+    "settings.reminders",
+    "settings.sputtered",
+    "settings.transmit",
+    "settings.version",
+    "shape.fixed.range",
+    "shape.fixed.value",
+    "shape.function.range",
+    "shape.function.ref",
+    "shape.gaussian.mean",
+    "shape.gaussian.range",
+    "shape.gaussian.sigma",
+    "shape.histogram.centres",
+    "shape.histogram.counts",
+    "shape.histogram.edges",
+    "shape.histogram.file",
+    "shape.histogram.range",
+    "shape.lognormal.mu",
+    "shape.lognormal.range",
+    "shape.lognormal.sigma",
+    "shape.triangular.high",
+    "shape.triangular.low",
+    "shape.triangular.mode",
+    "shape.triangular.range",
+    "shape.uniform.high",
+    "shape.uniform.low",
+    "shape.uniform.range",
+    "target",
+    "target.density_g_cm3",
+    "target.elements",
+    "target.elements.displacement_eV",
+    "target.elements.lattice_eV",
+    "target.elements.mass_amu",
+    "target.elements.stoich",
+    "target.elements.surface_eV",
+    "target.elements.symbol",
+    "target.name",
+    "target.phase",
+    "target.thickness_nm",
+    "version",
+}
+
+
+def _accepted_keys():
+    from srim import spec as s
+    from srim.scan import spec as ss
+
+    keys = set(s._TOP)
+    keys |= {f"ion.{k}" for k in s._ION}
+    keys |= {f"target.elements.{k}" for k in s._ELEMENT}
+    keys |= {f"target.{k}" for k in s._LAYER}
+    keys |= {f"settings.{k}" for k in s.SETTINGS_SCHEMA}
+    keys |= {f"beam.{k}" for k in s._BEAM}
+    keys |= {f"beam.bins.{k}" for k in s._BINS}
+    keys |= {f"ion.position.{k}" for k in s._POSITION}
+    keys |= {f"shape.{n}.{p}" for n, params in s._SHAPE_PARAMS.items() for p in params}
+    keys |= {f"scan.{k}" for k in ss._SECTION_KEYS}
+    return keys
+
+
+def test_accepted_keys_snapshot():
+    assert _accepted_keys() == ACCEPTED_KEYS, (
+        "A run.yaml key was added or removed. Add the feature to srim.spec.SCHEMA_FEATURES under "
+        "a new minor version, bump SCHEMA, document it in docs/run-spec.md, then update this "
+        "snapshot."
+    )
+
+
+def test_every_feature_has_a_detector():
+    from srim.spec import _FEATURE_DETECTORS, SCHEMA_FEATURES
+
+    assert set(_FEATURE_DETECTORS) == {f for fs in SCHEMA_FEATURES.values() for f in fs}
+
+
+def test_newest_schema_has_features():
+    from srim.spec import SCHEMA_FEATURES
+
+    assert max(SCHEMA_FEATURES) == SCHEMA
+
+
+def test_scan_file_is_schema_1_1(tmp_path):
+    from srim.scan import Scan
+
+    scan = Scan(RunSpec.from_dict(deepcopy(PLAIN)), grid={"ion.energy_keV": [1.0, 2.0]})
+    path = tmp_path / "run.yaml"
+    scan.to_yaml(path)
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))["version"] == "1.1"
+    Scan.from_yaml(path)
