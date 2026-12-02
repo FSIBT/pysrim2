@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-01
+
 ### Added
 
 - `pysrim2 mcp` runs an MCP server over stdio for an AI agent (Claude Code, Codex, Gemini CLI, Cursor, VS Code or any stdio client). The agent sets up a run, starts it, follows it and reads its tables and plots, on the `run.yaml` files and run folders of the working directory (headless; undo and redo need the app). It asks the user before a long or large run, a save or export that replaces a file, a discarded setup, a run delete and an installer step; admin installer steps are never run, their commands are shown. It needs the new `mcp` extra (`pysrim2[mcp]`, the MCP SDK 2.x, also in `app` and `all`); without it, the command says how to install the extra.
@@ -333,7 +335,8 @@ Changes since pysrim 0.5.10. See
 
 Versions up to and including 0.5.10 were released as `pysrim` by Chris Ostrouchov.
 
-[Unreleased]: https://github.com/FSIBT/pysrim2/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/FSIBT/pysrim2/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/FSIBT/pysrim2/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/FSIBT/pysrim2/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/FSIBT/pysrim2/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/FSIBT/pysrim2/compare/v0.10.0...v0.11.0
