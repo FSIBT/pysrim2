@@ -85,7 +85,7 @@ if __name__ == "__main__":  # required: worker processes import this file (on ev
 YAML (`scan.yaml`):
 
 ```yaml
-version: 1
+version: "1.1"
 spec:
   ion: {symbol: B, energy_keV: 20.0, angle_deg: 0.0}
   number_ions: 50

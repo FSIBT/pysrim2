@@ -61,7 +61,7 @@ if __name__ == "__main__":  # required for binned beams (worker processes import
 The same beam in YAML. `beam:` is optional here: exact is the default.
 
 ```yaml
-version: 1
+version: "1.1"
 spec:
   ion:
     symbol: B
