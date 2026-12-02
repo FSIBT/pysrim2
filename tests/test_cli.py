@@ -41,9 +41,7 @@ def rec(monkeypatch):
     )
     monkeypatch.setattr(steps, "current_platform", lambda: "linux")
     monkeypatch.setattr(steps, "container_runtime", lambda: None)
-    monkeypatch.setattr(
-        steps, "wine_status", lambda: WineStatus(None, None, None, None, None, False)
-    )
+    monkeypatch.setattr(steps, "wine_status", lambda: WineStatus(None, None, None, None, False))
     return r
 
 
@@ -290,7 +288,7 @@ def _linux_doctor(monkeypatch, tmp_path, capsys, commands):
 
     monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(tmp_path / "srim"))
     monkeypatch.setattr(steps, "current_platform", lambda: "linux")
-    monkeypatch.setattr(cli, "wine_status", lambda: WineStatus(None, None, None, None, None, False))
+    monkeypatch.setattr(cli, "wine_status", lambda: WineStatus(None, None, None, None, False))
     monkeypatch.setattr(cli, "distro_wine_commands", lambda: commands)
     monkeypatch.setattr(steps, "container_runtime", lambda: None)
     cli.main(["doctor", "--json"])
@@ -299,9 +297,9 @@ def _linux_doctor(monkeypatch, tmp_path, capsys, commands):
 
 def test_doctor_unknown_distro_does_not_say_install_wine(monkeypatch, tmp_path, capsys):
     checks = _linux_doctor(monkeypatch, tmp_path, capsys, [])
-    for name in ("wine", "xvfb-run"):
+    for name in ("wine", "extractor"):
         assert checks[name]["fix"] == (
-            "install wine (32-bit support) and xvfb-run with your package manager, "
+            "install wine (32-bit support) with your package manager, "
             "see https://wiki.winehq.org/Download"
         )
         assert "pysrim2 install wine" not in checks[name]["fix"]
@@ -393,7 +391,7 @@ def test_doctor_macos_with_image_passes(monkeypatch, tmp_path, capsys):
 def test_doctor_linux_podman_without_wine_passes(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(tmp_path / "srim"))
     monkeypatch.setattr(steps, "current_platform", lambda: "linux")
-    monkeypatch.setattr(cli, "wine_status", lambda: WineStatus(None, None, None, None, None, False))
+    monkeypatch.setattr(cli, "wine_status", lambda: WineStatus(None, None, None, None, False))
     monkeypatch.setattr(cli.container, "find_runtime", lambda: "podman")
     monkeypatch.setattr(cli.container, "image_present", lambda rt, tag: True)
     assert cli.main(["doctor", "--json"]) == 0
@@ -406,7 +404,7 @@ def test_doctor_linux_podman_without_wine_passes(monkeypatch, tmp_path, capsys):
 def _route_checks(monkeypatch, tmp_path, system, route, status=None, runtime=None):
     monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(tmp_path / "srim"))
     monkeypatch.setattr(steps, "current_platform", lambda: system)
-    status = status or WineStatus(None, None, None, None, None, False)
+    status = status or WineStatus(None, None, None, None, False)
     monkeypatch.setattr(cli, "wine_status", lambda: status)
     monkeypatch.setattr(cli.container, "find_runtime", lambda: runtime)
     monkeypatch.setattr(cli.container, "image_present", lambda rt, tag: True)
@@ -414,7 +412,7 @@ def _route_checks(monkeypatch, tmp_path, system, route, status=None, runtime=Non
 
 
 def test_doctor_container_route_on_linux_with_wine(monkeypatch, tmp_path):
-    wine = WineStatus("/usr/bin/wine", "/usr/bin/xvfb-run", "7z", "wt", "curl", True)
+    wine = WineStatus("/usr/bin/wine", "7z", "wt", "curl", True)
     checks = _route_checks(monkeypatch, tmp_path, "linux", "container", wine, "podman")
     assert checks["srim-dir"]["detail"] == "not needed (container route)"
     assert checks["wine"]["detail"] == "not needed (container route)"
@@ -424,7 +422,7 @@ def test_doctor_container_route_on_linux_with_wine(monkeypatch, tmp_path):
 
 
 def test_doctor_wine_route_on_macos_checks_wine(monkeypatch, tmp_path):
-    wine = WineStatus(None, None, None, None, None, False)
+    wine = WineStatus(None, None, None, None, False)
     checks = _route_checks(monkeypatch, tmp_path, "macos", "wine", wine)
     assert not checks["wine"]["ok"]
     assert not checks["srim-dir"]["ok"]

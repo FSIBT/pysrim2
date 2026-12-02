@@ -26,7 +26,7 @@ def registry(monkeypatch):
 def configure(monkeypatch, system, wine=False, runtime=None):
     monkeypatch.setattr(steps, "current_platform", lambda: system)
     monkeypatch.setattr(steps, "container_runtime", lambda: runtime)
-    status = WineStatus("/usr/bin/wine" if wine else None, None, None, None, None, False)
+    status = WineStatus("/usr/bin/wine" if wine else None, None, None, None, False)
     monkeypatch.setattr(steps, "wine_status", lambda: status)
 
 

@@ -16,7 +16,6 @@ import warnings
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from . import _xvfb
 from ._lock import FileLock
 from .beam.exact import (
     TRIM_DAT_MARKER,
@@ -40,7 +39,7 @@ from .core.utils import (
     is_zero_to_two,
 )
 from .input import AutoTRIM, SRInput, TRIMInput
-from .installer.wine import XVFB_ARGS, _kill_wineserver, wine_env
+from .installer.wine import _kill_wineserver, set_headless, wine_env
 from .output import Results, SRResults
 from .paths import srim_dir, wine_prefix
 from .rundir import (
@@ -70,10 +69,9 @@ from .spec import (
 def _launch_command(executable):
     """Build the command line that starts a SRIM Windows executable.
 
-    Uses ``wine`` when it is on the PATH (needed on linux and osx),
-    wrapping it in ``xvfb-run`` when that is also available so the
-    graphical SRIM window does not need a display. Otherwise runs the
-    executable directly.
+    Uses ``wine`` when it is on the PATH (needed on Linux and macOS); wine draws
+    SRIM's windows with its null display driver, so no display or X server is
+    needed. Otherwise runs the executable directly.
 
     Parameters
     ----------
@@ -87,16 +85,12 @@ def _launch_command(executable):
     """
     exe = os.path.join(".", executable)
     if shutil.which("wine"):
-        if shutil.which("xvfb-run"):
-            return ["xvfb-run", *XVFB_ARGS, "wine", exe]
         return ["wine", exe]
     return [exe]
 
 
-# Harmless lines from xvfb and Mesa/EGL that real Linux machines print at SRIM exit.
-XVFB_NOISE = re.compile(
-    r"X connection to :\d+ broken|MESA-EGL|libEGL warning|pci id for fd|MESA: error: ZINK"
-)
+# Harmless lines that wine's graphics set-up (Mesa/EGL) prints on many Linux machines.
+WINE_NOISE = re.compile(r"MESA-EGL|libEGL warning|pci id for fd|MESA: error: ZINK")
 
 
 class SRIMProcessError(subprocess.CalledProcessError):
@@ -115,52 +109,30 @@ def _run_srim(executable, prefix=None, cwd=None):
     wineserver is stopped. ``cwd`` is the directory to run in (the process's own
     working directory is never changed).
 
-    Under ``xvfb-run`` every run claims its own display number (``-n``), the child's
-    stderr is captured so xvfb's harmless "X connection to :N broken" and Mesa/EGL
-    warning lines are dropped from stdout and stderr; other lines are passed on to
+    Under wine the prefix is set to wine's null display driver first (prefixes made by
+    pysrim2 before 0.13 used Xvfb instead), and the child's output is captured so the
+    harmless Mesa/EGL warning lines are dropped; other lines are passed on to
     ``sys.stdout``/``sys.stderr`` after the run (stderr is included in the error if SRIM
-    fails). A failure of the X server to start is retried up to three times. Without
-    ``xvfb-run`` (Windows) the child is run unchanged.
+    fails). Without wine (Windows) the child is run unchanged.
     """
     # An absolute path: on Windows a relative executable is looked up from the parent's
     # working directory, not from ``cwd``.
     command = _launch_command(os.path.join(os.path.abspath(cwd), executable) if cwd else executable)
     env = _launch_env(prefix)
     try:
-        _run_command(command, env, cwd)
+        if command[0] == "wine":
+            if env.get("WINEPREFIX"):
+                set_headless(env["WINEPREFIX"])
+            _run_wine(command, env, cwd)
+        else:
+            subprocess.check_call(command, env=env, cwd=cwd)
     except BaseException:
         if prefix is not None:
             _kill_wineserver(env)
         raise
 
 
-def _run_command(command, env, cwd=None):
-    if command[0] != "xvfb-run":
-        subprocess.check_call(command, env=env, cwd=cwd)
-        return
-    held = []
-    try:
-        number = _xvfb.FIRST_DISPLAY
-        for attempt in range(_xvfb.MAX_START_ATTEMPTS):
-            if attempt:
-                _xvfb.backoff(attempt)
-            number, lock = _xvfb.claim_display(number)
-            held.append(lock)  # keep failed numbers claimed until we are done
-            try:
-                _run_xvfb(_xvfb.with_display(command, number), env, cwd)
-                return
-            except SRIMProcessError as exc:
-                if attempt == _xvfb.MAX_START_ATTEMPTS - 1 or not _xvfb.is_startup_failure(
-                    exc.stderr
-                ):
-                    raise
-            number += 1
-    finally:
-        for lock in held:
-            lock.release()
-
-
-def _run_xvfb(command, env, cwd):
+def _run_wine(command, env, cwd):
     # Output goes to temp files, not pipes: wine's daemonised wineserver would
     # keep a pipe open and block us. It is shown only after the run ends, not live.
     with tempfile.TemporaryFile() as out_log, tempfile.TemporaryFile() as err_log:
@@ -180,7 +152,7 @@ def _run_xvfb(command, env, cwd):
 
 
 def _drop_noise(text):
-    return "".join(line for line in text.splitlines(keepends=True) if not XVFB_NOISE.search(line))
+    return "".join(line for line in text.splitlines(keepends=True) if not WINE_NOISE.search(line))
 
 
 def _launch_env(prefix=None):

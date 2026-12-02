@@ -8,8 +8,10 @@ Writes ``<out>/<label>.json``: per case the wall time of each repeat (the whole
 output. With a fixed seed, identical fingerprints mean bit-identical physics; a
 different hash with close summary numbers points at floating point (x87) differences.
 
-``--display null`` runs wine without any X server: ``xvfb-run`` is hidden from
-pysrim2 and a copy of the wine prefix gets wine's headless driver
+``--display null`` is for pysrim2 0.12 and older, which ran wine under
+``xvfb-run`` (newer versions are always headless). It runs wine without any X
+server: ``xvfb-run`` is hidden from pysrim2 and a copy of the wine prefix gets
+wine's headless driver
 (``HKCU\\Software\\Wine\\Drivers``, ``Graphics=null``); the label gets ``-null``.
 The prefix pysrim2 normally uses is never changed. ``--parallel N`` starts N copies
 of the case at once (like a scan with N workers) and times the whole batch; the

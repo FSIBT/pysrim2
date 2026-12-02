@@ -70,19 +70,20 @@ Linux (native, through wine)
 The default set is ``wine``, ``srim`` and ``skill``. The ``wine`` step is two
 parts:
 
-1. *wine packages.* It installs wine with 32-bit support, ``xvfb-run``,
-   ``cabextract``, ``unzip`` and ``curl`` through your package manager
+1. *wine packages.* It installs wine with 32-bit support, ``cabextract``,
+   ``unzip`` and ``curl`` through your package manager
    (``apt``, ``dnf``, ``zypper`` or ``pacman``; Fedora and Arch are untested). This
    needs ``sudo`` and asks first. On other distributions install them
    yourself, see the `WineHQ download page
    <https://www.winehq.org/download>`_.
 2. *private wine prefix.* A 32-bit prefix under ``~/.local/share/pysrim2/wine``
-   with the VB5 runtime and OCX controls. pysrim2 never touches ``~/.wine``
+   with the VB5 runtime and OCX controls (a 64-bit one when wine runs 32-bit
+   programs only through WoW64, as on Arch and Fedora). pysrim2 never touches ``~/.wine``
    and ignores ``$WINEPREFIX``; the prefix variable is only set in the
    environment of the child processes it starts.
 
-SRIM runs headless through ``xvfb-run`` on a 1024x768x24 virtual screen,
-so no display is needed.
+SRIM runs headless: the prefix uses wine's null display driver, so SRIM's
+windows are drawn into nothing and no display or X server (Xvfb) is needed.
 
 macOS
 -----

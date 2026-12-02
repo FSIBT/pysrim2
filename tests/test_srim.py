@@ -7,11 +7,18 @@ import pytest
 from srim.core.ion import Ion
 from srim.core.layer import Layer
 from srim.core.target import Target
-from srim.installer.wine import XVFB_ARGS
 from srim.output import SRResults
 from srim.srim import SR, TRIM, SRIMRunError, TRIMSettings, _launch_command
 
 TESTDATA_DIRECTORY = "test_files"
+
+
+def hide_wine(monkeypatch):
+    """Take the native (Windows) path even where wine is installed."""
+    which = shutil.which
+    monkeypatch.setattr(
+        shutil, "which", lambda name, *a, **k: None if name == "wine" else which(name, *a, **k)
+    )
 
 
 def test_launch_command_uses_wine_when_available(monkeypatch):
@@ -24,20 +31,10 @@ def test_launch_command_native_without_wine(monkeypatch):
     assert _launch_command("TRIM.exe") == [os.path.join(".", "TRIM.exe")]
 
 
-def test_launch_command_uses_xvfb_run_with_wine(monkeypatch):
+def test_launch_command_never_uses_xvfb_run(monkeypatch):
     found = {"wine": "/usr/bin/wine", "xvfb-run": "/usr/bin/xvfb-run"}
     monkeypatch.setattr("shutil.which", lambda n: found.get(n))
-    assert _launch_command("TRIM.exe") == [
-        "xvfb-run",
-        *XVFB_ARGS,
-        "wine",
-        os.path.join(".", "TRIM.exe"),
-    ]
-
-
-def test_launch_command_native_with_xvfb_run_only(monkeypatch):
-    monkeypatch.setattr("shutil.which", lambda n: "/usr/bin/xvfb-run" if n == "xvfb-run" else None)
-    assert _launch_command("TRIM.exe") == [os.path.join(".", "TRIM.exe")]
+    assert _launch_command("TRIM.exe") == ["wine", os.path.join(".", "TRIM.exe")]
 
 
 @pytest.mark.parametrize("ranges,sputtered", [(0, 0), (0, 1), (1, 0), (1, 1)])
@@ -119,6 +116,7 @@ def test_simple_srim_init():
 
 
 def test_sr_run_reads_results_from_relative_srim_directory(tmp_path, monkeypatch):
+    hide_wine(monkeypatch)  # these fake the native (no wine) launch
     sr_module = tmp_path / "srim" / "SR Module"
     sr_module.mkdir(parents=True)
 
@@ -172,6 +170,7 @@ def test_launch_env_uses_private_prefix_only_with_wine(tmp_path, monkeypatch):
 
 
 def test_trim_run_reads_results_from_relative_srim_directory(tmp_path, monkeypatch):
+    hide_wine(monkeypatch)  # these fake the native (no wine) launch
     srim_directory = tmp_path / "srim"
     srim_directory.mkdir()
 
@@ -210,6 +209,7 @@ def _quick_trim():
 
 
 def test_trim_run_removes_stale_output_and_fails_if_none_written(tmp_path, monkeypatch):
+    hide_wine(monkeypatch)  # these fake the native (no wine) launch
     (tmp_path / "SRIM Outputs").mkdir()
     for stale in (tmp_path / "RANGE.txt", tmp_path / "SRIM Outputs" / "RANGE_3D.txt"):
         stale.write_text("old")
@@ -228,6 +228,7 @@ def test_trim_run_removes_stale_output_and_fails_if_none_written(tmp_path, monke
 
 
 def test_trim_run_removes_stale_event_files_in_both_places(tmp_path, monkeypatch):
+    hide_wine(monkeypatch)  # these fake the native (no wine) launch
     (tmp_path / "SRIM Outputs").mkdir()
     names = ("EXYZ.txt", "BACKSCAT.txt", "TRANSMIT.txt", "SPUTTER.txt")
     for name in names:
@@ -248,6 +249,7 @@ def test_trim_run_removes_stale_event_files_in_both_places(tmp_path, monkeypatch
 
 
 def test_sr_run_removes_stale_output_and_fails_if_none_written(tmp_path, monkeypatch):
+    hide_wine(monkeypatch)  # these fake the native (no wine) launch
     sr_module = tmp_path / "SR Module"
     sr_module.mkdir()
     (sr_module / "SR_OUTPUT.txt").write_text("old")
@@ -269,14 +271,14 @@ def test_sr_output_filename_must_be_plain(name):
         SR(Layer.from_formula("Si", 2.33, 1000.0), Ion("He", energy=1.0e6), output_filename=name)
 
 
-NOISE = "X connection to :99 broken (explicit kill or server shutdown).\n"
+NOISE = "pci id for fd 15: 10de:2882, driver (null)\n"
 
 
-def _fake_xvfb(monkeypatch, returncode=0, stderr="", stdout=""):
+def _fake_wine(monkeypatch, returncode=0, stderr="", stdout=""):
     import srim.srim as srim_module
 
     seen = {}
-    monkeypatch.setattr(srim_module, "_launch_command", lambda exe: ["xvfb-run", "wine", exe])
+    monkeypatch.setattr(srim_module, "_launch_command", lambda exe: ["wine", exe])
 
     def fake_run(cmd, **kw):
         seen.update(cmd=cmd, kw=kw)
@@ -288,10 +290,10 @@ def _fake_xvfb(monkeypatch, returncode=0, stderr="", stdout=""):
     return seen
 
 
-def test_run_srim_drops_xvfb_noise_and_keeps_other_stderr(monkeypatch, capsys):
+def test_run_srim_drops_mesa_noise_and_keeps_other_stderr(monkeypatch, capsys):
     from srim.srim import _run_srim
 
-    seen = _fake_xvfb(monkeypatch, stderr="wine: something odd\n" + NOISE)
+    seen = _fake_wine(monkeypatch, stderr="wine: something odd\n" + NOISE)
     _run_srim("TRIM.exe")
     captured = capsys.readouterr()
     assert captured.err == "wine: something odd\n"
@@ -304,7 +306,7 @@ def test_run_srim_drops_xvfb_noise_and_keeps_other_stderr(monkeypatch, capsys):
 def test_run_srim_silent_when_only_noise(monkeypatch, capsys):
     from srim.srim import _run_srim
 
-    _fake_xvfb(monkeypatch, stderr=NOISE)
+    _fake_wine(monkeypatch, stderr=NOISE)
     _run_srim("TRIM.exe")
     assert capsys.readouterr().err == ""
 
@@ -313,17 +315,17 @@ def test_run_srim_failure_includes_remaining_stderr(monkeypatch, capsys):
     import srim.srim as srim_module
     from srim.srim import _run_srim
 
-    _fake_xvfb(monkeypatch, returncode=3, stderr="boom happened\n" + NOISE)
+    _fake_wine(monkeypatch, returncode=3, stderr="boom happened\n" + NOISE)
     with pytest.raises(subprocess.CalledProcessError) as info:
         _run_srim("TRIM.exe")
     assert isinstance(info.value, srim_module.SRIMProcessError)
     assert info.value.returncode == 3
     assert "boom happened" in str(info.value)
-    assert "X connection" not in str(info.value)
+    assert "pci id" not in str(info.value)
     assert capsys.readouterr().err == ""
 
 
-def test_run_srim_without_xvfb_is_unchanged(monkeypatch):
+def test_run_srim_without_wine_is_unchanged(monkeypatch):
     import srim.srim as srim_module
 
     calls = []
@@ -339,11 +341,26 @@ def test_run_srim_drops_mesa_noise_on_both_streams(monkeypatch, capsys):
     from srim.srim import _run_srim
 
     mesa = "MESA-EGL: warning: pci id for fd 5: 1af4:1050, driver (null)\n"
-    _fake_xvfb(monkeypatch, stdout=mesa + "result line\n" + NOISE, stderr=mesa + NOISE)
+    _fake_wine(monkeypatch, stdout=mesa + "result line\n" + NOISE, stderr=mesa + NOISE)
     _run_srim("TRIM.exe")
     captured = capsys.readouterr()
     assert captured.out == "result line\n"
     assert captured.err == ""
+
+
+def test_run_srim_sets_the_prefix_headless_first(tmp_path, monkeypatch):
+    import srim.srim as srim_module
+
+    prefix = tmp_path / "wine"
+    prefix.mkdir()
+    (prefix / "user.reg").write_bytes(b"WINE REGISTRY Version 2\n")
+    seen = _fake_wine(monkeypatch)
+    monkeypatch.setattr(srim_module.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setenv("DISPLAY", ":0")
+    srim_module._run_srim("TRIM.exe", prefix=str(prefix))
+    assert b'"Graphics"="null"' in (prefix / "user.reg").read_bytes()
+    assert seen["kw"]["env"]["WINEPREFIX"] == str(prefix)
+    assert "DISPLAY" not in seen["kw"]["env"]
 
 
 def test_launch_env_quiets_egl_and_mesa(monkeypatch):

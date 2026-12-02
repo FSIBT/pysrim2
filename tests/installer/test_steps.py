@@ -19,7 +19,7 @@ def registry(monkeypatch):
 def configure(monkeypatch, system, wine=False, runtime=None):
     monkeypatch.setattr(steps, "current_platform", lambda: system)
     monkeypatch.setattr(steps, "container_runtime", lambda: runtime)
-    status = WineStatus("/usr/bin/wine" if wine else None, None, None, None, None, False)
+    status = WineStatus("/usr/bin/wine" if wine else None, None, None, None, False)
     monkeypatch.setattr(steps, "wine_status", lambda: status)
 
 
@@ -61,9 +61,7 @@ def test_plan_accepts_step_lists(monkeypatch):
 def test_real_wine_and_srim_steps(monkeypatch, tmp_path):
     monkeypatch.setenv("PYSRIM2_HOME", str(tmp_path))
     monkeypatch.setattr(steps, "current_platform", lambda: "linux")
-    monkeypatch.setattr(
-        steps, "wine_status", lambda: WineStatus(None, None, None, None, None, False)
-    )
+    monkeypatch.setattr(steps, "wine_status", lambda: WineStatus(None, None, None, None, False))
     monkeypatch.setattr(steps, "distro_wine_commands", lambda: ["sudo apt-get install -y wine"])
     srim_step, packages, prefix = plan(["srim", "wine"])
     assert srim_step.name == "srim"
@@ -132,6 +130,6 @@ def test_wine_packages_unbalanced_quote_is_an_install_error(monkeypatch):
 def test_wine_package_commands_unknown_distro_text(monkeypatch):
     monkeypatch.setattr(steps, "distro_wine_commands", lambda: [])
     assert steps._wine_package_commands() == [
-        "# install wine (32-bit support) and xvfb-run with your package manager, "
+        "# install wine (32-bit support) with your package manager, "
         "see https://wiki.winehq.org/Download"
     ]

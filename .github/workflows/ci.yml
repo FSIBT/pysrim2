@@ -120,7 +120,7 @@ jobs:
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y wine wine32:i386 xvfb xauth 7zip cabextract unzip curl
+          sudo apt-get install -y wine wine32:i386 7zip cabextract unzip curl
           # pytest-qt loads Qt when pytest starts, so the Qt libraries are needed here too
           sudo apt-get install -y libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3
 

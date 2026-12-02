@@ -12,7 +12,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN dpkg --add-architecture i386 \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      wine wine32:i386 xvfb xauth 7zip cabextract unzip curl ca-certificates tini \
+      wine wine32:i386 7zip cabextract unzip curl ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 
 # uv, pinned by version and digest.
@@ -43,13 +43,14 @@ RUN --mount=type=bind,source=.,target=/tmp/src,rw \
     uv pip install --exclude-newer "7 days" /tmp/src pytest pytest-mock
 
 # The same code path users run: wine prefix (OCX + VB5 runtimes) and SRIM-2013.
-RUN xvfb-run -a -s "-screen 0 1024x768x24" pysrim2 install wine srim --yes \
+# No X server: the prefix uses wine's null display driver.
+RUN pysrim2 install wine srim --yes \
  && test -f /opt/srim/Data/LEGAL.rtf \
- && xvfb-run -a -s "-screen 0 1024x768x24" pysrim2 doctor \
+ && pysrim2 doctor \
  && (wineserver -k || true) \
- && rm -rf /tmp/.X*-lock /tmp/.X11-unix /tmp/wine-* /tmp/.wine-*
+ && rm -rf /tmp/wine-* /tmp/.wine-*
 
 WORKDIR /data
-# tini as PID 1: xvfb-run hangs waiting for Xvfb's SIGUSR1 when it is PID 1.
-ENTRYPOINT ["tini", "--", "xvfb-run", "-a", "-s", "-screen 0 1024x768x24"]
+# tini as PID 1 reaps the processes wine leaves behind (wineserver, services).
+ENTRYPOINT ["tini", "--"]
 CMD ["python"]

@@ -22,9 +22,6 @@ from pathlib import Path
 from srim.installer.srim_install import _download
 from srim.paths import data_dir, wine_prefix
 
-# xvfb-run's default screen is 640x480x8; wine 11's wineboot hangs on it.
-XVFB_SCREEN_ARGS = ["-s", "-screen 0 1024x768x24"]
-XVFB_ARGS = ["-a", *XVFB_SCREEN_ARGS]
 MSVBVM50_URL = "https://download.microsoft.com/download/vb50pro/utility/1/win98/en-us/msvbvm50.exe"
 MSVBVM50_NAME = "msvbvm50.exe"
 MSVBVM50_SHA256 = "b5f8ea5b9d8b30822a2be2cdcb89cda99ec0149832659ad81f45360daa6e6965"
@@ -42,10 +39,12 @@ DLL_OVERRIDES = "winebus.sys,wineusb.sys,winebth.sys=d;mscoree,mshtml="
 AEDEBUG_KEY = r"HKLM\Software\Microsoft\Windows NT\CurrentVersion\AeDebug"
 DLLS = ("msvbvm50.dll", "comcat.dll")
 MARKER_NAME = ".pysrim2-vb5"
+# wine's headless display driver: SRIM's windows are drawn into nothing, so no X
+# server (Xvfb) is needed. The key as it is written in the prefix's user.reg.
+DRIVERS_SECTION = b"[Software\\\\Wine\\\\Drivers]"
+HEADLESS_VALUE = b'"Graphics"="null"'
 WINE_DOCS = "https://wiki.winehq.org/Download"
-WINE_MANUAL_HINT = (
-    f"install wine (32-bit support) and xvfb-run with your package manager, see {WINE_DOCS}"
-)
+WINE_MANUAL_HINT = f"install wine (32-bit support) with your package manager, see {WINE_DOCS}"
 
 
 class WineSetupError(RuntimeError):
@@ -59,7 +58,6 @@ class WineTimeoutError(WineSetupError):
 @dataclass(frozen=True)
 class WineStatus:
     wine: str | None
-    xvfb_run: str | None
     extractor: str | None
     winetricks: str | None
     downloader: str | None
@@ -149,7 +147,6 @@ def wine_status() -> WineStatus:
     """Report which wine tools are on PATH and whether the prefix is ready."""
     return WineStatus(
         wine=shutil.which("wine"),
-        xvfb_run=shutil.which("xvfb-run"),
         extractor=_find_extractor(),
         winetricks=_pinned_winetricks(),
         downloader=_find_downloader(),
@@ -161,6 +158,9 @@ def wine_env(prefix: Path) -> dict[str, str]:
     """Return a copy of ``os.environ`` that points wine at ``prefix``."""
     env = dict(os.environ)
     env["WINEPREFIX"] = str(prefix)
+    # No window ever reaches the user's desktop (the prefix uses the null driver).
+    env.pop("DISPLAY", None)
+    env.pop("WAYLAND_DISPLAY", None)
     # An existing prefix keeps its kind; a new one is 32-bit unless wine is WoW64-only.
     if _syswow64(prefix).is_dir():
         env["WINEARCH"] = "win64"
@@ -205,7 +205,6 @@ def setup_wine_prefix(prefix: Path, progress: Callable[[str], None] | None = Non
         raise WineSetupError("none of 7z, 7zz or cabextract is installed")
 
     env = wine_env(prefix)
-    xvfb = ["xvfb-run", *XVFB_ARGS] if shutil.which("xvfb-run") else []
     with tempfile.TemporaryDirectory(prefix="pysrim2-vb5-") as tmp:
         # Fetch everything first so a network problem fails before wine is touched.
         work = Path(tmp)
@@ -223,16 +222,16 @@ def setup_wine_prefix(prefix: Path, progress: Callable[[str], None] | None = Non
         prefix.mkdir(parents=True, exist_ok=True)
         try:
             note("  - creating wine prefix (wineboot)…")
-            _run([*xvfb, "wineboot", "-i"], env)
-            _disable_crash_debugger(env, xvfb)
-            _wait_for_wineserver(env, xvfb, note)
+            _run(["wineboot", "-i"], env)
+            _disable_crash_debugger(env)
+            _wait_for_wineserver(env, note)
             note(
                 "  - installing OCX controls with winetricks (downloads; can take several minutes)…"
             )
             cache = data_dir() / "cache" / "winetricks"
             cache.mkdir(parents=True, exist_ok=True)
-            _run([*xvfb, *winetricks, "-q", *WINETRICKS_VERBS], {**env, "W_CACHE": str(cache)})
-            _wait_for_wineserver(env, xvfb, note)
+            _run([*winetricks, "-q", *WINETRICKS_VERBS], {**env, "W_CACHE": str(cache)})
+            _wait_for_wineserver(env, note)
         except BaseException:
             # Failure or Ctrl-C: do not leave this prefix's wine processes running.
             _kill_wineserver(env)
@@ -243,7 +242,49 @@ def setup_wine_prefix(prefix: Path, progress: Callable[[str], None] | None = Non
         dll_dir.mkdir(parents=True, exist_ok=True)
         for dll in DLLS:
             shutil.copyfile(found[dll], dll_dir / dll)
+    set_headless(prefix)
     (prefix / MARKER_NAME).write_text("1\n")
+
+
+def set_headless(prefix: Path) -> bool:
+    """Make wine in ``prefix`` use its null display driver, so no X server is needed.
+
+    Writes ``HKCU\\Software\\Wine\\Drivers`` ``Graphics="null"`` straight into the
+    prefix's ``user.reg`` (atomically, without starting wine), replacing another
+    ``Graphics`` value. Wine must not be running in ``prefix`` (it would write its
+    own copy back). Returns whether the file was changed; a prefix without
+    ``user.reg`` is left alone.
+    """
+    reg = Path(prefix) / "user.reg"
+    try:
+        lines = reg.read_bytes().split(b"\n")
+    except FileNotFoundError:
+        return False
+    header = next(
+        (i for i, line in enumerate(lines) if line.split(b" ")[0].rstrip(b"\r") == DRIVERS_SECTION),
+        None,
+    )
+    if header is None:
+        if lines and lines[-1] == b"":
+            lines.pop()
+        stamp = str(int(time.time())).encode()
+        lines += [b"", DRIVERS_SECTION + b" " + stamp, HEADLESS_VALUE, b""]
+    else:
+        end = header + 1
+        while end < len(lines) and lines[end].strip() and not lines[end].startswith(b"["):
+            end += 1
+        values = range(header + 1, end)
+        graphics = next((i for i in values if lines[i].startswith(b'"Graphics"=')), None)
+        if graphics is None:
+            lines.insert(end, HEADLESS_VALUE)
+        elif lines[graphics].rstrip(b"\r") == HEADLESS_VALUE:
+            return False
+        else:
+            lines[graphics] = HEADLESS_VALUE
+    tmp = reg.with_name(reg.name + ".pysrim2-tmp")
+    tmp.write_bytes(b"\n".join(lines))
+    os.replace(tmp, reg)
+    return True
 
 
 WINESERVER_PATHS = (
@@ -289,21 +330,19 @@ def _kill_wineserver(env: dict[str, str]) -> bool:
     return True
 
 
-def _disable_crash_debugger(env: dict[str, str], xvfb: list[str]) -> None:
+def _disable_crash_debugger(env: dict[str, str]) -> None:
     """Empty wine's ``AeDebug`` debugger so a crashing wine process never waits on winedbg.
 
     Best effort: a failure here is not an error (Ctrl-C still propagates).
     """
-    cmd = [*xvfb, "wine", "reg", "add", AEDEBUG_KEY, "/v", "Debugger", "/t", "REG_SZ"]
+    cmd = ["wine", "reg", "add", AEDEBUG_KEY, "/v", "Debugger", "/t", "REG_SZ"]
     try:
         _run([*cmd, "/d", "", "/f"], env, timeout=SHUTDOWN_TIMEOUT_SECONDS)
     except WineSetupError:
         pass
 
 
-def _wait_for_wineserver(
-    env: dict[str, str], xvfb: list[str], note: Callable[[str], None] | None = None
-) -> None:
+def _wait_for_wineserver(env: dict[str, str], note: Callable[[str], None] | None = None) -> None:
     """Wait until wine's background processes finish (``wineserver -w``).
 
     Ubuntu does not put ``wineserver`` on PATH; if it cannot be found, ask
@@ -316,9 +355,7 @@ def _wait_for_wineserver(
         if server:
             _run([server, "-w"], env, timeout=SHUTDOWN_TIMEOUT_SECONDS)
         else:
-            _run(
-                [*xvfb, "wine", "wineboot", "--end-session"], env, timeout=SHUTDOWN_TIMEOUT_SECONDS
-            )
+            _run(["wine", "wineboot", "--end-session"], env, timeout=SHUTDOWN_TIMEOUT_SECONDS)
             _wait_until_no_wineserver()
     except WineTimeoutError:
         killed = _kill_wineserver(env)
@@ -454,14 +491,14 @@ def distro_wine_commands(os_release: Path = Path("/etc/os-release")) -> list[str
         return [
             "sudo dpkg --add-architecture i386",
             "sudo apt-get update",
-            "sudo apt-get install -y wine wine32:i386 xvfb xauth 7zip cabextract unzip curl",
+            "sudo apt-get install -y wine wine32:i386 7zip cabextract unzip curl",
         ]
     if "fedora" in ids:
-        return ["sudo dnf install -y wine xorg-x11-server-Xvfb cabextract unzip curl"]
+        return ["sudo dnf install -y wine cabextract unzip curl"]
     # IDs seen: opensuse-tumbleweed, opensuse-leap; ID_LIKE "opensuse suse".
     if any(i.startswith("opensuse") or "suse" in i for i in ids):
-        return ["sudo zypper install -y wine xvfb-run cabextract unzip curl"]
+        return ["sudo zypper install -y wine cabextract unzip curl"]
     # Arch: untested, package names taken from the Arch wiki/package list.
     if "arch" in ids:
-        return ["sudo pacman -S --needed wine xorg-server-xvfb cabextract unzip curl"]
+        return ["sudo pacman -S --needed wine cabextract unzip curl"]
     return []

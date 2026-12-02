@@ -1125,7 +1125,7 @@ def _container_checks() -> list[dict]:
 
 
 _SRIM_CHECKS = ("srim-dir", "trim-exe", "srim-legal-notice")
-_WINE_CHECKS = ("wine", "xvfb-run", "extractor", "downloader", "wine-prefix")
+_WINE_CHECKS = ("wine", "extractor", "downloader", "wine-prefix")
 _SKIP = "not needed (container route)"
 
 
@@ -1153,14 +1153,13 @@ def _wine_checks(status) -> list[dict]:
     pkg_fix = fix if distro_wine_commands() else WINE_MANUAL_HINT
     return [
         _check("wine", status.wine, status.wine or "not found", pkg_fix),
-        _check("xvfb-run", status.xvfb_run, status.xvfb_run or "not found", pkg_fix),
         _check("extractor", status.extractor, status.extractor or "not found", pkg_fix),
         _check("downloader", status.downloader, status.downloader or "not found", pkg_fix),
         _check(
             "wine-prefix",
             status.prefix_ready,
             "ready" if status.prefix_ready else "not set up",
-            pkg_fix if not (status.wine and status.xvfb_run) else fix,
+            pkg_fix if not status.wine else fix,
         ),
     ]
 

@@ -65,7 +65,7 @@ extra with `pysrim2 install app`.
 
 ## `pysrim2 doctor`
 
-Checks Python, SRIM (`TRIM.exe`, `LEGAL.rtf`), on Linux wine, `xvfb-run`,
+Checks Python, SRIM (`TRIM.exe`, `LEGAL.rtf`), on Linux wine,
 an archive extractor, a downloader and the private prefix, the optional agent
 skill, and (when native SRIM is not possible) the container runtime and
 image. Failing checks print a `fix:` line.

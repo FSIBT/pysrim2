@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Exporting the big per-ion outputs (`range3d`, `exyz`, `backscat`, `transmit`, `sputter`, also of batched results) writes them in chunks instead of loading the whole output into memory; the files are the same.
 - A scan's per-point implant summary, both the `implant_summary` extractor and the batch summary, reads `RANGE_3D` in chunks instead of loading the whole table (the new `srim.analysis.implant_summary_chunks` gives the same values as `implant_summary`).
+- SRIM runs faster under wine, especially short runs: wine now uses its headless (null) display driver instead of drawing SRIM's windows on an Xvfb screen, so a run no longer waits for an X server to start (on openSUSE and Arch `xvfb-run` always waited 3 s) and TRIM's live plots cost nothing. On Linux, 200 ions of the reference case take 1.8 s instead of 2.0 to 6.8 s, an SR table 0.5 s instead of 3.6 s, and 2000 ions 11 s instead of 14 to 18 s, with identical results. `xvfb-run` is no longer needed (the doctor no longer checks it, `pysrim2 install wine` no longer installs it, and the container image has no Xvfb; its entrypoint is now just `tini`). A prefix made by an older version is switched to the null driver on its next run.
 
 ### Fixed
 

@@ -129,7 +129,7 @@ Event files, parsed into objects whose `.df` is a DataFrame with `ion`, `depth_A
 - Each `.run()` works in its own private copy of the SRIM directory (so runs can overlap);
   read outputs from the returned results (`results.directory` is the folder) or pass
   `output_dir=` to get them in a folder you choose.
-- On Linux a run starts wine under xvfb; a failure raises `srim.srim.SRIMProcessError`
+- On Linux a run starts wine headless (no display needed); a failure raises `srim.srim.SRIMProcessError`
   with SRIM's stderr in the message.
 
 ## 7. Parameter scans

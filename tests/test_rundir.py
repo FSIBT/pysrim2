@@ -7,7 +7,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -17,7 +16,6 @@ import pytest
 import srim.rundir as rundir_module
 from srim import SR, TRIM, Ion, Layer, Target
 from srim._lock import FileLock
-from srim.installer.wine import XVFB_ARGS
 from srim.rundir import RunDir, clone_wine_prefix, disk_usage, install_lock_path
 from srim.srim import SRIMRunError
 
@@ -501,7 +499,7 @@ def test_copied_files_are_writable_even_if_the_install_is_read_only(installed, t
         (rd.path / "TRIM.IN").write_text("new")
 
 
-# fix round 1: no chdir, xvfb displays, run-dir lifecycle, stale reads, relative paths, locks
+# fix round 1: no chdir, run-dir lifecycle, stale reads, relative paths, locks
 
 
 def test_threads_run_concurrently_without_changing_the_working_directory(
@@ -533,105 +531,6 @@ def test_threads_run_concurrently_without_changing_the_working_directory(
     for run, result in zip(runs, results, strict=True):
         assert (Path(result.directory) / "TRIM.IN").read_bytes() in inputs
         assert str(run.ion.energy / 1000) in (Path(result.directory) / "TRIM.IN").read_text()
-
-
-FAKE_XVFB = """#!{python}
-import os, sys, time
-args = sys.argv[1:]
-n = args[args.index("-n") + 1]
-d = os.environ["FAKE_X_DIR"]
-if os.environ.get("FAKE_X_FAIL") and not os.path.exists(os.path.join(d, "failed-once")):
-    open(os.path.join(d, "failed-once"), "w").close()
-    sys.stderr.write("xvfb-run: error: Xvfb failed to start\\n")
-    sys.exit(1)
-try:
-    fd = os.open(os.path.join(d, "X" + n), os.O_CREAT | os.O_EXCL)
-except FileExistsError:
-    open(os.path.join(d, "collision"), "a").write(n + "\\n")
-    sys.stderr.write("xvfb-run: error: Xvfb failed to start\\n")
-    sys.exit(1)
-time.sleep(0.3)
-os.remove(os.path.join(d, "X" + n))
-open(os.path.join(d, "ok"), "a").write(n + "\\n")
-if os.environ.get("FAKE_X_EXIT"):
-    sys.stderr.write("wine: something else broke\\n")
-    sys.exit(int(os.environ["FAKE_X_EXIT"]))
-"""
-
-
-@pytest.fixture
-def fake_xvfb(tmp_path, monkeypatch):
-    import srim.srim as srim_module
-    from srim import _xvfb
-
-    script = tmp_path / "xvfb-run"
-    script.write_text(FAKE_XVFB.format(python=sys.executable))
-    script.chmod(0o755)
-    shared = tmp_path / "x"
-    shared.mkdir()
-    locks = tmp_path / "locks"
-    locks.mkdir()
-    monkeypatch.setenv("FAKE_X_DIR", str(shared))
-    monkeypatch.setattr(tempfile, "tempdir", str(locks))
-    monkeypatch.setattr(_xvfb, "_sleep", lambda s: None)
-    monkeypatch.setattr(srim_module, "_launch_command", lambda exe: ["xvfb-run", "-a", "wine", exe])
-    real_run = subprocess.run
-
-    def run(cmd, **kw):  # "xvfb-run" is our script
-        return real_run([str(script), *cmd[1:]], **kw)
-
-    monkeypatch.setattr(subprocess, "run", run)
-    return shared
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="xvfb is Linux only")
-def test_32_simultaneous_xvfb_starts_get_distinct_displays(fake_xvfb, tmp_path):
-    from srim.srim import _run_srim
-
-    with cf.ThreadPoolExecutor(32) as pool:
-        list(pool.map(lambda _: _run_srim("TRIM.exe", None, str(tmp_path)), range(32)))
-    assert not (fake_xvfb / "collision").exists()
-    displays = (fake_xvfb / "ok").read_text().split()
-    assert len(displays) == 32 and all(int(d) >= 100 for d in displays)
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="xvfb is Linux only")
-def test_xvfb_startup_failure_is_retried_other_failures_are_not(fake_xvfb, tmp_path, monkeypatch):
-    from srim.srim import SRIMProcessError, _run_srim
-
-    monkeypatch.setenv("FAKE_X_FAIL", "1")
-    _run_srim("TRIM.exe", None, str(tmp_path))  # first start fails, the retry works
-    assert (fake_xvfb / "failed-once").exists() and len((fake_xvfb / "ok").read_text().split()) == 1
-    monkeypatch.delenv("FAKE_X_FAIL")
-    monkeypatch.setenv("FAKE_X_EXIT", "3")
-    with pytest.raises(SRIMProcessError, match="something else broke"):
-        _run_srim("TRIM.exe", None, str(tmp_path))
-    assert len((fake_xvfb / "ok").read_text().split()) == 2  # ran once, not three times
-
-
-def test_xvfb_gives_up_after_three_startup_failures(tmp_path, monkeypatch):
-    import srim.srim as srim_module
-    from srim import _xvfb
-    from srim.srim import SRIMProcessError
-
-    calls = []
-
-    def always_fails(cmd, **kw):
-        calls.append(cmd)
-        kw["stderr"].write(b"xvfb-run: error: Xvfb failed to start\n")
-        return subprocess.CompletedProcess(cmd, 1)
-
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    monkeypatch.setattr(_xvfb, "_sleep", lambda s: None)
-    monkeypatch.setattr(
-        srim_module, "_launch_command", lambda exe: ["xvfb-run", *XVFB_ARGS, "wine", exe]
-    )
-    monkeypatch.setattr(subprocess, "run", always_fails)
-    with pytest.raises(SRIMProcessError):
-        srim_module._run_srim("TRIM.exe")
-    assert len(calls) == 3
-    assert len({c[c.index("-n") + 1] for c in calls}) == 3 and "-a" not in calls[0]
-    assert "-screen 0 1024x768x24" in calls[0]
 
 
 def old(path, days):

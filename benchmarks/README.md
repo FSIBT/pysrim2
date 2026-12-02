@@ -17,6 +17,10 @@ suite; run by hand when a wine, image or platform change is on the table.
 - `images/<name>.Dockerfile`: images for set-ups that are not the published one.
   Build them from the repository root, so they install the pysrim2 of the checkout.
 
+Since 0.13.0 pysrim2 runs wine headless (its null display driver, no Xvfb);
+`--display null` gives the same for set-ups with an older pysrim2 (0.12 and older
+used `xvfb-run`), such as a published image built before that change.
+
 Cases (seed 12345): `boron200` (the README reference case, mean depth about 282 Å),
 `boron2000` (quick K-P, 2000 ions), `ni_cascade` (500 keV Ni in Ni, full cascades,
 100 ions: mostly TRIM's own physics). Pick with `--cases`, repeats with `--repeat`.

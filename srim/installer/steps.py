@@ -129,7 +129,7 @@ def _srim_step() -> Step:
 
 def _wine_packages_ok() -> bool:
     status = wine_status()
-    return all((status.wine, status.xvfb_run, status.extractor, status.downloader))
+    return all((status.wine, status.extractor, status.downloader))
 
 
 def _wine_package_commands() -> list[str]:
@@ -150,9 +150,7 @@ def run_admin_commands(commands: list[str], error: type[Exception], what: str, d
 def _run_wine_packages() -> None:
     commands = distro_wine_commands()
     if not commands:
-        raise WineSetupError(
-            f"unknown distribution; install wine and xvfb yourself, see {WINE_DOCS}"
-        )
+        raise WineSetupError(f"unknown distribution; install wine yourself, see {WINE_DOCS}")
     run_admin_commands(commands, WineSetupError, "wine", WINE_DOCS)
 
 
@@ -163,7 +161,7 @@ def _wine_steps() -> list[Step]:
     return [
         Step(
             name="wine-packages",
-            summary="install wine, xvfb and helper tools",
+            summary="install wine and helper tools",
             check=_wine_packages_ok,
             commands=_wine_package_commands,
             run=_run_wine_packages,

@@ -114,7 +114,7 @@ def test_app_is_not_a_default_component(monkeypatch, system):
 def _no_wine():
     from srim.installer.wine import WineStatus
 
-    return WineStatus(None, None, None, None, None, False)
+    return WineStatus(None, None, None, None, False)
 
 
 def test_pysrim2_app_without_the_extra_says_how_to_install(monkeypatch, capsys):

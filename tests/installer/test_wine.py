@@ -56,20 +56,13 @@ def test_setup_runs_recipe_and_copies_dlls(tmp_path, fake_system):
 
     cmds = [c for c, _ in fake_system]
     assert cmds[0][:3] == ["7z", "e", "-y"]
-    assert cmds[1] == ["xvfb-run", *wine.XVFB_ARGS, "wineboot", "-i"]
-    assert cmds[2][: len(wine.XVFB_ARGS) + 5] == [
-        "xvfb-run",
-        *wine.XVFB_ARGS,
-        "wine",
-        "reg",
-        "add",
-        wine.AEDEBUG_KEY,
-    ]
+    assert cmds[1] == ["wineboot", "-i"]
+    assert cmds[2][:4] == ["wine", "reg", "add", wine.AEDEBUG_KEY]
     assert cmds[2][-7:] == ["/v", "Debugger", "/t", "REG_SZ", "/d", "", "/f"]
     assert cmds[3] == ["/usr/bin/wineserver", "-w"]
-    assert cmds[4][:6] == ["xvfb-run", *wine.XVFB_ARGS, "/usr/bin/bash", cmds[4][5]]
-    assert cmds[4][5].endswith("winetricks-" + wine.WINETRICKS_TAG)
-    assert cmds[4][6:] == ["-q", "comdlg32ocx", "msflxgrd", "richtx32", "comctl32ocx", "tabctl32"]
+    assert cmds[4][0] == "/usr/bin/bash"
+    assert cmds[4][1].endswith("winetricks-" + wine.WINETRICKS_TAG)
+    assert cmds[4][2:] == ["-q", "comdlg32ocx", "msflxgrd", "richtx32", "comctl32ocx", "tabctl32"]
     assert cmds[5] == ["/usr/bin/wineserver", "-w"]
     timeouts = {tuple(c[-2:]): kw["timeout"] for c, kw in fake_system if c[0] != "7z"}
     assert timeouts[("/usr/bin/wineserver", "-w")] == wine.SHUTDOWN_TIMEOUT_SECONDS
@@ -105,6 +98,65 @@ def test_setup_on_wow64_wine_makes_a_64_bit_prefix(tmp_path, fake_system, monkey
     # The prefix keeps its kind, whatever wine is installed later.
     monkeypatch.setattr(wine, "wine_is_wow64", lambda: False)
     assert wine.wine_env(prefix)["WINEARCH"] == "win64"
+
+
+def test_setup_makes_the_prefix_headless(tmp_path, fake_system):
+    prefix = tmp_path / "wine"
+    prefix.mkdir()
+    (prefix / "user.reg").write_bytes(b"WINE REGISTRY Version 2\n")
+    setup_wine_prefix(prefix)
+    assert b'"Graphics"="null"' in (prefix / "user.reg").read_bytes()
+
+
+REG = (
+    b"WINE REGISTRY Version 2\n;; All keys relative to REGISTRY\\\\User\n\n#arch=win32\n\n"
+    b'[Software\\\\Wine\\\\Debug] 1793804032\n#time=1dd6c6c4e9f7daa\n"RelayExclude"="x"\n\n'
+)
+
+
+def test_set_headless_adds_the_drivers_key(tmp_path):
+    (tmp_path / "user.reg").write_bytes(REG)
+    assert wine.set_headless(tmp_path) is True
+    text = (tmp_path / "user.reg").read_bytes()
+    assert text.startswith(REG)
+    lines = text.splitlines()
+    header = next(i for i, line in enumerate(lines) if line.startswith(wine.DRIVERS_SECTION))
+    assert lines[header].split()[1].isdigit()
+    assert lines[header + 1] == b'"Graphics"="null"'
+    assert text.endswith(b"\n")
+    assert wine.set_headless(tmp_path) is False  # already set: the file is left alone
+    assert (tmp_path / "user.reg").read_bytes() == text
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["user.reg"]
+
+
+def test_set_headless_replaces_another_graphics_driver(tmp_path):
+    section = b'[Software\\\\Wine\\\\Drivers] 1793804032\n#time=1dd\n"Audio"=""\n'
+    (tmp_path / "user.reg").write_bytes(REG + section + b'"Graphics"="x11"\n\n' + b"[Z] 1\n")
+    assert wine.set_headless(tmp_path) is True
+    text = (tmp_path / "user.reg").read_bytes()
+    assert b'"Graphics"="x11"' not in text
+    assert REG + section + b'"Graphics"="null"\n\n[Z] 1\n' == text
+
+
+def test_set_headless_adds_graphics_to_an_existing_section(tmp_path):
+    section = b'[Software\\\\Wine\\\\Drivers] 1793804032\n#time=1dd\n"Audio"=""\n'
+    (tmp_path / "user.reg").write_bytes(REG + section + b"\n[Z] 1\n")
+    assert wine.set_headless(tmp_path) is True
+    expected = REG + section + b'"Graphics"="null"\n\n[Z] 1\n'
+    assert (tmp_path / "user.reg").read_bytes() == expected
+
+
+def test_set_headless_leaves_a_prefix_without_user_reg_alone(tmp_path):
+    assert wine.set_headless(tmp_path / "missing") is False
+    assert not (tmp_path / "missing").exists()
+
+
+def test_wine_env_hides_the_display(tmp_path, monkeypatch):
+    monkeypatch.setenv("DISPLAY", ":0")
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    env = wine.wine_env(tmp_path)
+    assert "DISPLAY" not in env and "WAYLAND_DISPLAY" not in env
+    assert os.environ["DISPLAY"] == ":0"
 
 
 def test_existing_32_bit_prefix_stays_win32(tmp_path, monkeypatch):
@@ -237,7 +289,6 @@ def test_wine_status(tmp_path, monkeypatch):
     monkeypatch.setattr(shutil, "which", fake_which({"wine", "7zz", "curl", "aria2c"}))
     status = wine_status()
     assert status.wine == "/usr/bin/wine"
-    assert status.xvfb_run is None
     assert status.extractor == "7zz"
     assert status.winetricks is None
     assert status.downloader == "curl"
@@ -251,7 +302,7 @@ def test_wine_status(tmp_path, monkeypatch):
     assert paths.wine_prefix() == tmp_path / "wine"
 
 
-ZYPPER = "sudo zypper install -y wine xvfb-run cabextract unzip curl"
+ZYPPER = "sudo zypper install -y wine cabextract unzip curl"
 
 
 @pytest.mark.parametrize(
@@ -260,8 +311,8 @@ ZYPPER = "sudo zypper install -y wine xvfb-run cabextract unzip curl"
         ('ID=debian\nVERSION_ID="13"\n', "sudo dpkg --add-architecture i386", 3),
         ("ID=ubuntu\nID_LIKE=debian\n", "sudo dpkg --add-architecture i386", 3),
         ('ID=linuxmint\nID_LIKE="ubuntu debian"\n', "sudo dpkg --add-architecture i386", 3),
-        ("ID=fedora\n", "sudo dnf install -y wine xorg-x11-server-Xvfb cabextract unzip curl", 1),
-        ("ID=arch\n", "sudo pacman -S --needed wine xorg-server-xvfb cabextract unzip curl", 1),
+        ("ID=fedora\n", "sudo dnf install -y wine cabextract unzip curl", 1),
+        ("ID=arch\n", "sudo pacman -S --needed wine cabextract unzip curl", 1),
         ('ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"\n', ZYPPER, 1),
         ("ID=opensuse-leap\n", ZYPPER, 1),
         ('ID=sles\nID_LIKE="suse"\n', ZYPPER, 1),
@@ -276,10 +327,7 @@ def test_distro_wine_commands(tmp_path, content, first, count):
     if first:
         assert commands[0] == first
     if count == 3:
-        assert (
-            commands[2]
-            == "sudo apt-get install -y wine wine32:i386 xvfb xauth 7zip cabextract unzip curl"
-        )
+        assert commands[2] == "sudo apt-get install -y wine wine32:i386 7zip cabextract unzip curl"
 
 
 def test_distro_wine_commands_missing_file(tmp_path):
@@ -357,7 +405,7 @@ def test_wait_for_wineserver_uses_wineserver_when_found(monkeypatch):
     calls = []
     monkeypatch.setattr(wine, "_wineserver", lambda: "/usr/lib/wine/wineserver")
     monkeypatch.setattr(wine, "_run", lambda cmd, env, timeout=600: calls.append(cmd))
-    wine._wait_for_wineserver({}, ["xvfb-run", *wine.XVFB_ARGS])
+    wine._wait_for_wineserver({})
     assert calls == [["/usr/lib/wine/wineserver", "-w"]]
 
 
@@ -366,8 +414,8 @@ def test_wait_for_wineserver_falls_back_to_end_session(monkeypatch):
     monkeypatch.setattr(wine, "_wineserver", lambda: None)
     monkeypatch.setattr(wine, "_run", lambda cmd, env, timeout=600: calls.append(cmd))
     monkeypatch.setattr(wine, "_wait_until_no_wineserver", lambda: calls.append("polled"))
-    wine._wait_for_wineserver({}, ["xvfb-run", *wine.XVFB_ARGS])
-    assert calls == [["xvfb-run", *wine.XVFB_ARGS, "wine", "wineboot", "--end-session"], "polled"]
+    wine._wait_for_wineserver({})
+    assert calls == [["wine", "wineboot", "--end-session"], "polled"]
 
 
 def test_wait_until_no_wineserver_polls_until_gone(monkeypatch):
@@ -483,7 +531,7 @@ def test_wait_timeout_kills_wineserver_and_continues(monkeypatch, server):
         wine, "_kill_wineserver", lambda env: calls.append(("kill", env)) or bool(server)
     )
     monkeypatch.setattr(wine, "_wait_until_no_wineserver", lambda: calls.append("polled"))
-    wine._wait_for_wineserver({"E": "1"}, ["xvfb-run"], notes.append)
+    wine._wait_for_wineserver({"E": "1"}, notes.append)
     assert calls[0][1] == 60
     assert ("kill", {"E": "1"}) in calls
     assert "polled" not in calls
@@ -499,7 +547,7 @@ def test_wait_other_errors_still_raise(monkeypatch):
 
     monkeypatch.setattr(wine, "_run", run)
     with pytest.raises(WineSetupError):
-        wine._wait_for_wineserver({}, [], None)
+        wine._wait_for_wineserver({}, None)
 
 
 def test_run_raises_timeout_error_on_timeout(monkeypatch):
