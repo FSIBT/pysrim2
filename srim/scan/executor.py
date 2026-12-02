@@ -707,7 +707,7 @@ class _ScanRun:
 
     def _dispatch(self):
         """Hand the pending units out: cache hits finish at once, misses go to idle workers."""
-        while self.pending and not self.stop.is_set() and not self._pause_requested():
+        while self.pending and not self.stop.is_set() and not self._update_pause():
             unit = self.pending.popleft()
             verdict = self._admit(unit)
             if verdict == "hit":
@@ -724,13 +724,15 @@ class _ScanRun:
     def _pause_requested(self) -> bool:
         return self.pause is not None and self.pause.is_set()
 
-    def _update_pause(self):
-        """Report a change of the pause flag (``scan_paused``); the dispatch checks the flag
-        itself, so a pause set by an event handler holds from the next unit on."""
+    def _update_pause(self) -> bool:
+        """Read the pause flag, report a change (``scan_paused``) and return it. The dispatch
+        reads the flag through here before each unit, so a pause set by an event handler holds
+        from the next unit on, and a resume is reported before the unit it lets start."""
         paused = self._pause_requested()
         if paused != self.paused:
             self.paused = paused
             self._emit(ScanPaused(paused))
+        return paused
 
     def _idle_worker(self):
         for worker in self.workers.values():

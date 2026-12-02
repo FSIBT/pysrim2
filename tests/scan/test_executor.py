@@ -781,6 +781,39 @@ def test_a_pause_before_the_start_starts_nothing_until_resumed(tmp_path, lift_pa
     assert result.table["status"].tolist() == ["done", "done"]
 
 
+class _LiftedBetweenReads(threading.Event):
+    """A pause flag that is set for its first ``reads`` reads and clear from then on: the
+    lift lands exactly between two reads of one pass of the scan loop."""
+
+    def __init__(self, reads):
+        super().__init__()
+        self.reads = reads
+
+    def is_set(self):
+        self.reads -= 1
+        return self.reads >= 0
+
+
+def test_a_resume_is_reported_before_the_point_it_lets_start(tmp_path):
+    # first pass: the pause is reported and holds; second pass: the report still reads
+    # "paused", then the dispatch reads "resumed" and starts a point
+    recorder = Recorder()
+    run_scan(
+        energy_scan((20.0,)),
+        workers=1,
+        runner=fixture_runner,
+        scan_dir=tmp_path / "s",
+        pause_event=_LiftedBetweenReads(3),
+        on_event=recorder,
+    )
+    kinds = [
+        ("paused" if e.paused else "resumed") if isinstance(e, ScanPaused) else "started"
+        for e in recorder.events
+        if isinstance(e, ScanPaused | PointStarted)
+    ]
+    assert kinds == ["paused", "resumed", "started"]
+
+
 def test_a_pause_during_the_scan_lets_the_running_point_finish(tmp_path, lift_pause_if_stuck):
     pause = threading.Event()
     lift_pause_if_stuck(pause)
