@@ -59,7 +59,7 @@ def test_source_has_no_num_ions():
     """Only the lines that declare the deprecated alias (and _deprecation.py) say num_ions."""
     found = []
     for path in sorted((ROOT / "srim").rglob("*.py")):
-        if path.name == "_deprecation.py":
+        if path.name in ("_deprecation.py", "_renames.py"):
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if "num_ions" in line and "deprecated_alias(" not in line:

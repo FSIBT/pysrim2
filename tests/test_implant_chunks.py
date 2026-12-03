@@ -16,12 +16,12 @@ from srim.scan import batches
 D = "test_files"
 KEYS = (
     "n_ions",
-    "mean_depth_A",
-    "straggle_depth_A",
-    "lateral_range_A",
-    "lateral_straggle_A",
-    "radial_range_A",
-    "radial_straggle_A",
+    "mean_depth_nm",
+    "straggle_depth_nm",
+    "lateral_range_nm",
+    "lateral_straggle_nm",
+    "radial_range_nm",
+    "radial_straggle_nm",
     "skewness",
     "kurtosis",
 )
@@ -54,7 +54,9 @@ def offset_frame(n=1024, offset=1e6, seed=3):
     depth = offset + 0.25 * rng.integers(0, 4096, n)
     y = 0.25 * rng.integers(-800, 800, n) + 1e5
     z = 0.25 * rng.integers(-800, 800, n)
-    return pd.DataFrame({"ion": np.arange(1, n + 1), "depth_A": depth, "y_A": y, "z_A": z})
+    return pd.DataFrame(
+        {"ion_number": np.arange(1, n + 1), "depth_nm": depth, "y_nm": y, "z_nm": z}
+    )
 
 
 @pytest.mark.parametrize("directory", ["1", "comma"])
@@ -70,7 +72,7 @@ def test_range3d_fixtures_streamed_equal_whole_table(directory, chunk_rows):
 def test_large_offset_small_spread_streamed_equal_whole_table(chunk_rows):
     df = offset_frame()
     expected = implant_summary(df)
-    assert expected["mean_depth_A"] > 9.9e5 and expected["straggle_depth_A"] < 1e3
+    assert expected["mean_depth_nm"] > 9.9e5 and expected["straggle_depth_nm"] < 1e3
     assert_same_summary(implant_summary_chunks(split(df, chunk_rows)), expected)
 
 
@@ -78,10 +80,10 @@ def test_large_offset_small_spread_streamed_equal_whole_table(chunk_rows):
 def test_few_ions_match_including_nan_entries(rows):
     df = pd.DataFrame(
         {
-            "ion": [1, 2, 3],
-            "depth_A": [100.0, 200.0, 350.0],
-            "y_A": [3.0, 0.0, -6.0],
-            "z_A": [4.0, 2.0, 8.0],
+            "ion_number": [1, 2, 3],
+            "depth_nm": [100.0, 200.0, 350.0],
+            "y_nm": [3.0, 0.0, -6.0],
+            "z_nm": [4.0, 2.0, 8.0],
         }
     )
     for part in (df.iloc[:1], df.iloc[:2], df):
@@ -90,19 +92,24 @@ def test_few_ions_match_including_nan_entries(rows):
 
 
 def test_one_ion_gives_nan_spreads_and_no_warnings():
-    df = pd.DataFrame({"ion": [1], "depth_A": [5.0], "y_A": [1.0], "z_A": [2.0]})
+    df = pd.DataFrame({"ion_number": [1], "depth_nm": [5.0], "y_nm": [1.0], "z_nm": [2.0]})
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         s = implant_summary_chunks([df])
     assert s["n_ions"] == 1
-    assert math.isnan(s["straggle_depth_A"]) and math.isnan(s["radial_straggle_A"])
+    assert math.isnan(s["straggle_depth_nm"]) and math.isnan(s["radial_straggle_nm"])
     assert math.isnan(s["skewness"]) and math.isnan(s["kurtosis"])
-    assert s["lateral_straggle_A"] == pytest.approx(np.std([1.0, 2.0], ddof=1))
+    assert s["lateral_straggle_nm"] == pytest.approx(np.std([1.0, 2.0], ddof=1))
 
 
 def test_identical_depths_give_nan_skewness_like_whole_table():
     df = pd.DataFrame(
-        {"ion": [1, 2, 3], "depth_A": [7.0, 7.0, 7.0], "y_A": [1.0, 2.0, 3.0], "z_A": [0.0] * 3}
+        {
+            "ion_number": [1, 2, 3],
+            "depth_nm": [7.0, 7.0, 7.0],
+            "y_nm": [1.0, 2.0, 3.0],
+            "z_nm": [0.0] * 3,
+        }
     )
     expected = implant_summary(df)
     assert_same_summary(implant_summary_chunks(split(df, 2)), expected)
@@ -110,7 +117,7 @@ def test_identical_depths_give_nan_skewness_like_whole_table():
 
 
 def test_empty_table_identical_to_whole_table_without_warnings():
-    empty = pd.DataFrame({"ion": [], "depth_A": [], "y_A": [], "z_A": []})
+    empty = pd.DataFrame({"ion_number": [], "depth_nm": [], "y_nm": [], "z_nm": []})
     expected = implant_summary(empty)
     with warnings.catch_warnings():
         warnings.simplefilter("error")

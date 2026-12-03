@@ -15,44 +15,44 @@ def implant_summary(df):
     Parameters
     ----------
     df : :class:`pandas.DataFrame`
-        needs columns ``depth_A``, ``y_A`` and ``z_A`` [Ang]
+        needs columns ``depth_nm``, ``y_nm`` and ``z_nm`` [nm]
         (:attr:`srim.output.Range3D.df`)
 
     Returns
     -------
     :obj:`dict`
         - ``n_ions``: number of ions
-        - ``mean_depth_A``: projected range, mean of ``depth_A``
-        - ``straggle_depth_A``: projected straggling, sample standard
-          deviation (``ddof=1``) of ``depth_A`` (``nan`` for one ion)
-        - ``lateral_range_A``: mean of ``(|y| + |z|) / 2``
-        - ``lateral_straggle_A``: sample standard deviation of the signed
+        - ``mean_depth_nm``: projected range, mean of ``depth_nm``
+        - ``straggle_depth_nm``: projected straggling, sample standard
+          deviation (``ddof=1``) of ``depth_nm`` (``nan`` for one ion)
+        - ``lateral_range_nm``: mean of ``(|y| + |z|) / 2``
+        - ``lateral_straggle_nm``: sample standard deviation of the signed
           ``y`` and ``z`` values taken together (2N values, ``ddof=1``). Agrees
           with SRIM's ``RANGE.txt`` header within ~1 % on the reference data;
           SRIM's exact formula is undocumented.
-        - ``radial_range_A``: mean of ``r = sqrt(y**2 + z**2)``
-        - ``radial_straggle_A``: sample standard deviation of ``r``
+        - ``radial_range_nm``: mean of ``r = sqrt(y**2 + z**2)``
+        - ``radial_straggle_nm``: sample standard deviation of ``r``
         - ``skewness``, ``kurtosis``: third and fourth standardized moments
-          of ``depth_A`` (population form; kurtosis is 3 for a Gaussian)
+          of ``depth_nm`` (population form; kurtosis is 3 for a Gaussian)
     """
     if len(df) == 0:
         return _empty_summary()
     nan = float("nan")
-    depth = np.asarray(df["depth_A"], dtype=float)
-    y = np.asarray(df["y_A"], dtype=float)
-    z = np.asarray(df["z_A"], dtype=float)
+    depth = np.asarray(df["depth_nm"], dtype=float)
+    y = np.asarray(df["y_nm"], dtype=float)
+    z = np.asarray(df["z_nm"], dtype=float)
     r = np.hypot(y, z)
     n = len(depth)
     yz = np.concatenate([y, z])
     sd = depth.std()
     return {
         "n_ions": n,
-        "mean_depth_A": float(depth.mean()),
-        "straggle_depth_A": float(depth.std(ddof=1)) if n > 1 else nan,
-        "lateral_range_A": float(((np.abs(y) + np.abs(z)) / 2).mean()),
-        "lateral_straggle_A": float(yz.std(ddof=1)) if n > 0 and len(yz) > 1 else nan,
-        "radial_range_A": float(r.mean()),
-        "radial_straggle_A": float(r.std(ddof=1)) if n > 1 else nan,
+        "mean_depth_nm": float(depth.mean()),
+        "straggle_depth_nm": float(depth.std(ddof=1)) if n > 1 else nan,
+        "lateral_range_nm": float(((np.abs(y) + np.abs(z)) / 2).mean()),
+        "lateral_straggle_nm": float(yz.std(ddof=1)) if n > 0 and len(yz) > 1 else nan,
+        "radial_range_nm": float(r.mean()),
+        "radial_straggle_nm": float(r.std(ddof=1)) if n > 1 else nan,
         "skewness": float(((depth - depth.mean()) ** 3).mean() / sd**3) if sd > 0 else nan,
         "kurtosis": float(((depth - depth.mean()) ** 4).mean() / sd**4) if sd > 0 else nan,
     }
@@ -62,12 +62,12 @@ def _empty_summary():
     """The summary of a table without ions: every value ``nan`` and ``n_ions`` 0."""
     return dict.fromkeys(
         (
-            "mean_depth_A",
-            "straggle_depth_A",
-            "lateral_range_A",
-            "lateral_straggle_A",
-            "radial_range_A",
-            "radial_straggle_A",
+            "mean_depth_nm",
+            "straggle_depth_nm",
+            "lateral_range_nm",
+            "lateral_straggle_nm",
+            "radial_range_nm",
+            "radial_straggle_nm",
             "skewness",
             "kurtosis",
         ),
@@ -166,7 +166,7 @@ def implant_summary_chunks(chunks):
     Parameters
     ----------
     chunks : iterable of :class:`pandas.DataFrame`
-        each needs columns ``depth_A``, ``y_A`` and ``z_A`` [Ang]; chunks may be empty, and
+        each needs columns ``depth_nm``, ``y_nm`` and ``z_nm`` [nm]; chunks may be empty, and
         no chunks at all gives the empty summary
 
     Returns
@@ -180,9 +180,9 @@ def implant_summary_chunks(chunks):
     radial = _Stream()
     yz = _Stream()
     for df in chunks:
-        y = np.asarray(df["y_A"], dtype=float)
-        z = np.asarray(df["z_A"], dtype=float)
-        depth.add(np.asarray(df["depth_A"], dtype=float))
+        y = np.asarray(df["y_nm"], dtype=float)
+        z = np.asarray(df["z_nm"], dtype=float)
+        depth.add(np.asarray(df["depth_nm"], dtype=float))
         half_lateral.add((np.abs(y) + np.abs(z)) / 2)
         radial.add(np.hypot(y, z))
         yz.add(np.concatenate([y, z]))
@@ -194,12 +194,12 @@ def implant_summary_chunks(chunks):
     sd = math.sqrt(d.m2 / n)  # population form, as depth.std() in implant_summary
     return {
         "n_ions": n,
-        "mean_depth_A": depth.mean,
-        "straggle_depth_A": math.sqrt(d.m2 / (n - 1)) if n > 1 else nan,
-        "lateral_range_A": half_lateral.mean,
-        "lateral_straggle_A": math.sqrt(yz.moments.m2 / (yz.n - 1)) if yz.n > 1 else nan,
-        "radial_range_A": radial.mean,
-        "radial_straggle_A": math.sqrt(radial.moments.m2 / (n - 1)) if n > 1 else nan,
+        "mean_depth_nm": depth.mean,
+        "straggle_depth_nm": math.sqrt(d.m2 / (n - 1)) if n > 1 else nan,
+        "lateral_range_nm": half_lateral.mean,
+        "lateral_straggle_nm": math.sqrt(yz.moments.m2 / (yz.n - 1)) if yz.n > 1 else nan,
+        "radial_range_nm": radial.mean,
+        "radial_straggle_nm": math.sqrt(radial.moments.m2 / (n - 1)) if n > 1 else nan,
         "skewness": (d.m3 / n) / sd**3 if sd > 0 else nan,
         "kurtosis": (d.m4 / n) / sd**4 if sd > 0 else nan,
     }

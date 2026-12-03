@@ -96,9 +96,9 @@ def test_iter_events_is_a_streaming_generator(collision):
         "ion_number": 1,
         "kind": "ion",
         "energy_keV": 4002.0,
-        "depth_A": 2717.9,
-        "y_A": 0.9916,
-        "z_A": 10.01,
+        "depth_nm": pytest.approx(271.79),
+        "y_nm": pytest.approx(0.09916),
+        "z_nm": pytest.approx(1.001),
         "atom": "Si",
         "recoil_energy_eV": 113.61,
         "target_displacements": 3,
@@ -106,16 +106,16 @@ def test_iter_events_is_a_streaming_generator(collision):
         "target_replacements": 0,
         "target_interstitials": 3,
         "atomic_number": None,
-        "electronic_stopping_eV_per_A": 185.09,
+        "electronic_stopping_eV_per_nm": pytest.approx(1850.9),
         "vacancy": None,
         "replacement": None,
     }
     assert prime["kind"] == "recoil"
     assert prime["atom"] == "Si" and prime["atomic_number"] == 14
-    assert prime["depth_A"] == 2718.0
+    assert prime["depth_nm"] == pytest.approx(271.8)
     assert prime["energy_keV"] is None and prime["target_displacements"] is None
     assert (second["atom"], second["recoil_energy_eV"]) == ("C", 65.474)
-    assert (second["y_A"], second["z_A"]) == (-1.626, 4.179)
+    assert (second["y_nm"], second["z_nm"]) == pytest.approx((-0.1626, 0.4179))
     assert (second["vacancy"], second["replacement"]) == (1, 0)
     events.close()
 
@@ -142,9 +142,9 @@ def test_df(collision):
     df = collision.df
     assert len(df) == 8934 + 50755 - STRAY
     assert list(df.columns) == [
-        "ion_number", "kind", "energy_keV", "depth_A", "y_A", "z_A", "atom", "recoil_energy_eV",
+        "ion_number", "kind", "energy_keV", "depth_nm", "y_nm", "z_nm", "atom", "recoil_energy_eV",
         "target_displacements", "target_vacancies", "target_replacements",
-        "target_interstitials", "atomic_number", "electronic_stopping_eV_per_A", "vacancy",
+        "target_interstitials", "atomic_number", "electronic_stopping_eV_per_nm", "vacancy",
         "replacement",
     ]  # fmt: skip
     assert df["ion_number"].iloc[-1] == 1000

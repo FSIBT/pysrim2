@@ -2,16 +2,18 @@
 
 Every SRIM output that pysrim2 reads has a `.df` attribute: a
 {class}`pandas.DataFrame` with snake_case column names and the unit as a suffix
-(`depth_A`, `energy_eV`, `y_A`, ...). The units are SRIM's own; nothing is
-converted silently (`A` is Angstrom). The older attributes (`.depth`, `.ions`,
-...) keep working unchanged.
+(`depth_nm`, `energy_keV`, `y_nm`, ...). Lengths are nm, ion energies keV and
+stopping and densities per nm (eV/nm); recoil energies stay in eV. SRIM writes
+Angstrom, and the parsers convert (divide lengths by 10). The older attributes
+(`.depth`, `.ions`, ...) keep working unchanged and stay in SRIM's own units
+(Angstrom).
 
 ```python
 from srim.output import Results
 
 results = Results("test_files/1")  # a folder with SRIM output files
 results.ioniz.df.head()
-results.ioniz.metadata  # {'ion_symbol': 'Ni', 'energy_eV': 5000000.0, 'n_ions': 1000, 'source': ...}
+results.ioniz.metadata  # {'ion_symbol': 'Ni', 'energy_keV': 5000.0, 'n_ions': 1000, 'source': ...}
 dfs = results.to_dataframes()  # dict: table name -> DataFrame, only the outputs that exist
 ```
 
@@ -38,9 +40,9 @@ the file is absent.
 
 ## Depth profiles
 
-TRIM normally writes these six files (`novac` is absent for Kinchin-Pease runs). All have `depth_A` as first column
-(upper edge of the depth bin, Angstrom; the first bin starts at 0) and one row per depth bin. `.metadata`
-holds `ion_symbol`, `energy_eV`, `n_ions` and `source` (the file read). `n_ions`
+TRIM normally writes these six files (`novac` is absent for Kinchin-Pease runs). All have `depth_nm` as first column
+(upper edge of the depth bin, nm; the first bin starts at 0) and one row per depth bin. `.metadata`
+holds `ion_symbol`, `energy_keV`, `n_ions` and `source` (the file read). `n_ions`
 is SRIM's ion count rounded to the nearest integer; the raw value SRIM writes (e.g.
 `59.93` for a run of 60 ions) is `ions_calculated` when the file has it.
 Values are normalised per ion, so they do not depend on the number of ions.
@@ -54,11 +56,11 @@ falls back to `1`, `2`, ... . The tables below show a single-element target
 ### How the column names are built
 
 Wide-format column names are `<quantity>_<unit>`, with the element where there is one
-(`vacancies_Ni_per_A_per_ion`, `absorbed_Si_eV_per_A_per_ion`, `Ni_atoms_per_cm3_per_atoms_per_cm2`).
+(`vacancies_Ni_per_nm_per_ion`, `absorbed_Si_eV_per_nm_per_ion`, `Ni_atoms_per_cm3_per_atoms_per_cm2`).
 The element is the symbol from the SRIM table header, in file order. An element that
 is repeated in the table header keeps its first
 name and the later ones get a suffix: `Si`, `Si_2`, `Si_3`, ... . Per-ion columns end in the
-unit (`depth_A`, `energy_eV`), the ion's number is `ion_number` and the table's own ion symbol
+unit (`depth_nm`, `energy_keV`), the ion's number is `ion_number` and the table's own ion symbol
 is `ion_symbol` in the metadata.
 
 ### `ioniz` (IONIZ.txt)
@@ -67,9 +69,9 @@ Energy lost to electrons (ionisation) by depth.
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `depth_A` | A | depth |
-| `ions_eV_per_A_per_ion` | eV/A/ion | ionisation by the primary ions |
-| `recoils_eV_per_A_per_ion` | eV/A/ion | ionisation by recoil atoms |
+| `depth_nm` | nm | depth |
+| `ions_eV_per_nm_per_ion` | eV/nm/ion | ionisation by the primary ions |
+| `recoils_eV_per_nm_per_ion` | eV/nm/ion | ionisation by recoil atoms |
 
 ### `vacancy` (VACANCY.txt)
 
@@ -77,9 +79,9 @@ Vacancy production by depth.
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `depth_A` | A | depth |
-| `knock_ons_per_A_per_ion` | 1/A/ion | knock-on atoms (ion-to-atom collisions) |
-| `vacancies_<el>_per_A_per_ion` | 1/A/ion | vacancies of element `<el>`, one column per element |
+| `depth_nm` | nm | depth |
+| `knock_ons_per_nm_per_ion` | 1/nm/ion | knock-on atoms (ion-to-atom collisions) |
+| `vacancies_<el>_per_nm_per_ion` | 1/nm/ion | vacancies of element `<el>`, one column per element |
 
 ### `novac` (NOVAC.txt)
 
@@ -88,8 +90,8 @@ calculations (`calculation=1`), present for full cascades.
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `depth_A` | A | depth |
-| `replacements_per_A_per_ion` | 1/A/ion | replacement collisions |
+| `depth_nm` | nm | depth |
+| `replacements_per_nm_per_ion` | 1/nm/ion | replacement collisions |
 
 ### `e2recoil` (E2RECOIL.txt)
 
@@ -97,19 +99,19 @@ Energy transferred to recoil atoms by depth.
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `depth_A` | A | depth |
-| `ions_eV_per_A_per_ion` | eV/A/ion | energy lost by the primary ions to recoils |
-| `absorbed_<el>_eV_per_A_per_ion` | eV/A/ion | energy absorbed by recoils of element `<el>` |
+| `depth_nm` | nm | depth |
+| `ions_eV_per_nm_per_ion` | eV/nm/ion | energy lost by the primary ions to recoils |
+| `absorbed_<el>_eV_per_nm_per_ion` | eV/nm/ion | energy absorbed by recoils of element `<el>` |
 
 ### `phonon` (PHONON.txt)
 
-Phonons (heat) produced by depth, in SRIM's unit Phonons/(Angstrom-Ion) (SRIM's plots treat them as energy).
+Phonons (heat) produced by depth, in Phonons/(nm-Ion) (SRIM's plots treat them as energy).
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `depth_A` | A | depth |
-| `ions_phonons_per_A_per_ion` | Phonons/(A ion) | phonons from the primary ions |
-| `recoils_phonons_per_A_per_ion` | Phonons/(A ion) | phonons from recoils |
+| `depth_nm` | nm | depth |
+| `ions_phonons_per_nm_per_ion` | Phonons/(nm ion) | phonons from the primary ions |
+| `recoils_phonons_per_nm_per_ion` | Phonons/(nm ion) | phonons from recoils |
 
 ### `range` (RANGE.txt)
 
@@ -118,15 +120,15 @@ element.
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `depth_A` | A | depth |
+| `depth_nm` | nm | depth |
 | `ions_atoms_per_cm3_per_atoms_per_cm2` | (atoms/cm3)/(atoms/cm2) | stopped ions |
 | `<el>_atoms_per_cm3_per_atoms_per_cm2` | (atoms/cm3)/(atoms/cm2) | recoils of element `<el>` that came to rest |
 
 Multiply by the fluence in atoms/cm2 to get a concentration in atoms/cm3.
 
 `Range.summary` is a dict with the quantities SRIM prints in the header of
-`RANGE.txt`: `mean_depth_A` (projected range), `straggle_depth_A`,
-`lateral_range_A`, `lateral_straggle_A`, `radial_range_A`, `radial_straggle_A`,
+`RANGE.txt`: `mean_depth_nm` (projected range), `straggle_depth_nm`,
+`lateral_range_nm`, `lateral_straggle_nm`, `radial_range_nm`, `radial_straggle_nm`,
 `skewness` and `kurtosis`. SRIM prints them with 4 significant digits.
 
 ## Per-ion tables
@@ -140,9 +142,9 @@ with `n_ions` the number of rows (SRIM can leave out a few ions).
 | Column | Unit | Meaning |
 |---|---|---|
 | `ion_number` | | ion number |
-| `depth_A` | A | final depth (x, along the beam) |
-| `y_A` | A | final lateral position y |
-| `z_A` | A | final lateral position z |
+| `depth_nm` | nm | final depth (x, along the beam) |
+| `y_nm` | nm | final lateral position y |
+| `z_nm` | nm | final lateral position z |
 
 Pass `max_rows=n` to read only the first `n` rows (for example `Range3D(folder, max_rows=n)`, or `Backscat(folder, max_rows=n)` for the event files); `truncated` is then True when rows were left out. The default reads every row.
 
@@ -150,7 +152,7 @@ Pass `max_rows=n` to read only the first `n` rows (for example `Range3D(folder, 
 
 Energy, position and stopping of each ion along its path, sampled every time
 the ion has lost another `exyz` eV (the setting is the energy increment in eV;
-0 switches the file off). `.metadata` has `ion_symbol`, `energy_eV`,
+0 switches the file off). `.metadata` has `ion_symbol`, `energy_keV`,
 `energy_interval_eV`, `n_ions` and `source`. The parser is based on work by
 philis-johan.
 
@@ -158,9 +160,9 @@ philis-johan.
 |---|---|---|
 | `ion_number` | | ion number |
 | `energy_keV` | keV | ion energy at this point |
-| `depth_A` | A | depth |
-| `y_A`, `z_A` | A | lateral position |
-| `electronic_stopping_eV_per_A` | eV/A | electronic stopping at this point |
+| `depth_nm` | nm | depth |
+| `y_nm`, `z_nm` | nm | lateral position |
+| `electronic_stopping_eV_per_nm` | eV/nm | electronic stopping at this point |
 | `last_recoil_energy_eV` | eV | energy given to the last recoil |
 
 ### `backscat`, `transmit`, `sputter` (BACKSCAT.txt, TRANSMIT.txt, SPUTTER.txt)
@@ -168,7 +170,7 @@ philis-johan.
 One row per atom leaving the target: backscattered ions (`backscattered=1`),
 transmitted ions (`transmit=1`) and sputtered target atoms (`sputtered=1`;
 sputtering needs a full cascade, `calculation=2`, to be meaningful). All three
-have the same columns. `.metadata` has `ion_symbol`, `energy_eV`, `num_events` and
+have the same columns. `.metadata` has `ion_symbol`, `energy_keV`, `num_events` and
 `source`. A file with only headers gives an empty frame; a zero-byte file gives
 an empty frame and a warning.
 
@@ -176,9 +178,9 @@ an empty frame and a warning.
 |---|---|---|
 | `ion_number` | | number of the ion that caused the event |
 | `atomic_number` | | atomic number of the atom that left |
-| `energy_eV` | eV | energy when leaving |
-| `depth_A` | A | depth (see the note) |
-| `y_A`, `z_A` | A | lateral position |
+| `energy_keV` | keV | energy when leaving |
+| `depth_nm` | nm | depth (see the note) |
+| `y_nm`, `z_nm` | nm | lateral position |
 | `cos_x`, `cos_y`, `cos_z` | | direction cosines |
 
 SRIM writes the depth of these files as an integer mantissa with an exponent
@@ -212,8 +214,8 @@ apply to a kind are `None` in the dicts and `NaN` in the DataFrame.
 | `ion_number` | | ion number | ion number |
 | `kind` | | `"ion"` | `"recoil"` |
 | `energy_keV` | keV | ion energy | none |
-| `depth_A` | A | depth of the collision | depth of the recoil |
-| `y_A`, `z_A` | A | lateral position | lateral position |
+| `depth_nm` | nm | depth of the collision | depth of the recoil |
+| `y_nm`, `z_nm` | nm | lateral position | lateral position |
 | `atom` | | symbol of the atom hit | symbol of the recoil |
 | `recoil_energy_eV` | eV | energy given to the atom hit | recoil energy |
 | `target_displacements` | | displacements of the whole cascade of this collision | none |
@@ -221,7 +223,7 @@ apply to a kind are `None` in the dicts and `NaN` in the DataFrame.
 | `target_replacements` | | replacements of the cascade | none |
 | `target_interstitials` | | interstitials of the cascade | none |
 | `atomic_number` | | none | Z of the recoil |
-| `electronic_stopping_eV_per_A` | eV/A | electronic stopping Se | none |
+| `electronic_stopping_eV_per_nm` | eV/nm | electronic stopping Se | none |
 | `vacancy` | | none | 1 if the recoil left a vacancy |
 | `replacement` | | none | 1 if it was a replacement |
 
@@ -245,14 +247,14 @@ over the whole file; the first access streams the file once if needed).
 
 `Range.summary` (parsed from the `RANGE.txt` header) is what SRIM reports.
 `srim.analysis.implant_summary(df)` computes the same quantities from the
-per-ion positions of `range3d.df` (`depth_A`, `y_A`, `z_A`):
+per-ion positions of `range3d.df` (`depth_nm`, `y_nm`, `z_nm`):
 
 ```python
 from srim.analysis import implant_summary
 
 implant_summary(results.range3d.df)
-# {'n_ions': 996, 'mean_depth_A': ..., 'straggle_depth_A': ..., 'lateral_range_A': ...,
-#  'lateral_straggle_A': ..., 'radial_range_A': ..., 'radial_straggle_A': ...,
+# {'n_ions': 996, 'mean_depth_nm': ..., 'straggle_depth_nm': ..., 'lateral_range_nm': ...,
+#  'lateral_straggle_nm': ..., 'radial_range_nm': ..., 'radial_straggle_nm': ...,
 #  'skewness': ..., 'kurtosis': ...}
 ```
 
@@ -262,13 +264,13 @@ dictionary (the same values and types) reading one chunk of rows at a time.
 | Key | Definition |
 |---|---|
 | `n_ions` | number of ions (rows) |
-| `mean_depth_A` | projected range: mean of `depth_A` |
-| `straggle_depth_A` | projected straggling: sample standard deviation (`ddof=1`) of `depth_A` |
-| `lateral_range_A` | mean of `(|y| + |z|) / 2` |
-| `lateral_straggle_A` | sample standard deviation of the signed `y` and `z` values taken together (`ddof=1`) |
-| `radial_range_A` | mean of `r = sqrt(y^2 + z^2)` |
-| `radial_straggle_A` | sample standard deviation of `r` |
-| `skewness`, `kurtosis` | third and fourth standardised moments of `depth_A` (kurtosis is 3 for a Gaussian) |
+| `mean_depth_nm` | projected range: mean of `depth_nm` |
+| `straggle_depth_nm` | projected straggling: sample standard deviation (`ddof=1`) of `depth_nm` |
+| `lateral_range_nm` | mean of `(|y| + |z|) / 2` |
+| `lateral_straggle_nm` | sample standard deviation of the signed `y` and `z` values taken together (`ddof=1`) |
+| `radial_range_nm` | mean of `r = sqrt(y^2 + z^2)` |
+| `radial_straggle_nm` | sample standard deviation of `r` |
+| `skewness`, `kurtosis` | third and fourth standardised moments of `depth_nm` (kurtosis is 3 for a Gaussian) |
 
 SRIM does not document how it computes the lateral straggling. The definition
 above is inferred; on the reference case it agrees with the `RANGE.txt` header

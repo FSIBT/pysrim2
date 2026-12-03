@@ -18,17 +18,17 @@ def test_parse_fixture():
     r = Range3D(os.path.join(D, "1"))
     df = r.df
     assert isinstance(df, pd.DataFrame)
-    assert list(df.columns) == ["ion_number", "depth_A", "y_A", "z_A"]
+    assert list(df.columns) == ["ion_number", "depth_nm", "y_nm", "z_nm"]
     assert len(df) == N_ROWS == r.n_ions
     assert df["ion_number"].dtype.kind == "i"
     assert list(df["ion_number"][:3]) == [1, 2, 3]
     assert df["ion_number"].iloc[-1] == N_ROWS
-    assert df.iloc[0].tolist() == [1, 14281.0, -3640.8, 1405.5]
+    assert df.iloc[0].tolist() == pytest.approx([1, 1428.1, -364.08, 140.55], rel=1e-12)
     assert r.metadata["ion_symbol"] == "Ni"
-    assert r.metadata["energy_eV"] == pytest.approx(5_000_000.0)
+    assert r.metadata["energy_keV"] == pytest.approx(5_000.0)
     assert r.metadata["n_ions"] == N_ROWS
     assert r.metadata["source"].endswith("RANGE_3D.txt")
-    np.testing.assert_array_equal(df["depth_A"].to_numpy(), r.depth)
+    np.testing.assert_array_equal(df["depth_nm"].to_numpy(), r.depth / 10)
 
 
 def test_comma_decimal_matches_dot():
@@ -41,19 +41,19 @@ def test_implant_summary_hand_computation():
     df = pd.DataFrame(
         {
             "ion_number": [1, 2, 3],
-            "depth_A": [100.0, 200.0, 300.0],
-            "y_A": [3.0, 0.0, -6.0],
-            "z_A": [4.0, 2.0, 8.0],
+            "depth_nm": [100.0, 200.0, 300.0],
+            "y_nm": [3.0, 0.0, -6.0],
+            "z_nm": [4.0, 2.0, 8.0],
         }
     )  # r = 5, 2, 10
     s = implant_summary(df)
     assert s["n_ions"] == 3
-    assert s["mean_depth_A"] == pytest.approx(200.0)
-    assert s["straggle_depth_A"] == pytest.approx(100.0)  # ddof=1
-    assert s["lateral_range_A"] == pytest.approx((3.5 + 1.0 + 7.0) / 3)
-    assert s["lateral_straggle_A"] == pytest.approx(np.std([3, 0, -6, 4, 2, 8], ddof=1))
-    assert s["radial_range_A"] == pytest.approx(17 / 3)
-    assert s["radial_straggle_A"] == pytest.approx(np.std([5, 2, 10], ddof=1))
+    assert s["mean_depth_nm"] == pytest.approx(200.0)
+    assert s["straggle_depth_nm"] == pytest.approx(100.0)  # ddof=1
+    assert s["lateral_range_nm"] == pytest.approx((3.5 + 1.0 + 7.0) / 3)
+    assert s["lateral_straggle_nm"] == pytest.approx(np.std([3, 0, -6, 4, 2, 8], ddof=1))
+    assert s["radial_range_nm"] == pytest.approx(17 / 3)
+    assert s["radial_straggle_nm"] == pytest.approx(np.std([5, 2, 10], ddof=1))
     assert s["skewness"] == pytest.approx(0.0)
 
 
@@ -62,12 +62,12 @@ def test_range_header_summary(directory):
     s = Range(os.path.join(D, directory)).summary
     assert s == pytest.approx(
         {
-            "mean_depth_A": 15950.0,
-            "straggle_depth_A": 3080.0,
-            "lateral_range_A": 2843.0,
-            "lateral_straggle_A": 3560.0,
-            "radial_range_A": 4435.0,
-            "radial_straggle_A": 2284.0,
+            "mean_depth_nm": 1595.0,
+            "straggle_depth_nm": 308.0,
+            "lateral_range_nm": 284.3,
+            "lateral_straggle_nm": 356.0,
+            "radial_range_nm": 443.5,
+            "radial_straggle_nm": 228.4,
             "skewness": -0.9924,
             "kurtosis": 4.5863,
         }
@@ -76,7 +76,7 @@ def test_range_header_summary(directory):
 
 def test_range_summary_nan_when_header_lines_absent():
     s = Range(os.path.join(D, "SiC-C")).summary
-    assert s["mean_depth_A"] == 0.0
+    assert s["mean_depth_nm"] == 0.0
     assert np.isnan(s["skewness"]) and np.isnan(s["kurtosis"])
 
 
@@ -158,7 +158,7 @@ def test_truncated_mantissa_last_line_does_not_warn(tmp_path, recwarn):
 
 
 def test_implant_summary_empty_frame_is_nan_without_warnings(recwarn):
-    df = pd.DataFrame({"ion_number": [], "depth_A": [], "y_A": [], "z_A": []})
+    df = pd.DataFrame({"ion_number": [], "depth_nm": [], "y_nm": [], "z_nm": []})
     s = implant_summary(df)
     assert s["n_ions"] == 0
     assert all(np.isnan(v) for k, v in s.items() if k != "n_ions")

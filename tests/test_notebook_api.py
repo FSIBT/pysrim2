@@ -70,7 +70,7 @@ def test_a_finished_folder_loads_as_it_was_written(tmp_path):
     assert isinstance(run, LoadedRun)
     assert run.finished is True
     assert run.points() == [0]
-    assert run.point(0).ioniz.df.columns[0] == "depth_A"
+    assert run.point(0).ioniz.df.columns[0] == "depth_nm"
 
 
 def test_an_unfinished_folder_loads_the_points_with_outputs(tmp_path):
@@ -80,7 +80,7 @@ def test_an_unfinished_folder_loads_the_points_with_outputs(tmp_path):
     assert run.finished is False
     assert run.count == 1
     assert run.points() == [0]
-    assert run.point(0).ioniz.df.columns[0] == "depth_A"
+    assert run.point(0).ioniz.df.columns[0] == "depth_nm"
     with pytest.raises(KeyError):
         run.point(1)
 
@@ -146,7 +146,7 @@ def test_a_failed_point_with_outputs_is_counted_by_both(tmp_path):
     run = load_run(folder)
     assert results_count(folder) == run.count == 2
     assert run.points() == [0, 1]
-    assert run.point(1).ioniz.df.columns[0] == "depth_A"
+    assert run.point(1).ioniz.df.columns[0] == "depth_nm"
 
 
 def test_results_count_of_a_broken_scan_yaml_is_zero(tmp_path):

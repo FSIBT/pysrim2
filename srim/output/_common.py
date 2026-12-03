@@ -8,7 +8,6 @@ from io import BytesIO
 import numpy as np
 
 from ..core.ion import Ion
-from ..spec import keV_to_eV
 from ._chunks import iter_lines, iter_row_chunks
 
 # Valid double_regex 4, 4.0, .4, 4.0e100, and comma decimals (4,0 / 4,0E+02)
@@ -241,21 +240,21 @@ class SRIM_Output:
     def df(self):
         """:class:`pandas.DataFrame` with one row per depth bin.
 
-        The first column is ``depth_A``; the others are documented in the
+        The first column is ``depth_nm``; the others are documented in the
         class docstring. Values equal the array properties of the object.
         """
         return _frame(self._dataframe_columns())
 
     @property
     def metadata(self):
-        """:obj:`dict` with ``ion_symbol`` (symbol), ``energy_eV``, ``n_ions`` and ``source`` (file path).
+        """:obj:`dict` with ``ion_symbol`` (symbol), ``energy_keV``, ``n_ions`` and ``source`` (file path).
 
         ``ions_calculated`` (the raw ion count of SRIM, a float) is included when the file
         has it; ``n_ions`` is that count rounded to the nearest integer.
         """
         meta = {
             "ion_symbol": self.ion.symbol,
-            "energy_eV": keV_to_eV(self.ion.energy_keV),
+            "energy_keV": self.ion.energy_keV,
             "n_ions": self.n_ions,
             "source": self._source,
         }

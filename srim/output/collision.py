@@ -24,9 +24,9 @@ EVENT_COLUMNS = [
     "ion_number",
     "kind",
     "energy_keV",
-    "depth_A",
-    "y_A",
-    "z_A",
+    "depth_nm",
+    "y_nm",
+    "z_nm",
     "atom",
     "recoil_energy_eV",
     "target_displacements",
@@ -34,12 +34,17 @@ EVENT_COLUMNS = [
     "target_replacements",
     "target_interstitials",
     "atomic_number",
-    "electronic_stopping_eV_per_A",
+    "electronic_stopping_eV_per_nm",
     "vacancy",
     "replacement",
 ]
 _EVENT_DTYPES = [int, object, float, float, float, float, object, float, float, float, float,
                  float, float, float, float, float]  # fmt: skip
+
+
+def _scaled(value, factor):
+    """``value * factor``, keeping ``None``"""
+    return None if value is None else value * factor
 
 
 def _parse_collision(tokens):
@@ -286,8 +291,8 @@ class Collision:
         ``kind``                              ``"ion"`` for a line of the collision table,
                                               ``"recoil"`` for a line of a cascade block
         ``energy_keV``                        ion: ion energy [keV]; recoil: ``None``
-        ``depth_A``                           ion: depth; recoil: ``X (A)`` of the cascade line
-        ``y_A``, ``z_A``                      lateral position [Ang] (both kinds)
+        ``depth_nm``                          ion: depth; recoil: ``X (A)`` of the cascade, in nm
+        ``y_nm``, ``z_nm``                    lateral position [nm] (both kinds)
         ``atom``                              ion: symbol of the atom hit; recoil: symbol of
                                               the recoil (from its atomic number)
         ``recoil_energy_eV``                  ion: energy given to the atom hit;
@@ -297,7 +302,7 @@ class Collision:
         ``target_replacements``               cascades: the columns of the collision line);
         ``target_interstitials``              ``None`` if SRIM wrote none; recoil: ``None``
         ``atomic_number``                     recoil: Z; ion: ``None``
-        ``electronic_stopping_eV_per_A``      ion: ``Se (eV/A)``; recoil: ``None``
+        ``electronic_stopping_eV_per_nm``     ion: ``Se (eV/A)`` times 10; recoil: ``None``
         ``vacancy``, ``replacement``          recoil: the ``Vac`` and ``Repl`` flags
                                               (0 or 1); ion: ``None``
         ====================================  =============================================
@@ -324,9 +329,9 @@ class Collision:
                 "ion_number": c["ion_number"],
                 "kind": "ion",
                 "energy_keV": c["kinetic_energy"],
-                "depth_A": c["depth"],
-                "y_A": c["lat_y_dist"],
-                "z_A": c["lat_z_dist"],
+                "depth_nm": c["depth"] / 10,
+                "y_nm": c["lat_y_dist"] / 10,
+                "z_nm": c["lat_z_dist"] / 10,
                 "atom": c["atom"],
                 "recoil_energy_eV": c["recoil_energy"],
                 "target_displacements": _as_int(targets[0]),
@@ -334,7 +339,7 @@ class Collision:
                 "target_replacements": _as_int(targets[2]),
                 "target_interstitials": _as_int(targets[3]),
                 "atomic_number": None,
-                "electronic_stopping_eV_per_A": c["stopping_energy"],
+                "electronic_stopping_eV_per_nm": _scaled(c["stopping_energy"], 10),
                 "vacancy": None,
                 "replacement": None,
             }
@@ -343,9 +348,9 @@ class Collision:
                     "ion_number": c["ion_number"],
                     "kind": "recoil",
                     "energy_keV": None,
-                    "depth_A": float(r["position"][0]),
-                    "y_A": float(r["position"][1]),
-                    "z_A": float(r["position"][2]),
+                    "depth_nm": float(r["position"][0]) / 10,
+                    "y_nm": float(r["position"][1]) / 10,
+                    "z_nm": float(r["position"][2]) / 10,
                     "atom": _symbol(r["atom"]),
                     "recoil_energy_eV": r["recoil_energy"],
                     "target_displacements": None,
@@ -353,7 +358,7 @@ class Collision:
                     "target_replacements": None,
                     "target_interstitials": None,
                     "atomic_number": r["atom"],
-                    "electronic_stopping_eV_per_A": None,
+                    "electronic_stopping_eV_per_nm": None,
                     "vacancy": r["vac"],
                     "replacement": r["repl"],
                 }

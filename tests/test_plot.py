@@ -56,6 +56,6 @@ def test_plot_vacancies_excludes_knock_ons(results, ax):
     # is the sum of the element columns only (the header "Total Target Vacancies")
     df = results.vacancy.df
     elements = [c for c in df.columns if c.startswith("vacancies_")]
-    expected = df[elements].sum(axis=1).to_numpy()
+    expected = df[elements].sum(axis=1).to_numpy() / 10  # df is per nm, the plot per Angstrom
     plot_vacancies(results, ax)
     assert ax.lines[0].get_ydata() == pytest.approx(expected)

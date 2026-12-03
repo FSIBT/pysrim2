@@ -6,7 +6,7 @@ import warnings
 
 from .._deprecation import deprecated_alias
 from ..core.ion import Ion
-from ..spec import eV_to_keV, keV_to_eV
+from ..spec import eV_to_keV
 from ._common import (
     SRIMOutputParseError,
     _prefix_factor,
@@ -82,9 +82,9 @@ class EXYZ(_StreamedTable):
         One row per sampled point of an ion path. Columns:
           - ``ion_number``: ion number (int)
           - ``energy_keV``: ion energy [keV]
-          - ``depth_A``: depth X into the target [Ang]
-          - ``y_A``, ``z_A``: lateral position [Ang]
-          - ``electronic_stopping_eV_per_A``: electronic stopping [eV/Ang]
+          - ``depth_nm``: depth X into the target [nm]
+          - ``y_nm``, ``z_nm``: lateral position [nm]
+          - ``electronic_stopping_eV_per_nm``: electronic stopping [eV/nm]
           - ``last_recoil_energy_eV``: energy lost to the last recoil [eV]
 
     Notes
@@ -144,11 +144,11 @@ class EXYZ(_StreamedTable):
 
     @property
     def metadata(self):
-        """:obj:`dict`: ``ion_symbol``, ``energy_eV``, ``energy_interval_eV``,
+        """:obj:`dict`: ``ion_symbol``, ``energy_keV``, ``energy_interval_eV``,
         ``n_ions``, ``source``"""
         return {
             "ion_symbol": self._ion.symbol if self._ion is not None else None,
-            "energy_eV": keV_to_eV(self._ion.energy_keV) if self._ion is not None else None,
+            "energy_keV": self._ion.energy_keV if self._ion is not None else None,
             "energy_interval_eV": self._interval,
             "n_ions": self.n_ions,
             "source": self._source,
@@ -193,10 +193,10 @@ class EXYZ(_StreamedTable):
         return [
             ("ion_number", arrays[0]),
             ("energy_keV", arrays[1]),
-            ("depth_A", arrays[2]),
-            ("y_A", arrays[3]),
-            ("z_A", arrays[4]),
-            ("electronic_stopping_eV_per_A", arrays[5]),
+            ("depth_nm", arrays[2] / 10),
+            ("y_nm", arrays[3] / 10),
+            ("z_nm", arrays[4] / 10),
+            ("electronic_stopping_eV_per_nm", arrays[5] * 10),
             ("last_recoil_energy_eV", arrays[6]),
         ]
 
@@ -253,11 +253,11 @@ class _EventFile(_StreamedTable):
 
     @property
     def metadata(self):
-        """:obj:`dict` with ``ion_symbol``, ``energy_eV``, ``num_events`` (lines in the file),
+        """:obj:`dict` with ``ion_symbol``, ``energy_keV``, ``num_events`` (lines in the file),
         ``source``"""
         return {
             "ion_symbol": self.ion.symbol if self.ion is not None else None,
-            "energy_eV": keV_to_eV(self.ion.energy_keV) if self.ion is not None else None,
+            "energy_keV": self.ion.energy_keV if self.ion is not None else None,
             "num_events": self.num_events,
             "source": self._source,
         }
@@ -311,10 +311,10 @@ class _EventFile(_StreamedTable):
         return [
             ("ion_number", arrays[0]),
             ("atomic_number", arrays[1]),
-            ("energy_eV", arrays[2]),
-            ("depth_A", arrays[3]),
-            ("y_A", arrays[4]),
-            ("z_A", arrays[5]),
+            ("energy_keV", arrays[2] / 1000),
+            ("depth_nm", arrays[3] / 10),
+            ("y_nm", arrays[4] / 10),
+            ("z_nm", arrays[5] / 10),
             ("cos_x", arrays[6]),
             ("cos_y", arrays[7]),
             ("cos_z", arrays[8]),
@@ -337,14 +337,14 @@ _EVENT_DOC = """
         One row per atom (empty if there were none). Columns:
           - ``ion_number``: number of the ion that caused the event (int)
           - ``atomic_number``: Z of the atom ({who}) (int)
-          - ``energy_eV``: energy of the atom [eV]
-          - ``depth_A``: last depth X [Ang]
-          - ``y_A``, ``z_A``: last lateral position [Ang]
+          - ``energy_keV``: energy of the atom [keV]
+          - ``depth_nm``: last depth X [nm]
+          - ``y_nm``, ``z_nm``: last lateral position [nm]
           - ``cos_x``, ``cos_y``, ``cos_z``: direction cosines of the final trajectory
 
     Notes
     -----
-    SRIM writes ``depth_A`` in an unusual format (an integer mantissa such as
+    SRIM writes the depth in an unusual format (an integer mantissa such as
     ``5020011E-04``); the values are decoded to ordinary floats.
 
     Creating the object reads the file once and keeps no rows; :attr:`df` reads them

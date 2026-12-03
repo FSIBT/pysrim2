@@ -18,9 +18,9 @@ from .events import EXYZ, Backscat, Sputter, Transmit
 from .range3d import Range3D
 
 _SUMMARY_LINES = {
-    rb"Average": ("mean_depth_A", "straggle_depth_A"),
-    rb"Lateral": ("lateral_range_A", "lateral_straggle_A"),
-    rb"Radial": ("radial_range_A", "radial_straggle_A"),
+    rb"Average": ("mean_depth_nm", "straggle_depth_nm"),
+    rb"Lateral": ("lateral_range_nm", "lateral_straggle_nm"),
+    rb"Radial": ("radial_range_nm", "radial_straggle_nm"),
 }
 _SUMMARY_KEYS = [k for pair in _SUMMARY_LINES.values() for k in pair] + ["skewness", "kurtosis"]
 
@@ -249,11 +249,11 @@ class Ioniz(SRIM_Output):
     ----------
     df : :class:`pandas.DataFrame`
         One row per depth bin. Columns:
-          - ``depth_A``: depth of bin [Ang]
-          - ``ions_eV_per_A_per_ion``: ionization by ions [eV/(Angstrom-Ion)]
-          - ``recoils_eV_per_A_per_ion``: ionization by recoils [eV/(Angstrom-Ion)]
+          - ``depth_nm``: depth of bin [nm]
+          - ``ions_eV_per_nm_per_ion``: ionization by ions [eV/(nm-Ion)]
+          - ``recoils_eV_per_nm_per_ion``: ionization by recoils [eV/(nm-Ion)]
     metadata : :obj:`dict`
-        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
+        ``ion_symbol``, ``energy_keV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="IONIZ.txt"):
@@ -304,9 +304,9 @@ class Ioniz(SRIM_Output):
 
     def _dataframe_columns(self):
         return [
-            ("depth_A", self._depth),
-            ("ions_eV_per_A_per_ion", self._ions),
-            ("recoils_eV_per_A_per_ion", self._recoils),
+            ("depth_nm", self._depth / 10),
+            ("ions_eV_per_nm_per_ion", self._ions * 10),
+            ("recoils_eV_per_nm_per_ion", self._recoils * 10),
         ]
 
 
@@ -324,13 +324,13 @@ class Vacancy(SRIM_Output):
     ----------
     df : :class:`pandas.DataFrame`
         One row per depth bin. Columns:
-          - ``depth_A``: depth of bin [Ang]
-          - ``knock_ons_per_A_per_ion``: primary knock-ons by the ion
-            [knock-ons/(Angstrom-Ion)]
-          - ``vacancies_<element>_per_A_per_ion``: vacancies of each target element,
+          - ``depth_nm``: depth of bin [nm]
+          - ``knock_ons_per_nm_per_ion``: primary knock-ons by the ion
+            [knock-ons/(nm-Ion)]
+          - ``vacancies_<element>_per_nm_per_ion``: vacancies of each target element,
             in file order (a repeated element becomes ``Si``, ``Si_2``, ...)
     metadata : :obj:`dict`
-        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
+        ``ion_symbol``, ``energy_keV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="VACANCY.txt"):
@@ -371,19 +371,19 @@ class Vacancy(SRIM_Output):
 
     @property
     def knock_ons(self):
-        """Primary knock-ons produced by the ion [knock-ons/(Angstrom-Ion)]"""
+        """Primary knock-ons produced by the ion [knock-ons/(nm-Ion)]"""
         return self._ion_knock_ons
 
     @property
     def vacancies(self):
-        """Vacancies [Vacancies/(Angstrom-Ion)] produced of element in layer"""
+        """Vacancies [Vacancies/(nm-Ion)] produced of element in layer"""
         return self._vacancies
 
     def _dataframe_columns(self):
         return [
-            ("depth_A", self._depth),
-            ("knock_ons_per_A_per_ion", self._ion_knock_ons),
-            ([f"vacancies_{e}_per_A_per_ion" for e in self._element_names], self._vacancies),
+            ("depth_nm", self._depth / 10),
+            ("knock_ons_per_nm_per_ion", self._ion_knock_ons * 10),
+            ([f"vacancies_{e}_per_nm_per_ion" for e in self._element_names], self._vacancies * 10),
         ]
 
 
@@ -401,10 +401,10 @@ class NoVacancy(SRIM_Output):
     ----------
     df : :class:`pandas.DataFrame`
         One row per depth bin. Columns:
-          - ``depth_A``: depth of bin [Ang]
-          - ``replacements_per_A_per_ion``: replacement collisions [Number/(Angstrom-Ion)]
+          - ``depth_nm``: depth of bin [nm]
+          - ``replacements_per_nm_per_ion``: replacement collisions [Number/(nm-Ion)]
     metadata : :obj:`dict`
-        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
+        ``ion_symbol``, ``energy_keV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="NOVAC.txt"):
@@ -447,13 +447,13 @@ class NoVacancy(SRIM_Output):
 
     @property
     def number(self):
-        """Replacement Collisions [Number/(Angstrom-Ion)]"""
+        """Replacement Collisions [Number/(nm-Ion)]"""
         return self._number
 
     def _dataframe_columns(self):
         return [
-            ("depth_A", self._depth),
-            ("replacements_per_A_per_ion", self._number),
+            ("depth_nm", self._depth / 10),
+            ("replacements_per_nm_per_ion", self._number * 10),
         ]
 
 
@@ -471,12 +471,12 @@ class EnergyToRecoils(SRIM_Output):
     ----------
     df : :class:`pandas.DataFrame`
         One row per depth bin. Columns:
-          - ``depth_A``: depth of bin [Ang]
-          - ``ions_eV_per_A_per_ion``: energy from ions [eV/(Angstrom-Ion)]
-          - ``absorbed_<element>_eV_per_A_per_ion``: energy absorbed by each target
-            element [eV/(Angstrom-Ion)]
+          - ``depth_nm``: depth of bin [nm]
+          - ``ions_eV_per_nm_per_ion``: energy from ions [eV/(nm-Ion)]
+          - ``absorbed_<element>_eV_per_nm_per_ion``: energy absorbed by each target
+            element [eV/(nm-Ion)]
     metadata : :obj:`dict`
-        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
+        ``ion_symbol``, ``energy_keV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="E2RECOIL.txt"):
@@ -519,12 +519,12 @@ class EnergyToRecoils(SRIM_Output):
 
     @property
     def ions(self):
-        """Energy [eV/(Angstrom-Ion)] transfered to material through ion collisions"""
+        """Energy [eV/(nm-Ion)] transfered to material through ion collisions"""
         return self._ions
 
     @property
     def absorbed(self):
-        """Energy [eV/(Angstrom-Ion)] absorbed from collisions with Atom
+        """Energy [eV/(nm-Ion)] absorbed from collisions with Atom
 
         TODO: fix terminology
         """
@@ -532,9 +532,9 @@ class EnergyToRecoils(SRIM_Output):
 
     def _dataframe_columns(self):
         return [
-            ("depth_A", self._depth),
-            ("ions_eV_per_A_per_ion", self._ions),
-            ([f"absorbed_{e}_eV_per_A_per_ion" for e in self._element_names], self._recoils),
+            ("depth_nm", self._depth / 10),
+            ("ions_eV_per_nm_per_ion", self._ions * 10),
+            ([f"absorbed_{e}_eV_per_nm_per_ion" for e in self._element_names], self._recoils * 10),
         ]
 
 
@@ -552,11 +552,11 @@ class Phonons(SRIM_Output):
     ----------
     df : :class:`pandas.DataFrame`
         One row per depth bin. Columns:
-          - ``depth_A``: depth of bin [Ang]
-          - ``ions_phonons_per_A_per_ion``: phonons from ions [Phonons/(Angstrom-Ion)]
-          - ``recoils_phonons_per_A_per_ion``: phonons from recoils [Phonons/(Angstrom-Ion)]
+          - ``depth_nm``: depth of bin [nm]
+          - ``ions_phonons_per_nm_per_ion``: phonons from ions [Phonons/(nm-Ion)]
+          - ``recoils_phonons_per_nm_per_ion``: phonons from recoils [Phonons/(nm-Ion)]
     metadata : :obj:`dict`
-        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
+        ``ion_symbol``, ``energy_keV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="PHONON.txt"):
@@ -606,9 +606,9 @@ class Phonons(SRIM_Output):
 
     def _dataframe_columns(self):
         return [
-            ("depth_A", self._depth),
-            ("ions_phonons_per_A_per_ion", self._ions),
-            ("recoils_phonons_per_A_per_ion", self._recoils),
+            ("depth_nm", self._depth / 10),
+            ("ions_phonons_per_nm_per_ion", self._ions * 10),
+            ("recoils_phonons_per_nm_per_ion", self._recoils * 10),
         ]
 
 
@@ -626,13 +626,13 @@ class Range(SRIM_Output):
     ----------
     df : :class:`pandas.DataFrame`
         One row per depth bin. Columns:
-          - ``depth_A``: depth of bin [Ang]
+          - ``depth_nm``: depth of bin [nm]
           - ``ions_atoms_per_cm3_per_atoms_per_cm2``: final ion distribution
             [(Atoms/cm3)/(Atoms/cm2)]
           - ``<element>_atoms_per_cm3_per_atoms_per_cm2``: target atoms of each
             element, in file order [(Atoms/cm3)/(Atoms/cm2)]
     metadata : :obj:`dict`
-        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
+        ``ion_symbol``, ``energy_keV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="RANGE.txt"):
@@ -664,8 +664,8 @@ class Range(SRIM_Output):
                 output,
             )
             if match:
-                summary[range_key] = _to_float(match.group(1))
-                summary[straggle_key] = _to_float(match.group(2))
+                summary[range_key] = _to_float(match.group(1)) / 10
+                summary[straggle_key] = _to_float(match.group(2)) / 10
         for key, label in (("skewness", rb"Skewne-"), ("kurtosis", rb"Kurtosis")):
             match = re.search(
                 rb"Range\s+" + label + rb"\s*=\s*(" + double_regex.encode() + rb")", output
@@ -676,11 +676,11 @@ class Range(SRIM_Output):
 
     @property
     def summary(self):
-        """:obj:`dict` of the statistics SRIM prints in the file header [Ang]
+        """:obj:`dict` of the statistics SRIM prints in the file header [nm]
 
-        Keys ``mean_depth_A`` / ``straggle_depth_A`` (projected range and
-        straggling), ``lateral_range_A`` / ``lateral_straggle_A``,
-        ``radial_range_A`` / ``radial_straggle_A``, ``skewness`` and
+        Keys ``mean_depth_nm`` / ``straggle_depth_nm`` (projected range and
+        straggling), ``lateral_range_nm`` / ``lateral_straggle_nm``,
+        ``radial_range_nm`` / ``radial_straggle_nm``, ``skewness`` and
         ``kurtosis`` (of the depth distribution). Values not present in the
         file are ``nan``. See :func:`srim.analysis.implant_summary` for how
         to compute the same quantities from :class:`srim.output.Range3D`.
@@ -719,7 +719,7 @@ class Range(SRIM_Output):
 
     def _dataframe_columns(self):
         return [
-            ("depth_A", self._depth),
+            ("depth_nm", self._depth / 10),
             ("ions_atoms_per_cm3_per_atoms_per_cm2", self._ions),
             ([f"{e}_atoms_per_cm3_per_atoms_per_cm2" for e in self._element_names], self._elements),
         ]

@@ -8,15 +8,15 @@ from srim.output import EnergyToRecoils, Ioniz, NoVacancy, Phonons, Range, Resul
 
 D = "test_files"
 
-IONIZ = ["depth_A", "ions_eV_per_A_per_ion", "recoils_eV_per_A_per_ion"]
-PHONON = ["depth_A", "ions_phonons_per_A_per_ion", "recoils_phonons_per_A_per_ion"]
-NOVAC = ["depth_A", "replacements_per_A_per_ion"]
+IONIZ = ["depth_nm", "ions_eV_per_nm_per_ion", "recoils_eV_per_nm_per_ion"]
+PHONON = ["depth_nm", "ions_phonons_per_nm_per_ion", "recoils_phonons_per_nm_per_ion"]
+NOVAC = ["depth_nm", "replacements_per_nm_per_ion"]
 
-# directory -> (ion, energy_eV, n_ions, target elements in column order)
+# directory -> (ion, energy_keV, n_ions, target elements in column order)
 CASES = {
-    "1": ("Ni", 5_000_000.0, None, ["Ni"]),
-    "comma": ("Ni", 5_000_000.0, None, ["Ni"]),
-    "SiC-C": ("C", 4_500_000.0, 999, ["C", "Si"]),
+    "1": ("Ni", 5_000.0, None, ["Ni"]),
+    "comma": ("Ni", 5_000.0, None, ["Ni"]),
+    "SiC-C": ("C", 4_500.0, 999, ["C", "Si"]),
 }
 
 
@@ -24,13 +24,13 @@ def columns(directory):
     els = CASES[directory][3]
     return {
         Ioniz: IONIZ,
-        Vacancy: ["depth_A", "knock_ons_per_A_per_ion"]
-        + [f"vacancies_{e}_per_A_per_ion" for e in els],
+        Vacancy: ["depth_nm", "knock_ons_per_nm_per_ion"]
+        + [f"vacancies_{e}_per_nm_per_ion" for e in els],
         NoVacancy: NOVAC,
-        EnergyToRecoils: ["depth_A", "ions_eV_per_A_per_ion"]
-        + [f"absorbed_{e}_eV_per_A_per_ion" for e in els],
+        EnergyToRecoils: ["depth_nm", "ions_eV_per_nm_per_ion"]
+        + [f"absorbed_{e}_eV_per_nm_per_ion" for e in els],
         Phonons: PHONON,
-        Range: ["depth_A", "ions_atoms_per_cm3_per_atoms_per_cm2"]
+        Range: ["depth_nm", "ions_atoms_per_cm3_per_atoms_per_cm2"]
         + [f"{e}_atoms_per_cm3_per_atoms_per_cm2" for e in els],
     }
 
@@ -43,7 +43,7 @@ def test_df_shape_and_columns(directory, cls):
     assert isinstance(df, pd.DataFrame)
     assert df.shape[0] == 100
     assert list(df.columns) == columns(directory)[cls]
-    np.testing.assert_array_equal(df["depth_A"].to_numpy(), obj.depth)
+    np.testing.assert_array_equal(df["depth_nm"].to_numpy(), obj.depth / 10)
 
 
 @pytest.mark.parametrize("directory", list(CASES))
@@ -57,15 +57,15 @@ def test_df_values_equal_properties(directory):
         Phonons(p),
         Range(p),
     )
-    np.testing.assert_array_equal(i.df.iloc[:, 1].to_numpy(), i.ions)
-    np.testing.assert_array_equal(i.df.iloc[:, 2].to_numpy(), i.recoils)
-    np.testing.assert_array_equal(v.df.iloc[:, 1].to_numpy(), v.knock_ons)
-    np.testing.assert_array_equal(v.df.iloc[:, 2:].to_numpy(), v.vacancies)
-    np.testing.assert_array_equal(n.df.iloc[:, 1].to_numpy(), n.number)
-    np.testing.assert_array_equal(e.df.iloc[:, 1].to_numpy(), e.ions)
-    np.testing.assert_array_equal(e.df.iloc[:, 2:].to_numpy(), e.absorbed)
-    np.testing.assert_array_equal(ph.df.iloc[:, 1].to_numpy(), ph.ions)
-    np.testing.assert_array_equal(ph.df.iloc[:, 2].to_numpy(), ph.recoils)
+    np.testing.assert_array_equal(i.df.iloc[:, 1].to_numpy(), i.ions * 10)
+    np.testing.assert_array_equal(i.df.iloc[:, 2].to_numpy(), i.recoils * 10)
+    np.testing.assert_array_equal(v.df.iloc[:, 1].to_numpy(), v.knock_ons * 10)
+    np.testing.assert_array_equal(v.df.iloc[:, 2:].to_numpy(), v.vacancies * 10)
+    np.testing.assert_array_equal(n.df.iloc[:, 1].to_numpy(), n.number * 10)
+    np.testing.assert_array_equal(e.df.iloc[:, 1].to_numpy(), e.ions * 10)
+    np.testing.assert_array_equal(e.df.iloc[:, 2:].to_numpy(), e.absorbed * 10)
+    np.testing.assert_array_equal(ph.df.iloc[:, 1].to_numpy(), ph.ions * 10)
+    np.testing.assert_array_equal(ph.df.iloc[:, 2].to_numpy(), ph.recoils * 10)
     np.testing.assert_array_equal(r.df.iloc[:, 1].to_numpy(), r.ions)
     np.testing.assert_array_equal(r.df.iloc[:, 2:].to_numpy(), r.elements)
 
@@ -80,9 +80,9 @@ def test_metadata(directory):
     ion, energy, n_ions, _ = CASES[directory]
     obj = Ioniz(os.path.join(D, directory))
     md = obj.metadata
-    assert set(md) - {"ions_calculated"} == {"ion_symbol", "energy_eV", "n_ions", "source"}
+    assert set(md) - {"ions_calculated"} == {"ion_symbol", "energy_keV", "n_ions", "source"}
     assert md["ion_symbol"] == ion
-    assert md["energy_eV"] == pytest.approx(energy)
+    assert md["energy_keV"] == pytest.approx(energy)
     assert md["n_ions"] == obj.n_ions
     if n_ions is not None:
         assert md["n_ions"] == n_ions
@@ -93,12 +93,12 @@ def test_repeated_element_names_are_unique():
     # test_files/3 has Si in two layers
     df = Vacancy(os.path.join(D, "3")).df
     assert list(df.columns) == [
-        "depth_A",
-        "knock_ons_per_A_per_ion",
-        "vacancies_W_per_A_per_ion",
-        "vacancies_Si_per_A_per_ion",
-        "vacancies_O_per_A_per_ion",
-        "vacancies_Si_2_per_A_per_ion",
+        "depth_nm",
+        "knock_ons_per_nm_per_ion",
+        "vacancies_W_per_nm_per_ion",
+        "vacancies_Si_per_nm_per_ion",
+        "vacancies_O_per_nm_per_ion",
+        "vacancies_Si_2_per_nm_per_ion",
     ]
 
 
@@ -129,10 +129,10 @@ def test_unreadable_element_header_warns_and_falls_back_to_numbers(tmp_path):
     with pytest.warns(UserWarning, match="element names"):
         df = Vacancy(str(tmp_path)).df
     assert list(df.columns) == [
-        "depth_A",
-        "knock_ons_per_A_per_ion",
-        "vacancies_1_per_A_per_ion",
-        "vacancies_2_per_A_per_ion",
+        "depth_nm",
+        "knock_ons_per_nm_per_ion",
+        "vacancies_1_per_nm_per_ion",
+        "vacancies_2_per_nm_per_ion",
     ]
 
 
@@ -145,16 +145,16 @@ def test_kinchin_pease_header_without_symbols_uses_the_single_target_element(tmp
     (tmp_path / "VACANCY.txt").write_bytes(kp)
     df = Vacancy(str(tmp_path)).df
     assert list(df.columns) == [
-        "depth_A",
-        "knock_ons_per_A_per_ion",
-        "vacancies_Ni_per_A_per_ion",
+        "depth_nm",
+        "knock_ons_per_nm_per_ion",
+        "vacancies_Ni_per_nm_per_ion",
     ]
 
 
 def test_kinchin_pease_multi_element_target_keeps_numbered_columns():
     # test_files/4: Ti/Si/C target, header without symbols, one vacancy column
     df = Vacancy(os.path.join(D, "4")).df
-    assert "vacancies_1_per_A_per_ion" in df.columns
+    assert "vacancies_1_per_nm_per_ion" in df.columns
 
 
 # SRIM writes the ions of a calculation as an effective number ("Total Ions calculated")

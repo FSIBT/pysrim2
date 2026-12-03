@@ -45,7 +45,7 @@ def test_range3d_cap_of_zero_gives_no_rows_and_is_truncated():
     r = Range3D(os.path.join(D, "1"), max_rows=0)
     assert r.n_ions == 0
     assert r.truncated is True
-    assert list(r.df.columns) == ["ion_number", "depth_A", "y_A", "z_A"]
+    assert list(r.df.columns) == ["ion_number", "depth_nm", "y_nm", "z_nm"]
     assert r.metadata["ion_symbol"] == "Ni"  # the header is still read
 
 
