@@ -1,0 +1,35 @@
+version: 1
+spec:
+  ion:
+    symbol: B
+    energy_keV: 20.0
+    angle_deg: 7.0
+  number_ions: 100
+  calculation: 1
+  seed: 779505231
+  settings:
+    description: pysrim run
+    ranges: 1
+  target:
+  - name: Au
+    thickness_nm: 100.0
+    density_g_cm3: 19.3
+    phase: 0
+    elements:
+    - symbol: Au
+      stoich: 1.0
+      displacement_eV: 25.0
+      lattice_eV: 0.0
+      surface_eV: 3.0
+  - name: Si
+    thickness_nm: 1000.0
+    density_g_cm3: 2.33
+    phase: 0
+    elements:
+    - symbol: Si
+      stoich: 1.0
+      displacement_eV: 25.0
+      lattice_eV: 0.0
+      surface_eV: 3.0
+provenance:
+  pysrim2_version: 0.14.1
