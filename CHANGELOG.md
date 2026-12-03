@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
+- `SRResults.data`, `.ion`, `.target` and `.units` are deprecated for `.df` and `.metadata`.
 - Units now live in the names. `Ion(energy)` in eV, `Ion.energy` and `Ion(mass=)` are deprecated for `energy_keV` and `mass_amu`; `Layer(width)` in Angstrom and `Layer.width` for `thickness_nm` (also in `Layer.from_formula`); `TRIMSettings(angle_ions)` for `angle_deg`; `SRSettings(energy_min)` in eV for `energy_min_keV`. Passing `phase`, `name` or the ion mass positionally is deprecated. All are removed in 1.0 and warn with `Pysrim2DeprecationWarning`. `TRIM.IN` and the SR input file are unchanged.
 - Element entries of `Material`/`Layer` use the `run.yaml` names: `displacement_eV`, `lattice_eV` and `surface_eV` replace `E_d`, `lattice` and `surface` (in the input mapping and when reading `layer.elements[el][...]`); the old keys and the list form `[stoich, E_d, lattice, surface]` warn with `Pysrim2DeprecationWarning` and are removed in 1.0.
 - Positional options are deprecated (one warning, then they work until 1.0): `TRIM.run(write_spec)`, and the options after the path of `to_parquet`, `to_hdf5`, `to_csv` and `to_dataframes` on `Results`, `Collision` and `MergedResults`, and `ScanResult.to_hdf5(key)`. Pass them by keyword.
@@ -26,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `SRResults.df` (columns `energy_keV`, `electronic_stopping_<unit>`, `nuclear_stopping_<unit>`, `projected_range_nm`, `longitudinal_straggling_nm`, `lateral_straggling_nm`; each row's range, straggling and energy converted by its own unit) and `SRResults.metadata` (`ion_symbol`, `ion_mass_amu`, `density_g_cm3`, `density_atoms_cm3`, `output_type`, `stopping_unit`).
 - Finished 0.14 scan folders are translated to the new names and units when they are read (`read_scan_result`, `load_run`, `open_results`, `MergedResults(folder)`).
 - `Material.from_formula` and `Layer.from_formula` take `thresholds=`, e.g. `{"C": {"displacement_eV": 28}}`, keyed by element symbol.
 - `srim` exports `TRIMSettings`, `SRSettings` and the exceptions (`SpecError`, `SRIMRunError`,

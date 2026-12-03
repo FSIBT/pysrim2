@@ -282,6 +282,41 @@ ions missing in `RANGE_3D.txt`.
 Note that the root-mean-square radial distance (about 342 A for the reference
 case) is a different quantity from SRIM's lateral or radial straggling.
 
+## Stopping tables (`SRResults`)
+
+`SR(...).run()` returns an `SRResults` with `.df`, one row per energy, and `.metadata`.
+
+```python
+results = SR(layer, ion, output_type=1).run()
+results.df.head()
+results.metadata  # {'ion_symbol': 'He', 'ion_mass_amu': 4.0026, 'density_g_cm3': 2.33, ...}
+```
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `energy_keV` | keV | ion energy (each row is converted from its own unit: eV, keV or MeV) |
+| `electronic_stopping_<unit>`, `nuclear_stopping_<unit>` | see below | stopping power |
+| `projected_range_nm` | nm | projected range (each row is converted from its own unit: Å, um, mm, ...) |
+| `longitudinal_straggling_nm` | nm | longitudinal straggling |
+| `lateral_straggling_nm` | nm | lateral straggling |
+
+The stopping columns follow `output_type`. Types 1-3 (eV/Å, keV/um, MeV/mm) are converted to
+`_eV_per_nm`. The other types keep SR's own unit in the name; stopping is never converted
+through the density:
+
+| `output_type` | SR unit | Column suffix |
+|---|---|---|
+| 1, 2, 3 | eV/Å, keV/um, MeV/mm | `_eV_per_nm` |
+| 4 | keV/(ug/cm2) | `_keV_per_ug_cm2` |
+| 5 | MeV/(mg/cm2) | `_MeV_per_mg_cm2` |
+| 6 | keV/(mg/cm2) | `_keV_per_mg_cm2` |
+| 7 | eV/(1E15 atoms/cm2) | `_eV_per_1e15_atoms_cm2` |
+| 8 | L.S.S. reduced units | `_lss_reduced` |
+
+`.metadata` has `ion_symbol`, `ion_mass_amu`, `density_g_cm3`, `density_atoms_cm3`,
+`output_type` and `stopping_unit` (SR's own text, e.g. `MeV/(mg/cm2)`). The old `.data`,
+`.ion`, `.target` and `.units` attributes still work but are deprecated (removed in 1.0).
+
 ## Beam distributions
 
 These tables exist for distributed runs (see {doc}`beam`).

@@ -142,12 +142,12 @@ def test_sr_input_asks_for_a_table_up_to_at_least_33_kev(tmp_path, energy, line)
 
 
 def test_sr_run_cuts_the_table_at_the_ion_energy(tmp_path, monkeypatch):
-    full = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM")).data
+    full = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM")).df
     _fake_sr_module(tmp_path, monkeypatch)
     results = SR(SIC, Ion("Xe", energy_keV=100000), output_type=5).run(srim_directory="srim")
-    assert results.data[0].max() == 100e3
-    assert results.data.shape == (6, int((full[0] <= 100e3).sum()))
-    assert (results.data == full[:, : results.data.shape[1]]).all()
+    assert results.df["energy_keV"].max() == 100e3
+    assert results.df.shape == (int((full["energy_keV"] <= 100e3).sum()), 6)
+    assert (results.df.to_numpy() == full.to_numpy()[: len(results.df)]).all()
 
 
 def test_sr_run_reads_the_output_file_it_asked_for(tmp_path, monkeypatch):
@@ -155,7 +155,7 @@ def test_sr_run_reads_the_output_file_it_asked_for(tmp_path, monkeypatch):
     results = SR(SIC, Ion("Xe", energy_keV=1200000), output_filename="mine.txt").run(
         srim_directory="srim"
     )
-    assert results.data.shape == (6, 159)
+    assert results.df.shape == (159, 6)
 
 
 def test_sr_run_stops_a_hanging_sr_module(tmp_path, monkeypatch):

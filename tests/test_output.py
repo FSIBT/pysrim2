@@ -6,6 +6,7 @@ import sys
 import numpy as np
 import pytest
 
+from srim._deprecation import Pysrim2DeprecationWarning
 from srim.output import (
     Collision,
     EnergyToRecoils,
@@ -99,23 +100,26 @@ def test_resuls_init_kp_calculation():
 
 
 def test_sr_results_max_energy_drops_the_rows_above_it():
-    full = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM")).data
-    cut = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM"), max_energy=50.0).data
-    assert cut.shape == (6, int((full[0] <= 50.0).sum())) and 0 < cut.shape[1] < 159
-    assert cut[0].max() <= 50.0
-    assert (cut == full[:, : cut.shape[1]]).all()
+    full = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM")).df
+    cut = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM"), max_energy=50.0).df
+    assert cut.shape == (int((full["energy_keV"] <= 50.0).sum()), 6) and 0 < len(cut) < 159
+    assert cut["energy_keV"].max() <= 50.0
+    assert (cut.to_numpy() == full.to_numpy()[: len(cut)]).all()
 
 
 def test_results_srim_calcluation():
     results = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM"))
-    assert results.ion == {"A1": 131.293, "Z1": 54, "name": "Xenon"}
-    assert results.data.shape == (6, 159)
-    assert results.units == "MeV/(mg/cm2)"
-    assert results.target == {
-        "density atoms/cm3": 9.6421e22,
-        "density g/cm3": 3.21,
-        "target composition": {"C": [6, 50.0, 29.95], "Si": [14, 50.0, 70.05]},
-    }
+    assert results.metadata["ion_symbol"] == "Xe"
+    assert results.metadata["ion_mass_amu"] == 131.293
+    assert results.df.shape == (159, 6)
+    assert results.metadata["stopping_unit"] == "MeV/(mg/cm2)"
+    assert results.metadata["density_g_cm3"] == 3.21
+    assert results.metadata["density_atoms_cm3"] == 9.6421e22
+    with pytest.warns(Pysrim2DeprecationWarning):
+        assert results.target["target composition"] == {
+            "C": [6, 50.0, 29.95],
+            "Si": [14, 50.0, 70.05],
+        }
 
 
 @pytest.mark.parametrize(
@@ -184,28 +188,30 @@ def test_comma_decimal_sr_results(tmp_path):
     assert b"," in lines[9] + b"".join(lines)
     dot = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM"))
     comma = SRResults(str(tmp_path))
-    assert comma.ion == dot.ion
-    assert comma.target == dot.target
-    np.testing.assert_allclose(comma.data, dot.data)
+    assert comma.metadata == dot.metadata
+    with pytest.warns(Pysrim2DeprecationWarning):
+        assert comma.target == dot.target
+    np.testing.assert_allclose(comma.df, dot.df)
 
 
 def test_sr_results_existing_units_unchanged():
     results = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM"))
-    energy, _, _, rng, long_straggle, lat_straggle = results.data
+    df = results.df
+    energy = df["energy_keV"]
     assert energy[0] == pytest.approx(0.999999)  # 999.999 eV -> keV
     assert energy[1] == pytest.approx(1.10)  # keV
-    assert rng[1] == pytest.approx(28e-4)  # "28 A" -> um
-    assert long_straggle[1] == pytest.approx(9e-4)  # "9 A" -> um
-    assert lat_straggle[1] == pytest.approx(6e-4)  # "6 A" -> um
+    assert df["projected_range_nm"][1] == pytest.approx(2.8)  # "28 A" -> nm
+    assert df["longitudinal_straggling_nm"][1] == pytest.approx(0.9)  # "9 A" -> nm
+    assert df["lateral_straggling_nm"][1] == pytest.approx(0.6)  # "6 A" -> nm
 
 
-def test_sr_range_in_metres_converted_to_micrometres():
+def test_sr_range_in_metres_converted_to_nanometres():
     dot = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM"))
     metres = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM_m"))
-    assert metres.data[3][2] == pytest.approx(1.2e6)  # the 1.20 keV row
-    expected = dot.data.copy()
-    expected[3][2] = 1.2e6
-    np.testing.assert_allclose(metres.data, expected)
+    assert metres.df["projected_range_nm"][2] == pytest.approx(1.2e9)  # the 1.20 keV row
+    expected = dot.df.copy()
+    expected.loc[2, "projected_range_nm"] = 1.2e9
+    np.testing.assert_allclose(metres.df, expected)
 
 
 def test_sr_unknown_range_unit_raises(tmp_path):
@@ -253,7 +259,7 @@ def test_collision_parsing_prints_nothing(capsys):
     assert capsys.readouterr().out == ""
 
 
-def test_sr_range_in_kilometres_converted_to_micrometres(tmp_path):
+def test_sr_range_in_kilometres_converted_to_nanometres(tmp_path):
     with open(os.path.join(TESTDATA_DIRECTORY, "SRIM", "SR_OUTPUT.txt"), "rb") as f:
         raw = f.read()
     old = b"   1.20 keV   1.751E-01  2.329E+00      29 A  "
@@ -261,7 +267,7 @@ def test_sr_range_in_kilometres_converted_to_micrometres(tmp_path):
     assert raw.count(old) == 1
     (tmp_path / "SR_OUTPUT.txt").write_bytes(raw.replace(old, new))
     results = SRResults(str(tmp_path))
-    assert results.data[3][2] == pytest.approx(5e8)  # 0.5 km -> um
+    assert results.df["projected_range_nm"][2] == pytest.approx(5e11)  # 0.5 km -> nm
 
 
 @pytest.mark.parametrize(

@@ -4,8 +4,8 @@
 
 Prints the table for 10 keV to 1 MeV He in Si and writes it to
 ``<output_folder>/stopping_table.csv`` (default ``./output``). SR needs no ion
-histories, so it is fast. Energies are in keV and lengths in micrometre;
-stopping is in the units reported by ``results.units``.
+histories, so it is fast. Energies are in keV, lengths in nm and stopping in eV/nm
+(``output_type=1``); see ``results.metadata["stopping_unit"]``.
 """
 
 import sys
@@ -15,15 +15,6 @@ import pandas as pd
 
 from srim import SR, Ion, Layer
 
-COLUMNS = [
-    "energy_keV",
-    "electronic_stopping",
-    "nuclear_stopping",
-    "projected_range_um",
-    "longitudinal_straggling_um",
-    "lateral_straggling_um",
-]
-
 
 def run(outdir="output") -> pd.DataFrame:
     """Run SR, write ``stopping_table.csv`` in ``outdir`` and return the table."""
@@ -32,8 +23,8 @@ def run(outdir="output") -> pd.DataFrame:
     layer = Layer.from_formula("Si", density=2.33, thickness_nm=1000)
     ion = Ion("He", energy_keV=1000)  # keV, the top of the table
     results = SR(layer, ion, energy_min_keV=10, output_type=1).run()  # output_type 1 = eV/Angstrom
-    table = pd.DataFrame(results.data.T, columns=COLUMNS)
-    table.attrs["units"] = results.units
+    table = results.df.copy()
+    table.attrs["units"] = results.metadata["stopping_unit"]
     table.to_csv(outdir / "stopping_table.csv", index=False)
     return table
 

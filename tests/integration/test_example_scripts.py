@@ -17,9 +17,9 @@ def load(name):
 
 def test_stopping_table(tmp_path):
     table = load("stopping_table").run(tmp_path / "output")
-    assert list(table.columns)[:2] == ["energy_keV", "electronic_stopping"]
+    assert list(table.columns)[:2] == ["energy_keV", "electronic_stopping_eV_per_nm"]
     assert len(table) > 5
-    assert (table["electronic_stopping"] > 0).all()
+    assert (table["electronic_stopping_eV_per_nm"] > 0).all()
     assert (tmp_path / "output" / "stopping_table.csv").is_file()
 
 

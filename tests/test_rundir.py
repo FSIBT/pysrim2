@@ -283,7 +283,7 @@ def test_sr_run_is_isolated_and_supports_output_dir(installed, tmp_path, monkeyp
     sr = SR(layer, Ion("He", energy_keV=1000))
     results = sr.run(work_dir=tmp_path / "work")
     assert snapshot(installed) == before
-    assert results.ion
+    assert results.metadata["ion_symbol"]
     out = tmp_path / "out"
     sr.run(work_dir=tmp_path / "work2", output_dir=out)
     assert (out / "SR_OUTPUT.txt").is_file()

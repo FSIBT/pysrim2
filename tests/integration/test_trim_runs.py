@@ -69,9 +69,11 @@ def test_sr_table_below_33_kev_finishes():
     # 33 keV and cuts the table at the ion energy.
     layer = Layer.from_formula("Si", density=2.33, thickness_nm=1000)
     results = SR(layer, Ion("B", energy_keV=20)).run()
-    assert results.data[0, -1] == 20.0
-    assert results.data[0, 0] == pytest.approx(1.0, rel=1e-3)
-    assert (results.data[1:4] > 0).all()
+    df = results.df
+    assert df["energy_keV"].iloc[-1] == 20.0
+    assert df["energy_keV"].iloc[0] == pytest.approx(1.0, rel=1e-3)
+    assert (df[["electronic_stopping_eV_per_nm", "nuclear_stopping_eV_per_nm"]] > 0).all().all()
+    assert (df["projected_range_nm"] > 0).all()
 
 
 def test_sr_table_for_he_in_si():
@@ -79,9 +81,8 @@ def test_sr_table_for_he_in_si():
     layer = Layer.from_formula("Si", density=2.33, thickness_nm=1000)
     results = SR(layer, ion, output_type=5).run()
     assert isinstance(results, SRResults)
-    assert results.data.shape[0] == 6
-    assert results.data.shape[1] > 0
-    assert (results.data[0] > 0).all()
+    assert results.df.shape[0] > 0 and results.df.shape[1] == 6
+    assert (results.df["energy_keV"] > 0).all()
 
 
 def test_run_in_directory_with_space(srim_copy):
