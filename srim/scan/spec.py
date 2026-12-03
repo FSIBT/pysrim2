@@ -36,6 +36,7 @@ from typing import Any
 
 import yaml
 
+from .._renames import rename_column
 from ..spec import RunSpec, SpecError, required_schema, schema_text
 from .extract import reference, resolve
 from .precision import Precision
@@ -178,6 +179,18 @@ def _rows(points) -> list[dict] | None:
     return rows
 
 
+def _check_not_renamed(name, where: str) -> None:
+    """Refuse a column name of 0.14 and earlier: the columns are in nm, keV and eV/nm now."""
+    if not isinstance(name, str):
+        return
+    found = rename_column(name)
+    if found is None:
+        return
+    new, factor = found
+    note = "; values, including an abs: precision goal, are now in nm" if factor == 0.1 else ""
+    raise SpecError(f"{where}: {name!r} was renamed to {new!r} in 0.15{note}")
+
+
 def _extract(entries) -> list:
     if entries is None:
         return list(DEFAULT_EXTRACT)
@@ -185,6 +198,11 @@ def _extract(entries) -> list:
         raise SpecError(f"scan.extract must be a list of extractors, got {entries!r}")
     out = []
     for i, entry in enumerate(entries):
+        if isinstance(entry, Mapping):
+            for key in entry:
+                _check_not_renamed(key, f"scan.extract[{i}]")
+        else:
+            _check_not_renamed(entry, f"scan.extract[{i}]")
         if not callable(entry):
             try:
                 resolve(entry)
@@ -198,6 +216,7 @@ def _ions(ions, base: RunSpec):
     if ions is None:
         return base.number_ions
     if isinstance(ions, Precision):
+        _check_not_renamed(ions.target, "scan.precision.target")
         return ions
     if isinstance(ions, bool) or not isinstance(ions, Integral) or ions < 1:
         raise SpecError(f"scan.ions must be a whole number >= 1 or a Precision, got {ions!r}")

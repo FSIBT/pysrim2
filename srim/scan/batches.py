@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 from .._deprecation import deprecated_alias, keyword_only, warn_renamed
+from .._renames import translate_frame
 from ..output._names import RENAMED_ATTRIBUTES
 from ..output._names import TABLES as _TABLES
 
@@ -177,7 +178,7 @@ def _check_same_bins(frames, name):
     for frame in frames[1:]:
         if list(frame.columns) != list(first.columns) or len(frame) != len(first):
             raise ValueError(f"cannot merge {name!r}: the batches have different columns or bins")
-        if not np.allclose(frame["depth_A"], first["depth_A"], rtol=1e-9, atol=0.0):
+        if not np.allclose(frame["depth_nm"], first["depth_nm"], rtol=1e-9, atol=0.0):
             raise ValueError(f"cannot merge {name!r}: the batches have different depth bins")
 
 
@@ -227,7 +228,7 @@ class _MergedTable:
             weights /= weights.sum()
             result = frames[0].copy()
             for column in result.columns:
-                if column != "depth_A":
+                if column != "depth_nm":
                     result[column] = sum(
                         w * f[column].to_numpy() for w, f in zip(weights, frames, strict=True)
                     )
@@ -513,9 +514,13 @@ def _read_point(folder, run_name, units_name, bins_name):
     from ..output import Results
     from ..spec import RunSpec
 
-    units = pd.read_csv(folder / units_name)
+    # tables of a point written before 0.15 have the old names and units: translate them here,
+    # the one reader of batched points (open_results and MergedResults(folder) both use it)
+    units = translate_frame(pd.read_csv(folder / units_name))
     spec = RunSpec.from_yaml(folder / run_name)
-    bins = pd.read_csv(folder / bins_name) if (folder / bins_name).is_file() else None
+    bins = (
+        translate_frame(pd.read_csv(folder / bins_name)) if (folder / bins_name).is_file() else None
+    )
     parts, infos = [], []
     try:
         for row in units.itertuples(index=False):

@@ -33,6 +33,7 @@ import yaml
 
 from .. import export
 from .._deprecation import keyword_only
+from .._renames import rename_column, translate_frame
 from ..spec import SpecError
 from .spec import Scan
 
@@ -73,6 +74,25 @@ def _relative_path(value, base_dir):
     return Path(rel).as_posix()
 
 
+def translate_scan_table(table: pd.DataFrame) -> pd.DataFrame:
+    """``table`` of a scan written before 0.15 in nm, keV and eV/nm (new tables pass through).
+
+    The ``<value>_err`` column is renamed and scaled like its value.
+    """
+    out = translate_frame(table)
+    for column in list(out.columns):
+        if not (isinstance(column, str) and column.endswith("_err")):
+            continue
+        found = rename_column(column[: -len("_err")])
+        if found is None:
+            continue
+        new, factor = found
+        if factor != 1.0:
+            out[column] = out[column] / round(1 / factor) if factor < 1 else out[column] * factor
+        out = out.rename(columns={column: f"{new}_err"})
+    return out
+
+
 def read_scan_result(folder) -> "ScanResult":
     """The :class:`ScanResult` of a finished scan folder: ``scan.yaml`` and ``result/scan.csv``.
 
@@ -88,7 +108,7 @@ def read_scan_result(folder) -> "ScanResult":
             raise FileNotFoundError(f"{path}: no such file (is this a finished scan folder?)")
     scan = Scan.from_yaml(scan_file)
     table = pd.read_csv(csv_file, dtype={"id": str, "seeds": str, "status": str, "path": str})
-    return ScanResult(scan, table)
+    return ScanResult(scan, translate_scan_table(table))
 
 
 @dataclass(eq=False)
