@@ -237,3 +237,17 @@ def test_with_file_returns_a_copy(tmp_path):
     other = h.with_file("beam/x.txt")
     assert other.file == "beam/x.txt" and h.file is None
     assert other.edges == h.edges and other._nodes_cache is None
+
+
+def test_range_key_in_a_file_warns_without_a_removal_date_but_the_keyword_has_one():
+    """A file's ``range:`` is read in every 1.x; the Python ``range=`` goes in 1.0."""
+    from srim._deprecation import Pysrim2DeprecationWarning
+
+    with pytest.warns(Pysrim2DeprecationWarning, match="bounds") as file_key:
+        shape_from_dict({"gaussian": {"mean": 20, "sigma": 1, "range": [15, 25]}})
+    assert "1.0" not in str(file_key[0].message)
+    assert "keep reading" in str(file_key[0].message)
+    with pytest.warns(Pysrim2DeprecationWarning, match="removed in 1.0"):
+        Gaussian(20, 1, range=(15, 25))
+    with pytest.warns(Pysrim2DeprecationWarning, match="removed in 1.0"):
+        _ = Gaussian(20, 1, bounds=(15, 25)).range

@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `run_batches(parallel=)` and `run_batches(pool=)` are deprecated for `workers=`.
 - The `.num_ions` property of the output tables is deprecated for `.n_ions`.
 - `Results.etorecoils` and `Results.phonons` (and the same on `MergedResults`) are deprecated for `Results.e2recoil` and `Results.phonon`.
-- The distribution truncation `range` is `bounds` (`Shape(bounds=)`, `.bounds`, `bounds:` in run.yaml and `to_dict()`); `range=`, `.range` and a `range:` key warn with `Pysrim2DeprecationWarning`, and giving both is an error. `Shape.mean()` is deprecated for `Shape.mean_value()` (not on `Gaussian`, see Breaking). `Function(fn_or_ref, bounds)` needs bounds.
+- The distribution truncation `range` is `bounds` (`Shape(bounds=)`, `.bounds`, `bounds:` in run.yaml and `to_dict()`); `range=`, `.range` and a `range:` key warn with `Pysrim2DeprecationWarning`, and giving both is an error. The Python names are removed in 1.0; a `range:` key in a file keeps reading in every 1.x release. `Shape.mean()` is deprecated for `Shape.mean_value()` (not on `Gaussian`, see Breaking). `Function(fn_or_ref, bounds)` needs bounds.
 
 ### Added
 

@@ -39,11 +39,25 @@ These may change in any release:
   it.
 
 The category of every deprecation warning is `srim.Pysrim2DeprecationWarning`. To find the old
-names a script still uses, turn it into an error:
+names a script still uses, turn it into an error at the top of the script:
 
-```shell
-python -W error::srim._deprecation.Pysrim2DeprecationWarning my_script.py
+```python
+import warnings
+from srim import Pysrim2DeprecationWarning
+
+warnings.filterwarnings("error", category=Pysrim2DeprecationWarning)
 ```
+
+In pytest, put `filterwarnings = ["error::srim.Pysrim2DeprecationWarning"]` under
+`[tool.pytest.ini_options]` (or pass `-W error::srim.Pysrim2DeprecationWarning`). Python's own
+`-W` option and `PYTHONWARNINGS` cannot name this category: they resolve it at start-up, before
+`srim` can be imported, and ignore the filter. `python -W error::DeprecationWarning` works, but
+also turns the deprecations of your other libraries into errors.
+
+Two kinds of deprecation differ in how long they last. The Python names (keywords, attributes,
+positional arguments) are removed in 1.0. The `range:` key of a distribution in a file is
+still read in every 1.x release (it warns, once, and suggests `bounds:`), because old files
+must stay readable; the same holds for the old column names of folders written before 0.15.
 
 ## run.yaml
 
