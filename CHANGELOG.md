@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Breaking
 
 - `TRIM`, `SR`, `TRIMSettings` and `SRSettings` raise `TypeError` for an unknown keyword (listing the valid ones) instead of ignoring it; a misspelled `seed=` or `number_ion=` used to do nothing.
-- The spec dataclasses `RunSpec`, `IonSpec`, `LayerSpec`, `ElementSpec`, `Precision`, `PositionSpec` and `BeamOptions` are keyword-only. `RunSpec(version=)` is gone (`to_dict()` still writes `"version": 1` first). The private `_prefix` argument of `RunSpec.from_dict` and the `prefix=` of `Precision.from_dict` are gone, `RunSpec.from_dict(data, *, base_dir=None)` and `shape_from_dict(value, *, base_dir=None)` take `base_dir` by keyword, and `Shape.clip(low, high)` no longer takes a key. `MergedResults(folder, spec)` opens a folder of batch results; the old constructor is now the private `MergedResults._from_batches`.
+- The spec dataclasses `RunSpec`, `IonSpec`, `LayerSpec`, `ElementSpec`, `Precision`, `PositionSpec` and `BeamOptions` are keyword-only. `RunSpec(version=)` is gone (`to_dict()` still writes `"version": 1` first). The private `_prefix` argument of `RunSpec.from_dict` and the `prefix=` of `Precision.from_dict` are gone, `RunSpec.from_dict(data, *, base_dir=None)` and `shape_from_dict(value, *, base_dir=None)` take `base_dir` by keyword, and `Shape.clip(low, high)` no longer takes a key. `MergedResults(folder)` opens a finished batched point folder, the same as `srim.beam.open_results`; the old constructor is now the private `MergedResults._from_batches`.
 
 ### Deprecated
 
