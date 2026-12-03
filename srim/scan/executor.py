@@ -1232,7 +1232,7 @@ class _ScanRun:
             if target not in values:
                 raise SpecError(
                     f"precision target {target!r} is not an extracted column; the columns "
-                    f"are: {', '.join(values) or 'none'}"
+                    f"are: {', '.join(values) or 'none'}{_column_hint(target, values)}"
                 )
             if not _is_number(values[target]):
                 raise SpecError(f"precision target {target!r} is not a number: {values[target]!r}")
@@ -1607,6 +1607,16 @@ def estimate_batches(
             samples = [_as_float(batch.get(name)) for batch in batch_values]
             errs[name] = batch_error(samples, weights)
     return values, errs
+
+
+def _column_hint(target, columns):
+    """``"; did you mean 'X'?"`` when exactly one column starts with ``target + "_"``, else ``""``.
+
+    A precision target names a column, but users often give the extractor's name
+    (``sputter_yield``) instead of the column it writes (``sputter_yield_atoms_per_ion``).
+    """
+    matches = [c for c in columns if c.startswith(f"{target}_")]
+    return f"; did you mean {matches[0]!r}?" if len(matches) == 1 else ""
 
 
 def _is_number(value) -> bool:

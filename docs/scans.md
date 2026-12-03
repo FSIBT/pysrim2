@@ -238,7 +238,11 @@ scan = Scan(
     grid={"ion.energy_keV": [20.0, 40.0]},
     extract=["sputter_yield"],
     ions=Precision(
-        target="sputter_yield", rel=0.05, min_ions=1000, max_ions=20000, batch_ions=1000
+        target="sputter_yield_atoms_per_ion",
+        rel=0.05,
+        min_ions=1000,
+        max_ions=20000,
+        batch_ions=1000,
     ),
     seed=12345,
 )
@@ -249,9 +253,12 @@ scan:
   grid:
     ion.energy_keV: [20.0, 40.0]
   extract: [sputter_yield]
-  precision: {target: sputter_yield, rel: 0.05, min_ions: 1000, max_ions: 20000, batch_ions: 1000}
+  precision: {target: sputter_yield_atoms_per_ion, rel: 0.05, min_ions: 1000, max_ions: 20000, batch_ions: 1000}
   seed: 12345
 ```
+
+The target is a column of the result, not an extractor name: `sputter_yield` writes the column
+`sputter_yield_atoms_per_ion`.
 
 The keys:
 

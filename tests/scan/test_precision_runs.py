@@ -242,6 +242,26 @@ def test_a_target_that_is_not_a_column_fails_the_point_without_retries(tmp_path,
     assert len(final) == 1
 
 
+def test_a_target_that_names_an_extractor_suggests_its_column(tmp_path, state_dir):
+    scan = precision_scan(Precision("seeded", rel=0.1, min_ions=20, max_ions=100, batch_ions=10))
+    result = run_scan(scan, workers=1, runner=seeded_runner, scan_dir=tmp_path / "s")
+    row = result.table.iloc[0]
+    assert row["status"] == "failed"
+    assert "did you mean 'seeded_value'?" in row["error"]
+
+
+def test_column_hint():
+    from srim.scan.executor import _column_hint
+
+    assert (
+        _column_hint("sputter_yield", ["sputter_yield_atoms_per_ion", "x"])
+        == "; did you mean 'sputter_yield_atoms_per_ion'?"
+    )
+    assert _column_hint("mean", ["mean_a", "mean_b"]) == ""
+    assert _column_hint("nope", ["a"]) == ""
+    assert _column_hint("a", []) == ""
+
+
 def test_a_stop_keeps_the_finished_batches_as_a_partial_estimate(tmp_path, state_dir, monkeypatch):
     scan = precision_scan(
         Precision("seeded_value", rel=0.001, min_ions=20, max_ions=2000, batch_ions=10)

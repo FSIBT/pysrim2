@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The scan docs' precision example named the extractor (`sputter_yield`) as the target, which fails; it now names the column (`sputter_yield_atoms_per_ion`), and a target that is an extractor name gets a "did you mean" hint.
+
 ## [0.14.0] - 2026-12-01
 
 ### Changed

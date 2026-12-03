@@ -11,7 +11,7 @@ A scan is a :class:`RunSpec` plus, in a ``run.yaml`` ``scan:`` section (next to 
       points:              # explicit rows (zipped); combined with each grid combination
         - {ion.angle_deg: 0.0}
       extract: [implant_summary, sputter_yield, {vacancy_at: {depth_nm: 50.0}}]
-      ions: 1000           # or: precision: {target: sputter_yield, rel: 0.05, ...}
+      ions: 1000           # or: precision: {target: sputter_yield_atoms_per_ion, rel: 0.05, ...}
       batch_ions: 100      # optional: split each point into batches of this many ions
       seed: 1              # optional base seed for the batches
       keep_seed: true      # optional: a one-point scan runs that point with seed itself
