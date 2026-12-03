@@ -500,3 +500,17 @@ def test_the_test_runner_lives_outside_the_cli():
     assert not hasattr(cli, "SCAN_RUNNER_VAR")
     assert callable(_testing_runner.runner_from_env)
     assert _testing_runner.SCAN_RUNNER_VAR == "PYSRIM2_SCAN_RUNNER"
+
+
+def test_doctor_has_no_tmp_srim_hint_when_a_srim_is_found(monkeypatch, tmp_path, capsys):
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    (legacy / "TRIM.exe").write_text("x")
+    monkeypatch.setattr("srim.paths.LEGACY_SRIM_DIR", legacy)
+    root = tmp_path / "srim"
+    root.mkdir()
+    (root / "TRIM.exe").write_text("x")
+    monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(root))
+    monkeypatch.setattr(steps, "current_platform", lambda: "windows")
+    cli.main(["doctor"])
+    assert "no longer used" not in capsys.readouterr().out

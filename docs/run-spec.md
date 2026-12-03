@@ -288,7 +288,7 @@ Items of a list are addressed by index, either with brackets or with a dot:
 
 ```shell
 pysrim2 run run.yaml --set 'target[0].thickness_nm=50'
-pysrim2 run run.yaml --set target.0.thickness_nm=50 target.0.elements.0.stoich=0.5
+pysrim2 run run.yaml --set target.0.thickness_nm=50 --set target.0.elements.0.stoich=0.5
 ```
 
 (quote the bracket form in shells that expand `[...]`). The index must exist;

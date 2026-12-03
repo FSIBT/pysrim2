@@ -416,6 +416,14 @@ def _spec_path(value, occurrences):
     return path, items
 
 
+def _no_srim() -> str | None:
+    """Why nothing can start (no SRIM directory), or None. Exit 2, as for ``scan run``."""
+    directory = srim_dir()
+    if directory.is_dir():
+        return None
+    return f"no SRIM found in {directory}; run: pysrim2 install srim (or set PYSRIM2_SRIM_DIR)"
+
+
 def _run(args) -> int:
     from srim.spec import RunSpec, SpecError
     from srim.srim import TRIM
@@ -437,6 +445,10 @@ def _run(args) -> int:
     output = Path(args.output or f"srim-output-{stamp}")
     if spec.is_distributed:
         return _run_beam(path, spec, output)
+    problem = _no_srim()
+    if problem:
+        print(f"run did not start: {problem}", file=sys.stderr)
+        return EXIT_BAD_INPUT
     try:
         # an isolated run directory, so several `pysrim2 run` can be active at once
         TRIM.from_spec(spec).run(output_dir=output)
@@ -464,6 +476,10 @@ def _run_beam(path, spec, output) -> int:
         runner = runner_from_env()
     except ValueError as exc:
         print(exc, file=sys.stderr)
+        return EXIT_BAD_INPUT
+    problem = None if runner else _no_srim()
+    if problem:
+        print(f"run did not start: {problem}", file=sys.stderr)
         return EXIT_BAD_INPUT
     try:
         run_beam(spec, output_dir=output, runner=runner)

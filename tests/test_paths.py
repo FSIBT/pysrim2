@@ -175,7 +175,7 @@ def test_run_resolves_srim_dir_at_call_time(cls, home, monkeypatch, tmp_path):
     assert str(missing) in excinfo.value.filename
 
 
-def test_every_pysrim2_variable_in_the_source_is_in_the_docs_table():
+def test_the_pysrim2_variables_of_the_source_are_exactly_the_docs_table():
     import re
 
     root = Path(__file__).resolve().parent.parent
@@ -185,6 +185,14 @@ def test_every_pysrim2_variable_in_the_source_is_in_the_docs_table():
         if path.suffix in (".py", ".md", ".yaml", ".txt"):
             used |= set(token.findall(path.read_text(encoding="utf-8", errors="ignore")))
     docs = (root / "docs" / "installation.rst").read_text(encoding="utf-8")
-    documented = set(token.findall(docs))
-    assert used - documented == set()
-    assert "test only" in docs.lower() or "test-only" in docs.lower()
+    table = docs[docs.index(".. list-table:: Environment variables") :]
+    # a row is "* - ``NAME``" followed by "- meaning" (indented lines up to the next row)
+    rows = re.split(r"\n   \* - ", table)[1:]
+    meaning = {}
+    for row in rows:
+        name = token.match(row.strip("`"))
+        if name:
+            meaning[name.group()] = row
+    assert used - set(meaning) == set()
+    assert set(meaning) - used == set()
+    assert "test only" in meaning["PYSRIM2_SCAN_RUNNER"].lower()

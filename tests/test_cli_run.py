@@ -327,3 +327,27 @@ def test_set_before_the_path_with_one_value_has_no_note(srim_install, run_yaml, 
     assert cli.main(["run", "--set", "seed=9", str(run_yaml), "-o", str(out)]) == 0
     assert RunSpec.from_yaml(out / "run.yaml").seed == 9
     assert "deprecated" not in capsys.readouterr().err
+
+
+def test_run_without_srim_exits_2(run_yaml, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(tmp_path / "missing"))
+    assert cli.main(["run", str(run_yaml), "-o", str(tmp_path / "out")]) == 2
+    err = capsys.readouterr().err
+    assert "no SRIM found" in err and "PYSRIM2_SRIM_DIR" in err
+
+
+def test_run_of_a_beam_without_srim_exits_2(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(tmp_path / "missing"))
+    monkeypatch.delenv(SCAN_RUNNER_VAR, raising=False)
+    path = beam_yaml(tmp_path, number_ions=200)
+    assert cli.main(["run", str(path), "-o", str(tmp_path / "out")]) == 2
+    assert "no SRIM found" in capsys.readouterr().err
+
+
+def test_set_then_the_path_finds_the_path_and_prints_no_note(
+    srim_install, run_yaml, tmp_path, capsys
+):
+    out = tmp_path / "out"
+    assert cli.main(["run", "--set", "number_ions=7", str(run_yaml), "-o", str(out)]) == 0
+    assert RunSpec.from_yaml(out / "run.yaml").number_ions == 7
+    assert capsys.readouterr().err == ""

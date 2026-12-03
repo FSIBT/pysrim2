@@ -43,17 +43,14 @@ def data_dir():
 def srim_dir():
     """Return the directory that contains ``TRIM.exe``.
 
-    Checked in order: ``$PYSRIM2_SRIM_DIR``; ``data_dir()/srim`` if it holds
-    ``TRIM.exe``; otherwise ``data_dir()/srim`` (where a new install would go).
+    ``$PYSRIM2_SRIM_DIR`` if set, otherwise ``data_dir()/srim`` (where ``pysrim2 install``
+    puts SRIM, and where a new install would go).
     ``/tmp/srim`` is not looked at: set ``$PYSRIM2_SRIM_DIR`` to use it.
     """
     override = _env_path("PYSRIM2_SRIM_DIR")
     if override:
         return override
-    installed = data_dir() / "srim"
-    if (installed / "TRIM.exe").is_file():
-        return installed
-    return installed
+    return data_dir() / "srim"
 
 
 def wine_prefix():
