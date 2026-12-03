@@ -6,6 +6,7 @@ import warnings
 
 import numpy as np
 
+from .._deprecation import keyword_only
 from ..core.elementdb import ElementDB
 from ._chunks import concat_chunks, iter_lines, iter_row_chunks
 from ._common import SRIMOutputParseError, _to_float, double_regex
@@ -372,7 +373,8 @@ class Collision:
         """:obj:`dict` with the ``source`` file of the events"""
         return {"source": self.filename}
 
-    def to_parquet(self, path, chunk_rows=100_000, spec=None):
+    @keyword_only(2, ("chunk_rows", "spec"))
+    def to_parquet(self, path, *, chunk_rows=100_000, spec=None):
         """Stream all events (see :meth:`iter_events`) into a Parquet file
 
         Needs ``pip install pysrim2[parquet]``. Events are written ``chunk_rows`` at a
@@ -390,7 +392,8 @@ class Collision:
 
         return collision_to_parquet(self, path, chunk_rows, self.metadata, spec)
 
-    def to_csv(self, path, chunk_rows=100_000):
+    @keyword_only(2, ("chunk_rows",))
+    def to_csv(self, path, *, chunk_rows=100_000):
         """Stream all events into a CSV file, ``chunk_rows`` at a time
 
         Not-applicable fields are empty. Returns the number of events written.

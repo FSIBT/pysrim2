@@ -166,7 +166,7 @@ def batch_dirs(folder, scan, index):
 
 def test_a_point_converges_to_its_goal_and_every_batch_is_recorded(tmp_path, state_dir):
     scan = precision_scan(
-        Precision("seeded_value", rel=0.02, min_ions=20, max_ions=2000, batch_ions=10)
+        Precision(target="seeded_value", rel=0.02, min_ions=20, max_ions=2000, batch_ions=10)
     )
     folder = tmp_path / "s"
     recorder = Recorder()
@@ -197,7 +197,7 @@ def test_a_point_converges_to_its_goal_and_every_batch_is_recorded(tmp_path, sta
 
 def test_a_target_that_is_never_met_stops_at_max_ions_with_a_warning(tmp_path, state_dir):
     scan = precision_scan(
-        Precision("seeded_value", abs=1e-9, min_ions=20, max_ions=60, batch_ions=10)
+        Precision(target="seeded_value", abs=1e-9, min_ions=20, max_ions=60, batch_ions=10)
     )
     with pytest.warns(UserWarning, match=r"precision target not reached for scan point 0"):
         result = run_scan(
@@ -211,7 +211,7 @@ def test_a_target_that_is_never_met_stops_at_max_ions_with_a_warning(tmp_path, s
 
 def test_the_table_does_not_depend_on_the_number_of_workers(tmp_path, state_dir):
     scan = precision_scan(
-        Precision("seeded_value", rel=0.05, min_ions=20, max_ions=400, batch_ions=10),
+        Precision(target="seeded_value", rel=0.05, min_ions=20, max_ions=400, batch_ions=10),
         energies=(10.0, 20.0),
     )
     one = run_scan(scan, workers=1, runner=seeded_runner, scan_dir=tmp_path / "one")
@@ -222,7 +222,7 @@ def test_the_table_does_not_depend_on_the_number_of_workers(tmp_path, state_dir)
 
 def test_a_target_that_is_not_a_column_fails_the_point_without_retries(tmp_path, state_dir):
     scan = precision_scan(
-        Precision("no_such_value", rel=0.1, min_ions=20, max_ions=100, batch_ions=10)
+        Precision(target="no_such_value", rel=0.1, min_ions=20, max_ions=100, batch_ions=10)
     )
     recorder = Recorder()
     result = run_scan(
@@ -243,7 +243,9 @@ def test_a_target_that_is_not_a_column_fails_the_point_without_retries(tmp_path,
 
 
 def test_a_target_that_names_an_extractor_suggests_its_column(tmp_path, state_dir):
-    scan = precision_scan(Precision("seeded", rel=0.1, min_ions=20, max_ions=100, batch_ions=10))
+    scan = precision_scan(
+        Precision(target="seeded", rel=0.1, min_ions=20, max_ions=100, batch_ions=10)
+    )
     result = run_scan(scan, workers=1, runner=seeded_runner, scan_dir=tmp_path / "s")
     row = result.table.iloc[0]
     assert row["status"] == "failed"
@@ -264,7 +266,7 @@ def test_column_hint():
 
 def test_a_stop_keeps_the_finished_batches_as_a_partial_estimate(tmp_path, state_dir, monkeypatch):
     scan = precision_scan(
-        Precision("seeded_value", rel=0.001, min_ions=20, max_ions=2000, batch_ions=10)
+        Precision(target="seeded_value", rel=0.001, min_ions=20, max_ions=2000, batch_ions=10)
     )
     # the second batch never finishes; the first one does, then the scan is stopped
     monkeypatch.setenv(SLOW_SEED_VAR, str(derive_seed(point_seed(scan, 0), 1)))
@@ -297,7 +299,7 @@ def test_a_stop_keeps_the_finished_batches_as_a_partial_estimate(tmp_path, state
 
 def test_a_failed_batch_is_retried_with_the_same_seed(tmp_path, state_dir):
     scan = precision_scan(
-        Precision("seeded_value", rel=0.05, min_ions=20, max_ions=400, batch_ions=10)
+        Precision(target="seeded_value", rel=0.05, min_ions=20, max_ions=400, batch_ions=10)
     )
     recorder = Recorder()
     flaky = run_scan(
@@ -313,7 +315,7 @@ def test_a_failed_batch_is_retried_with_the_same_seed(tmp_path, state_dir):
 
 def test_the_decision_waits_for_every_batch_planned_so_far(tmp_path, state_dir):
     scan = precision_scan(
-        Precision("seeded_value", abs=0.5, min_ions=20, max_ions=400, batch_ions=10)
+        Precision(target="seeded_value", abs=0.5, min_ions=20, max_ions=400, batch_ions=10)
     )
     recorder = Recorder()
     run_scan(scan, workers=3, runner=seeded_runner, scan_dir=tmp_path / "s", on_event=recorder)

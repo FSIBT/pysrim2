@@ -476,7 +476,7 @@ class Scan:
             raise SpecError("scan: give either ions or precision, not both")
         ions = section.get("ions")
         if "precision" in section:
-            ions = Precision.from_dict(section["precision"], prefix="scan.precision.")
+            ions = Precision._from_dict(section["precision"], "scan.precision.")
         return cls(
             base,
             grid=section.get("grid"),

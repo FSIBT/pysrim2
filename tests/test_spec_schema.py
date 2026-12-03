@@ -122,7 +122,7 @@ def test_azimuth_written_as_1_1_and_hash_stable(tmp_path):
     spec.to_yaml(path)
     assert "version: '1.1'" in path.read_text()
     back = RunSpec.from_yaml(path)
-    assert back.version == 1
+    assert back.to_dict()["version"] == 1
     doc = yaml.safe_load(path.read_text())
     doc["version"] = 1
     other = tmp_path / "other.yaml"
@@ -148,11 +148,11 @@ def test_write_read_write_identical(tmp_path):
 
 
 def test_override_version_1():
-    assert RunSpec.from_dict(plain()).with_overrides(["version=1"]).version == 1
+    assert RunSpec.from_dict(plain()).with_overrides(["version=1"]).to_dict()["version"] == 1
 
 
 def test_override_version_quoted_minor():
-    assert RunSpec.from_dict(plain()).with_overrides(["version=1.1"]).version == 1
+    assert RunSpec.from_dict(plain()).with_overrides(["version=1.1"]).to_dict()["version"] == 1
 
 
 def test_override_version_newer():

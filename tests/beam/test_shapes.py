@@ -97,24 +97,24 @@ def test_function_errors():
     with pytest.raises(SpecError):
         Function("python:beam_funcs:ramp", range=None)
     with pytest.raises(SpecError):
-        shape_from_dict({"function": {"ref": "python:beam_funcs:bad", "range": [0, 1]}}, "k")
+        shape_from_dict({"function": {"ref": "python:beam_funcs:bad", "range": [0, 1]}})
     with pytest.raises(SpecError):
         Function("python:beam_funcs:bad", range=(0, 1)).cdf(0.5)
     assert Function("python:beam_funcs:flat", range=(1, 1)).degenerate() == 1.0
 
 
 def test_degenerate_becomes_fixed():
-    assert shape_from_dict({"gaussian": {"mean": 100, "sigma": 0}}, "ion.energy_keV") == 100.0
-    assert shape_from_dict({"uniform": {"low": 3, "high": 3}}, "k") == 3.0
-    assert shape_from_dict({"fixed": {"value": 2}}, "k") == 2.0
+    assert shape_from_dict({"gaussian": {"mean": 100, "sigma": 0}}) == 100.0
+    assert shape_from_dict({"uniform": {"low": 3, "high": 3}}) == 3.0
+    assert shape_from_dict({"fixed": {"value": 2}}) == 2.0
     assert Fixed(2).degenerate() == 2.0
-    assert shape_from_dict(5, "k") == 5.0
+    assert shape_from_dict(5) == 5.0
 
 
 def test_clip():
-    assert Gaussian(1, 2).clip(0, math.inf, "ion.energy_keV").support()[0] == 0
-    with pytest.raises(SpecError, match="ion.energy_keV"):
-        Uniform(-5, -1).clip(0, math.inf, "ion.energy_keV")
+    assert Gaussian(1, 2).clip(0, math.inf).support()[0] == 0
+    with pytest.raises(SpecError, match="clip"):
+        Uniform(-5, -1).clip(0, math.inf)
 
 
 def test_round_trip():
@@ -129,15 +129,15 @@ def test_round_trip():
         Function("python:beam_funcs:ramp", range=(0, 1)),
     ]
     for s in shapes:
-        assert shape_from_dict(s.to_dict(), "k").to_dict() == s.to_dict()
+        assert shape_from_dict(s.to_dict()).to_dict() == s.to_dict()
 
 
 def test_unknown():
-    with pytest.raises(SpecError, match="ion.energy_keV") as info:
-        shape_from_dict({"gauss": {"mean": 1, "sigma": 1}}, "ion.energy_keV")
+    with pytest.raises(SpecError, match="distribution") as info:
+        shape_from_dict({"gauss": {"mean": 1, "sigma": 1}})
     assert "gaussian" in str(info.value)
-    with pytest.raises(SpecError, match="ion.energy_keV") as info:
-        shape_from_dict({"gaussian": {"mean": 1}}, "ion.energy_keV")
+    with pytest.raises(SpecError, match="distribution") as info:
+        shape_from_dict({"gaussian": {"mean": 1}})
     assert "sigma" in str(info.value)
 
 

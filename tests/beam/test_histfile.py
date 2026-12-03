@@ -200,16 +200,14 @@ def test_file_relative_to_base_dir(tmp_path):
 
 def test_file_form_in_shape_from_dict(tmp_path):
     write(tmp_path, "value count\n1 10\n2 20\n")
-    shape = shape_from_dict({"histogram": {"file": "h.txt"}}, "energy", base_dir=tmp_path)
+    shape = shape_from_dict({"histogram": {"file": "h.txt"}}, base_dir=tmp_path)
     assert isinstance(shape, Histogram)
     assert shape.to_dict() == {"histogram": {"file": str((tmp_path / "h.txt").resolve())}}
 
 
 def test_file_form_with_range(tmp_path):
     write(tmp_path, "0 4 1\n4 8 1\n")
-    shape = shape_from_dict(
-        {"histogram": {"file": "h.txt", "range": [2, 6]}}, "energy", base_dir=tmp_path
-    )
+    shape = shape_from_dict({"histogram": {"file": "h.txt", "range": [2, 6]}}, base_dir=tmp_path)
     assert shape.support() == (2.0, 6.0)
 
 
@@ -221,13 +219,13 @@ def test_inline_dict(tmp_path):
 
 
 def test_edges_and_counts_forms_in_shape_from_dict():
-    shape = shape_from_dict({"histogram": {"edges": [0, 1, 3], "counts": [1, 1]}}, "energy")
+    shape = shape_from_dict({"histogram": {"edges": [0, 1, 3], "counts": [1, 1]}})
     assert shape.edges == [0.0, 1.0, 3.0]
     assert shape.to_dict() == {"histogram": {"edges": [0.0, 1.0, 3.0], "counts": [1.0, 1.0]}}
 
 
 def test_centres_form_in_shape_from_dict():
-    shape = shape_from_dict({"histogram": {"centres": [1, 2, 4], "counts": [1, 1, 2]}}, "energy")
+    shape = shape_from_dict({"histogram": {"centres": [1, 2, 4], "counts": [1, 1, 2]}})
     assert shape.edges == [0.5, 1.5, 3.0, 5.0]
     assert shape.counts == [1.0, 1.0, 2.0]
 
@@ -245,15 +243,15 @@ def test_centres_form_in_shape_from_dict():
     ],
 )
 def test_exactly_one_form_is_accepted(params):
-    with pytest.raises(SpecError, match="energy") as info:
-        shape_from_dict({"histogram": params}, "energy")
+    with pytest.raises(SpecError, match="distribution") as info:
+        shape_from_dict({"histogram": params})
     assert "histogram" in str(info.value)
 
 
 def test_shape_from_dict_errors_name_the_file_line(tmp_path):
     write(tmp_path, "1 10\n2 -1\n")
-    with pytest.raises(SpecError, match="energy") as info:
-        shape_from_dict({"histogram": {"file": "h.txt"}}, "energy", base_dir=tmp_path)
+    with pytest.raises(SpecError, match="distribution") as info:
+        shape_from_dict({"histogram": {"file": "h.txt"}}, base_dir=tmp_path)
     assert "line 2" in str(info.value)
 
 

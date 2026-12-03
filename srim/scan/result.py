@@ -32,6 +32,7 @@ import pandas as pd
 import yaml
 
 from .. import export
+from .._deprecation import keyword_only
 from ..spec import SpecError
 from .spec import Scan
 
@@ -188,7 +189,8 @@ class ScanResult:
             yaml.safe_dump(document, f, sort_keys=False)
         return path
 
-    def to_hdf5(self, path, key="scan") -> str:
+    @keyword_only(2, ("key",))
+    def to_hdf5(self, path, *, key="scan") -> str:
         """Write the table under ``key`` in an HDF5 file at ``path`` (needs pytables)."""
         export._require("tables", "hdf5")
         path = os.fspath(path)

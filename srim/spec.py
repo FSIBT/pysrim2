@@ -49,7 +49,7 @@ if TYPE_CHECKING:  # srim.beam imports this module, so its types are only named 
     from .beam.shapes import Shape
     from .beam.spec import BeamOptions, PositionSpec
 
-SCHEMA_VERSION = 1  # in-memory major version (RunSpec.version); part of spec_hash
+SCHEMA_VERSION = 1  # major version written as "version" by RunSpec.to_dict; part of spec_hash
 
 #: newest run.yaml schema (major, minor) this pysrim2 reads and writes
 SCHEMA: tuple[int, int] = (1, 1)
@@ -249,7 +249,7 @@ def _quantity_dict(value, inline):
 # --- dataclasses -----------------------------------------------------------------
 
 
-@dataclass
+@dataclass(kw_only=True)
 class ElementSpec:
     """One element of a layer. ``mass_amu`` is only given when it differs from the
     element database (as in imported TRIM.IN files)."""
@@ -262,7 +262,7 @@ class ElementSpec:
     mass_amu: float | None = None
 
 
-@dataclass
+@dataclass(kw_only=True)
 class LayerSpec:
     name: str
     thickness_nm: float
@@ -271,7 +271,7 @@ class LayerSpec:
     elements: list = field(default_factory=list)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class IonSpec:
     """The ion. ``energy_keV``, ``angle_deg`` and ``azimuth_deg`` are numbers or distributions;
     ``azimuth_deg`` (None when not given) and ``position`` (None when not given) make the beam
@@ -285,11 +285,10 @@ class IonSpec:
     position: "PositionSpec | None" = None
 
 
-@dataclass
+@dataclass(kw_only=True)
 class RunSpec:
     """A complete run description; see the module docstring for the file layout."""
 
-    version: int
     ion: IonSpec
     target: list
     settings: dict = field(default_factory=dict)
@@ -359,7 +358,7 @@ class RunSpec:
                 for name in ("y_nm", "z_nm", "depth_nm")
             }
         out = {
-            "version": self.version,
+            "version": SCHEMA_VERSION,
             "ion": ion,
             "number_ions": self.number_ions,
             "calculation": self.calculation,
@@ -372,14 +371,19 @@ class RunSpec:
         return out
 
     @classmethod
-    def from_dict(cls, data, _prefix="", base_dir=None):
+    def from_dict(cls, data, *, base_dir=None):
         """Build and validate a spec from plain data. Raises :class:`SpecError`.
 
         ``base_dir`` is the folder a relative histogram ``file`` is read from (the working
         directory when None); :meth:`from_yaml` passes the folder of the run file.
         """
-        spec = _build(data, _prefix, base_dir)
-        _check_values(spec, _prefix)
+        return cls._from_dict(data, "", base_dir)
+
+    @classmethod
+    def _from_dict(cls, data, prefix, base_dir):
+        """:meth:`from_dict` with the ``prefix`` that names the keys in error messages."""
+        spec = _build(data, prefix, base_dir)
+        _check_values(spec, prefix)
         return spec
 
     def validate(self, base_dir=None):
@@ -424,7 +428,7 @@ class RunSpec:
             raise SpecError("'spec' must be a mapping")
         if "version" in document:
             spec = {"version": document["version"], **spec}
-        return cls.from_dict(spec, "spec.", base_dir=Path(path).parent)
+        return cls._from_dict(spec, "spec.", Path(path).parent)
 
     def with_overrides(self, assignments):
         """A new spec with ``dotted.key=value`` assignments applied.
@@ -584,7 +588,6 @@ def _build(data, prefix="", base_dir=None):
     top = {k: v for k, v in data.items() if k not in ("ion", "target", "settings", "beam")}
     top = _typed(top, _TOP, prefix)
     parse_schema(top.get("version", SCHEMA_VERSION), f"{prefix}version")
-    version = SCHEMA_VERSION
 
     p = f"{prefix}ion."
     ion_raw = dict(_mapping(data["ion"], f"{prefix}ion"))
@@ -603,12 +606,12 @@ def _build(data, prefix="", base_dir=None):
     mass = _symbol_mass(ion["symbol"], f"{p}symbol")
     mass = ion.get("mass_amu", mass)
     ion_spec = IonSpec(
-        ion["symbol"],
-        mass,
-        shaped["energy_keV"],
-        shaped.get("angle_deg", 0.0),
-        shaped.get("azimuth_deg"),
-        position,
+        symbol=ion["symbol"],
+        mass_amu=mass,
+        energy_keV=shaped["energy_keV"],
+        angle_deg=shaped.get("angle_deg", 0.0),
+        azimuth_deg=shaped.get("azimuth_deg"),
+        position=position,
     )
 
     raw_settings = data.get("settings", {})
@@ -638,7 +641,6 @@ def _build(data, prefix="", base_dir=None):
     else:
         seed = random.randint(0, 100000)
     return RunSpec(
-        version=version,
         ion=ion_spec,
         target=layers,
         settings=settings,
@@ -664,19 +666,23 @@ def _build_layer(raw, prefix):
         _symbol_mass(item["symbol"], f"{ep}symbol")
         elements.append(
             ElementSpec(
-                item["symbol"],
-                item["stoich"],
-                item.get("displacement_eV", 25.0),
-                item.get("lattice_eV", 0.0),
-                item.get("surface_eV", 3.0),
-                item.get("mass_amu"),
+                symbol=item["symbol"],
+                stoich=item["stoich"],
+                displacement_eV=item.get("displacement_eV", 25.0),
+                lattice_eV=item.get("lattice_eV", 0.0),
+                surface_eV=item.get("surface_eV", 3.0),
+                mass_amu=item.get("mass_amu"),
             )
         )
     name = layer.get("name")
     if name is None:
         name = "+".join(e.symbol for e in elements)
     return LayerSpec(
-        name, layer["thickness_nm"], layer["density_g_cm3"], layer.get("phase", 0), elements
+        name=name,
+        thickness_nm=layer["thickness_nm"],
+        density_g_cm3=layer["density_g_cm3"],
+        phase=layer.get("phase", 0),
+        elements=elements,
     )
 
 
@@ -979,16 +985,22 @@ def parse_trim_in(path):
                 fail(f"unknown element {symbol!r}")
             elements.append(
                 ElementSpec(
-                    symbol,
-                    stoich,
-                    displacement[k],
-                    lattice[k],
-                    surface[k],
-                    None if atom_mass == db_mass else atom_mass,
+                    symbol=symbol,
+                    stoich=stoich,
+                    displacement_eV=displacement[k],
+                    lattice_eV=lattice[k],
+                    surface_eV=surface[k],
+                    mass_amu=None if atom_mass == db_mass else atom_mass,
                 )
             )
         layers.append(
-            LayerSpec(name, A_to_nm(numbers[0]), numbers[1], int(phases[index]), elements)
+            LayerSpec(
+                name=name,
+                thickness_nm=A_to_nm(numbers[0]),
+                density_g_cm3=numbers[1],
+                phase=int(phases[index]),
+                elements=elements,
+            )
         )
 
     ion_symbol = ElementDB.lookup(int(z))["symbol"]
@@ -1010,13 +1022,12 @@ def parse_trim_in(path):
         if value != SETTINGS_SCHEMA[key][1]:
             settings[key] = value
     spec = RunSpec(
-        SCHEMA_VERSION,
-        IonSpec(ion_symbol, mass, energy, angle),
-        layers,
-        settings,
-        int(number),
-        calculation,
-        seed,
+        ion=IonSpec(symbol=ion_symbol, mass_amu=mass, energy_keV=energy, angle_deg=angle),
+        target=layers,
+        settings=settings,
+        number_ions=int(number),
+        calculation=calculation,
+        seed=seed,
     )
     # The spec is a dict-level check of everything above (ranges, types).
     return RunSpec.from_dict(spec.to_dict())

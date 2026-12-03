@@ -164,7 +164,7 @@ def test_grid_and_points_may_not_share_a_key(base):
 def test_ions_default_to_the_base_count_and_accept_a_precision(base):
     assert Scan(base).ions == 200
     assert Scan(base, ions=500).ions == 500
-    prec = Precision("sputter_yield", rel=0.05)
+    prec = Precision(target="sputter_yield", rel=0.05)
     assert Scan(base, ions=prec).ions == prec
 
 
@@ -194,7 +194,7 @@ def test_yaml_round_trip(base, tmp_path):
         base,
         grid={"ion.energy_keV": [10.0, 20.0], "target[0].thickness_nm": [50.0]},
         extract=["sputter_yield", {"vacancy_at": {"depth_nm": 50.0}}],
-        ions=Precision("sputter_yield", rel=0.05, max_ions=5000),
+        ions=Precision(target="sputter_yield", rel=0.05, max_ions=5000),
         seed=3,
     )
     path = tmp_path / "run.yaml"
@@ -315,7 +315,7 @@ def test_point_spec_carries_the_ion_count(base):
 
 
 def test_point_spec_with_precision_uses_the_batch_size(base):
-    prec = Precision("sputter_yield", rel=0.05, batch_ions=250)
+    prec = Precision(target="sputter_yield", rel=0.05, batch_ions=250)
     (point,) = Scan(base, ions=prec).points()
     assert point.spec.number_ions == 250
 
@@ -379,6 +379,6 @@ def test_keep_seed_needs_one_unbatched_point_and_a_seed(base):
     with pytest.raises(SpecError, match="scan.keep_seed"):
         Scan(base, seed=1, batch_ions=10, keep_seed=True)
     with pytest.raises(SpecError, match="scan.keep_seed"):
-        Scan(base, seed=1, ions=Precision("sputter_yield", rel=0.05), keep_seed=True)
+        Scan(base, seed=1, ions=Precision(target="sputter_yield", rel=0.05), keep_seed=True)
     with pytest.raises(SpecError, match="scan.keep_seed"):
         Scan(base, keep_seed=True)

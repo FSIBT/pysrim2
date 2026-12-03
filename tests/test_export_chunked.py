@@ -163,7 +163,7 @@ def merged_results(columns=({"beam_batch": 0}, {"beam_batch": 1})):
         Outputs(range3d=Range3D(D + "/1"), exyz=EXYZ(os.path.join(EV, "exyz"))),
     ]
     infos = [BatchInfo(i, i + 1, 10, columns=c) for i, c in enumerate(columns)]
-    return MergedResults(parts, infos, spec=SPEC, base_seed=1)
+    return MergedResults._from_batches(parts, infos, spec=SPEC, base_seed=1)
 
 
 @pytest.mark.parametrize("name", ["range3d", "exyz"])

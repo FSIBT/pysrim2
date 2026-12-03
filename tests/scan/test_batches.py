@@ -156,7 +156,7 @@ def test_different_bins_raise():
 
 def test_parallel_with_fake_runner_and_close():
     runner = Runner()
-    merged = run_batches(SPEC, 30, 10, seed=5, runner=runner, parallel=3)
+    merged = run_batches(SPEC, 30, 10, seed=5, runner=runner, workers=3)
     assert sorted(runner.calls) == sorted((10, derive_seed(5, i)) for i in range(3))
     assert merged.seeds == [derive_seed(5, i) for i in range(3)]
     parts = list(merged._parts)
@@ -224,7 +224,7 @@ def test_failure_cancels_queued_batches():
         raise RuntimeError("boom")
 
     with pytest.raises(RuntimeError) as info:
-        run_batches(SPEC, 100, 10, seed=1, runner=runner, parallel=2)
+        run_batches(SPEC, 100, 10, seed=1, runner=runner, workers=2)
     assert len(started) < 10
     assert any("batch " in n for n in info.value.__notes__)
 
@@ -234,7 +234,10 @@ def pool_runner(spec):
 
 
 def test_process_pool_with_picklable_runner(tmp_path):
-    merged = run_batches(SPEC, 20, 10, seed=3, runner=pool_runner, parallel=2, pool="process")
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(2) as executor:
+        merged = run_batches(SPEC, 20, 10, seed=3, runner=pool_runner, workers=executor)
     assert merged.seeds == [derive_seed(3, i) for i in range(2)]
     assert merged.batches[0].n_ions == 10
     assert len(merged.range3d.df) > 0
@@ -252,7 +255,9 @@ def test_bin_columns_follow_the_batch_column_in_per_ion_tables():
         BatchInfo(1, 2, 10, columns={**columns, "bin": 2, "bin_energy_keV": 17.0}),
     ]
     beam_bins = pd.DataFrame({"bin": [0, 1, 2]})
-    merged = MergedResults(parts, infos, spec=SPEC.to_dict(), base_seed=1, beam_bins=beam_bins)
+    merged = MergedResults._from_batches(
+        parts, infos, spec=SPEC.to_dict(), base_seed=1, beam_bins=beam_bins
+    )
     df = merged.range3d.df
     assert list(df.columns)[:6] == [
         "ion",
@@ -266,7 +271,9 @@ def test_bin_columns_follow_the_batch_column_in_per_ion_tables():
     assert df["bin_energy_keV"].iloc[-1] == 17.0
     assert merged.beam_bins is beam_bins
 
-    plain = MergedResults([FakeResults(SPEC, 1.0)], [BatchInfo(0, 1, 10)], spec=SPEC.to_dict())
+    plain = MergedResults._from_batches(
+        [FakeResults(SPEC, 1.0)], [BatchInfo(0, 1, 10)], spec=SPEC.to_dict()
+    )
     assert list(plain.range3d.df.columns)[:3] == ["ion", "batch", "depth_A"]
     assert plain.beam_bins is None
 

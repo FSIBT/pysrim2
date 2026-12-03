@@ -288,14 +288,18 @@ class Shape:
         edges[-1] = hi
         return edges
 
-    def clip(self, low: float, high: float, key: str) -> "Shape":
+    def clip(self, low: float, high: float) -> "Shape":
         """This shape truncated to ``[low, high]`` (a physical domain, e.g. energy >= 0).
 
         Raises
         ------
         SpecError
-            naming ``key`` if no probability is left
+            if no probability is left
         """
+        return self._clip(low, high, "clip")
+
+    def _clip(self, low: float, high: float, key: str) -> "Shape":
+        """:meth:`clip`, naming ``key`` in the error."""
         low = _bound(low, key)
         high = _bound(high, key)
         message = f"{key}: no probability in [{low}, {high}]"
@@ -659,7 +663,7 @@ _KINDS: dict[str, type[Shape]] = {
 }
 
 
-def shape_from_dict(value: Any, key: str, base_dir: Any = None) -> float | Shape:
+def shape_from_dict(value: Any, *, base_dir: Any = None) -> float | Shape:
     """The distribution given by a YAML value.
 
     A number, or a mapping ``{fixed: {value: v}}``, gives a float. A one-key mapping
@@ -671,8 +675,13 @@ def shape_from_dict(value: Any, key: str, base_dir: Any = None) -> float | Shape
     Raises
     ------
     SpecError
-        naming ``key`` for an unknown kind or parameter, a missing parameter or an invalid value
+        for an unknown kind or parameter, a missing parameter or an invalid value
     """
+    return _shape_from_dict(value, "distribution", base_dir)
+
+
+def _shape_from_dict(value: Any, key: str, base_dir: Any) -> float | Shape:
+    """:func:`shape_from_dict`, naming ``key`` in errors."""
     if not isinstance(value, Mapping) and not isinstance(value, bool):
         return _number(value, key)
     if not isinstance(value, Mapping):

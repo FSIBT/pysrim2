@@ -203,7 +203,7 @@ def test_beam_scan_matches_run_beam_for_binned_and_large_exact():
 
 
 def test_beam_scan_with_a_precision_target_is_not_a_kept_seed_run():
-    scan = beam_scan(exact_spec(500), precision=Precision("sputter_yield", rel=0.05))
+    scan = beam_scan(exact_spec(500), precision=Precision(target="sputter_yield", rel=0.05))
     assert scan.keep_seed is False
     assert isinstance(scan.ions, Precision)
 

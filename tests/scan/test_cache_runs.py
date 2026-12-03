@@ -367,8 +367,8 @@ def test_two_scans_that_need_the_same_run_compute_it_once(tmp_path, state_dir, m
 
 def test_a_precision_rerun_with_a_tighter_goal_runs_only_the_new_batches(tmp_path, state_dir):
     cache_dir = tmp_path / "cache"
-    loose = Precision("cache_draw", rel=0.05, min_ions=20, max_ions=2000, batch_ions=10)
-    tight = Precision("cache_draw", rel=0.02, min_ions=20, max_ions=2000, batch_ions=10)
+    loose = Precision(target="cache_draw", rel=0.05, min_ions=20, max_ions=2000, batch_ions=10)
+    tight = Precision(target="cache_draw", rel=0.02, min_ions=20, max_ions=2000, batch_ions=10)
     run_scan(
         precision_scan(loose),
         workers=2,
@@ -411,7 +411,7 @@ def test_a_precision_rerun_with_a_tighter_goal_runs_only_the_new_batches(tmp_pat
 def test_a_precision_point_that_is_all_cached_has_status_cached(tmp_path, state_dir):
     cache_dir = tmp_path / "cache"
     scan = precision_scan(
-        Precision("cache_draw", rel=0.05, min_ions=20, max_ions=500, batch_ions=10)
+        Precision(target="cache_draw", rel=0.05, min_ions=20, max_ions=500, batch_ions=10)
     )
     run_scan(scan, workers=1, scan_dir=tmp_path / "a", runner=recording_runner, cache=cache_dir)
     before = len(calls(state_dir))
@@ -425,7 +425,7 @@ def test_a_precision_point_that_is_all_cached_has_status_cached(tmp_path, state_
 def test_an_all_cached_point_that_hit_max_ions_keeps_max_ions(tmp_path, state_dir):
     cache_dir = tmp_path / "cache"
     scan = precision_scan(
-        Precision("cache_draw", rel=0.0001, min_ions=10, max_ions=20, batch_ions=10)
+        Precision(target="cache_draw", rel=0.0001, min_ions=10, max_ions=20, batch_ions=10)
     )
     with pytest.warns(UserWarning, match="max_ions"):
         first = run_scan(

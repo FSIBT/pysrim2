@@ -3,6 +3,7 @@
 import os
 import re
 
+from .._deprecation import keyword_only
 from ..rundir import OwnsRunDir, warn_if_stale_install
 from ._common import (
     SRIM_Output,
@@ -133,7 +134,8 @@ class Results(OwnsRunDir):
         """:class:`srim.output.Sputter`, parsed on first access; ``None`` if absent"""
         return self._get_lazy("sputter")
 
-    def to_dataframes(self, include=None):
+    @keyword_only(1, ("include",))
+    def to_dataframes(self, *, include=None):
         """Tables as :class:`pandas.DataFrame` objects
 
         Parameters
@@ -156,7 +158,8 @@ class Results(OwnsRunDir):
 
         return {name: out.df for name, out in _select(self, include).items()}
 
-    def to_parquet(self, directory, spec=None, include=None, chunk_rows=100_000):
+    @keyword_only(2, ("spec", "include", "chunk_rows"))
+    def to_parquet(self, directory, *, spec=None, include=None, chunk_rows=100_000):
         """Write the tables to ``<directory>/<name>.parquet``, one file per table
 
         Needs ``pip install pysrim2[parquet]`` (pyarrow). The metadata of each table
@@ -189,7 +192,8 @@ class Results(OwnsRunDir):
         spec = self.spec if spec is None else spec
         return results_to_parquet(self, directory, spec, include, chunk_rows)
 
-    def to_hdf5(self, path, spec=None, include=None, chunk_rows=100_000):
+    @keyword_only(2, ("spec", "include", "chunk_rows"))
+    def to_hdf5(self, path, *, spec=None, include=None, chunk_rows=100_000):
         """Write the tables to one HDF5 file, one key per table (``/ioniz`` ...)
 
         Needs ``pip install pysrim2[hdf5]`` (PyTables). Written with pandas'
@@ -209,7 +213,8 @@ class Results(OwnsRunDir):
         spec = self.spec if spec is None else spec
         return results_to_hdf5(self, path, spec, include, chunk_rows)
 
-    def to_csv(self, directory, spec=None, include=None, chunk_rows=100_000):
+    @keyword_only(2, ("spec", "include", "chunk_rows"))
+    def to_csv(self, directory, *, spec=None, include=None, chunk_rows=100_000):
         """Write the tables to ``<directory>/<name>.csv`` plus ``metadata.yaml``
 
         ``metadata.yaml`` holds the pysrim2 version, export time, the run ``spec`` (if

@@ -6,6 +6,7 @@ that behaves like :class:`srim.output.Results` for the table extractors
 (``to_dataframes()``, ``.range3d.df`` ...).
 """
 
+import contextlib
 import hashlib
 import math
 import os
@@ -24,6 +25,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from .._deprecation import keyword_only, warn_renamed
 
 #: largest seed handed to SRIM (a signed 32-bit integer; pysrim2 itself accepts any
 #: non-negative integer, but SRIM's own limit is undocumented, so this stays conservative)
@@ -337,8 +340,44 @@ class MergedResults:
     release the underlying results (and delete their run directories).
     """
 
-    def __init__(
-        self,
+    def __init__(self, folder, spec):
+        """Open the batches stored in ``folder`` (one result folder per batch).
+
+        ``folder`` holds one subfolder per batch, ``0``, ``1``, ... (read in numeric order),
+        each readable by :class:`srim.output.Results`. ``spec`` is the :class:`RunSpec` of
+        the whole run; its ``number_ions`` is shared out over the batches and its ``seed`` is
+        the base seed of the batch seeds (:func:`derive_seed`).
+        """
+        folder = Path(folder)
+        names = sorted(
+            (d.name for d in folder.iterdir() if d.is_dir()),
+            key=lambda n: (not n.isdigit(), int(n) if n.isdigit() else 0, n),
+        )
+        if not names:
+            raise ValueError(f"{folder} holds no batch folders")
+        from ..output import Results
+        from ..spec import RunSpec
+
+        if not isinstance(spec, RunSpec):
+            spec = RunSpec.from_dict(spec)
+        sizes = _shares(spec.number_ions, len(names))
+        parts = []
+        try:
+            for name in names:
+                parts.append(Results(str(folder / name)))
+        except BaseException:
+            for part in parts:
+                part.close()
+            raise
+        batches = [
+            BatchInfo(i, derive_seed(spec.seed, i), n, directory=str(folder / names[i]))
+            for i, n in enumerate(sizes)
+        ]
+        self._setup(parts, batches, spec.to_dict(), spec.seed, True, None, None)
+
+    @classmethod
+    def _from_batches(
+        cls,
         parts,
         batches,
         spec=None,
@@ -347,6 +386,16 @@ class MergedResults:
         tmpdir=None,
         beam_bins=None,
     ):
+        """Merge already opened ``parts`` (``Results``-like) described by ``batches``.
+
+        What :func:`run_batches`, the scan executor and the beam runner use; ``spec`` is the
+        run spec as a dict, ``tmpdir`` a folder that :meth:`close` deletes.
+        """
+        self = cls.__new__(cls)
+        self._setup(parts, batches, spec, base_seed, keep_per_ion, tmpdir, beam_bins)
+        return self
+
+    def _setup(self, parts, batches, spec, base_seed, keep_per_ion, tmpdir, beam_bins):
         self._parts = list(parts)
         self.batches = list(batches)
         self.spec = spec
@@ -395,14 +444,16 @@ class MergedResults:
             "batch_ions": [b.n_ions for b in self.batches],
         }
 
-    def to_dataframes(self, include=None):
+    @keyword_only(1, ("include",))
+    def to_dataframes(self, *, include=None):
         """Tables as DataFrames; same selection rules as
         :meth:`srim.output.Results.to_dataframes`"""
         from ..export import _select
 
         return {name: out.df for name, out in _select(self, include).items()}
 
-    def to_parquet(self, directory, spec=None, include=None, chunk_rows=100_000):
+    @keyword_only(2, ("spec", "include", "chunk_rows"))
+    def to_parquet(self, directory, *, spec=None, include=None, chunk_rows=100_000):
         """As :meth:`srim.output.Results.to_parquet`"""
         from ..export import results_to_parquet
 
@@ -410,13 +461,15 @@ class MergedResults:
             self, directory, self.spec if spec is None else spec, include, chunk_rows
         )
 
-    def to_hdf5(self, path, spec=None, include=None, chunk_rows=100_000):
+    @keyword_only(2, ("spec", "include", "chunk_rows"))
+    def to_hdf5(self, path, *, spec=None, include=None, chunk_rows=100_000):
         """As :meth:`srim.output.Results.to_hdf5`"""
         from ..export import results_to_hdf5
 
         return results_to_hdf5(self, path, self.spec if spec is None else spec, include, chunk_rows)
 
-    def to_csv(self, directory, spec=None, include=None, chunk_rows=100_000):
+    @keyword_only(2, ("spec", "include", "chunk_rows"))
+    def to_csv(self, directory, *, spec=None, include=None, chunk_rows=100_000):
         """As :meth:`srim.output.Results.to_csv`"""
         from ..export import results_to_csv
 
@@ -441,6 +494,12 @@ class MergedResults:
     def __exit__(self, *exc):
         self.close()
         return False
+
+
+def _shares(total, count):
+    """``total`` ions shared out over ``count`` batches, the first ones one ion larger."""
+    base, extra = divmod(int(total), count)
+    return [base + (1 if i < extra else 0) for i in range(count)]
 
 
 def _default_runner(spec):
@@ -478,8 +537,9 @@ def run_batches(
     seed=None,
     *,
     runner=None,
-    parallel=None,
+    workers=None,
     keep_per_ion=True,
+    parallel=None,
     pool=None,
 ):
     """Run ``n_ions`` ions as batches of ``batch_ions`` ions and merge the results.
@@ -497,19 +557,23 @@ def run_batches(
     runner : callable, optional
         ``runner(spec) -> Results`` (anything with the output attributes and ``close()``).
         Default: ``TRIM.from_spec(spec).run()``; for tests or custom back ends. With
-        ``parallel > 1`` it is called from several threads and must be thread-safe.
-    parallel : :obj:`int`, optional
-        number of batches running at once. The default runner uses a process pool, a
-        custom ``runner`` a thread pool. Default: one after the other. When the first
-        batch fails, batches that have not started are cancelled; running ones finish.
+        ``workers > 1`` it is called from several threads and must be thread-safe.
+    workers : :obj:`int` or executor, optional
+        number of batches running at once (default: one after the other). The default
+        runner uses a process pool, a custom ``runner`` a thread pool. Instead of a
+        number, pass a :class:`concurrent.futures.Executor` (or anything with ``submit``): the
+        batches are submitted to it and it is left running afterwards. A
+        :class:`~concurrent.futures.ProcessPoolExecutor` needs a picklable ``runner`` (whose
+        results have a ``directory`` that is copied) and, on macOS, Windows and Python 3.14
+        (spawn or forkserver), the calling script must be guarded by ``if __name__ == "__main__":``. When the first batch fails,
+        batches that have not started are cancelled; running ones finish.
     keep_per_ion : :obj:`bool`
         if False the per-ion tables (``range3d``, ``exyz`` ...) and ``collision`` are not
         provided by the result (``None``); the batch summaries are still computed.
+    parallel : :obj:`int`, optional
+        deprecated, use ``workers``.
     pool : ``"thread"`` or ``"process"``, optional
-        pool type for ``parallel > 1`` (default ``"process"`` without ``runner``, else
-        ``"thread"``). A process pool needs a picklable ``runner`` (whose results have a
-        ``directory`` that is copied) and, on macOS, Windows and Python 3.14 (spawn or
-        forkserver), the calling script must be guarded by ``if __name__ == "__main__":``.
+        deprecated, pass an executor as ``workers`` instead.
 
     Returns
     -------
@@ -522,11 +586,21 @@ def run_batches(
     Exception
         the first failing batch's exception, with a note naming the batch and its seed.
     """
+    if parallel is not None:
+        warn_renamed("run_batches(parallel=)", "run_batches(workers=)")
+        if workers is not None:
+            raise TypeError("run_batches() got both workers and the deprecated parallel")
+        workers = parallel
+    if pool is not None:
+        warn_renamed("run_batches(pool=)", "run_batches(workers=<an executor>)")
     n_ions, batch_ions = int(n_ions), int(batch_ions)
     if n_ions < 1 or batch_ions < 1:
         raise ValueError("n_ions and batch_ions must be positive")
-    if parallel is not None and int(parallel) < 1:
-        raise ValueError("parallel must be positive")
+    borrowed = None
+    if hasattr(workers, "submit"):  # an executor, or anything shaped like one
+        borrowed, workers = workers, None
+    elif workers is not None and (isinstance(workers, bool) or int(workers) < 1):
+        raise ValueError("workers must be positive")
     if pool not in (None, "thread", "process"):
         raise ValueError("pool must be 'thread' or 'process'")
     base = random.randrange(0, MAX_SEED) if seed is None else int(seed)
@@ -537,8 +611,11 @@ def run_batches(
         spec.with_overrides([f"number_ions={n}", f"seed={s}"])
         for n, s in zip(sizes, seeds, strict=True)
     ]
-    workers = min(int(parallel or 1), count)
-    pool = pool or ("process" if runner is None else "thread")
+    n_workers = min(int(workers or 1), count)
+    if borrowed is not None:
+        kind = "process" if isinstance(borrowed, ProcessPoolExecutor) else "thread"
+    else:
+        kind = pool or ("process" if runner is None else "thread")
 
     def annotate(exc, i):
         exc.add_note(f"batch {i} of {count}, seed {seeds[i]}, ions {sizes[i]}")
@@ -546,7 +623,7 @@ def run_batches(
     tmpdir = None
     results = []
     try:
-        if workers <= 1:
+        if borrowed is None and n_workers <= 1:
             run = runner or _default_runner
             for i, one in enumerate(specs):
                 try:
@@ -554,27 +631,35 @@ def run_batches(
                 except BaseException as exc:
                     annotate(exc, i)
                     raise
-        elif pool == "thread":
-            with ThreadPoolExecutor(workers) as executor:
+        elif kind == "thread":
+            with contextlib.ExitStack() as stack:
+                executor = borrowed or stack.enter_context(ThreadPoolExecutor(n_workers))
                 futures = [executor.submit(runner or _default_runner, one) for one in specs]
-                results.extend(_collect(executor, futures, annotate, lambda r: r))
+                results.extend(
+                    _collect(executor, futures, annotate, lambda r: r, owned=borrowed is None)
+                )
         else:
             from ..output import Results
 
             tmpdir = tempfile.mkdtemp(prefix="pysrim2-batches-")
             dirs = [f"{tmpdir}/batch-{i}" for i in range(count)]
-            with ProcessPoolExecutor(workers) as executor:
+            with contextlib.ExitStack() as stack:
+                executor = borrowed or stack.enter_context(ProcessPoolExecutor(n_workers))
                 futures = [
                     executor.submit(_run_to_directory, one.to_dict(inline=True), d, runner)
                     for one, d in zip(specs, dirs, strict=True)
                 ]
-                results.extend(_collect(executor, futures, annotate, Results))
+                results.extend(
+                    _collect(executor, futures, annotate, Results, owned=borrowed is None)
+                )
         total = spec.with_overrides([f"number_ions={n_ions}", f"seed={base}"])
         batches = [
             BatchInfo(i, s, n, _summary(r))
             for i, (s, n, r) in enumerate(zip(seeds, sizes, results, strict=True))
         ]
-        return MergedResults(results, batches, total.to_dict(), base, keep_per_ion, tmpdir)
+        return MergedResults._from_batches(
+            results, batches, total.to_dict(), base, keep_per_ion, tmpdir
+        )
     except BaseException:
         for r in results:
             close = getattr(r, "close", None)
@@ -585,7 +670,7 @@ def run_batches(
         raise
 
 
-def _collect(executor, futures, annotate, convert):
+def _collect(executor, futures, annotate, convert, owned=True):
     """Results in submission order. On the first failure the batches that have not
     started are cancelled, running ones are awaited (and their results closed), and the
     failure is raised with a note naming its batch."""
@@ -593,7 +678,12 @@ def _collect(executor, futures, annotate, convert):
     failed = next((i for i, f in enumerate(futures) if f.done() and f.exception()), None)
     if failed is None:
         return [convert(f.result()) for f in futures]
-    executor.shutdown(wait=True, cancel_futures=True)
+    if owned:
+        executor.shutdown(wait=True, cancel_futures=True)
+    else:  # an executor the caller keeps using: cancel what has not started, await the rest
+        for f in futures:
+            f.cancel()
+        wait([f for f in futures if not f.cancelled()])
     for f in futures:
         if f.done() and not f.cancelled() and f.exception() is None:
             close = getattr(convert(f.result()), "close", None)

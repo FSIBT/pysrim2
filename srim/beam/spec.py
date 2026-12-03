@@ -21,7 +21,7 @@ from typing import Any
 from ..scan.extract import PYTHON_PREFIX
 from ..spec import SpecError, _check_type
 from . import shapes as _shapes_module
-from .shapes import Function, Shape, Uniform, shape_from_dict
+from .shapes import Function, Shape, Uniform, _shape_from_dict
 
 #: most ions a TRIM.DAT file can hold (SRIM's limit); a distributed exact run splits above it
 MAX_TRIM_DAT_IONS = 99_999
@@ -44,7 +44,7 @@ _MAX_TILT = 90.0
 _FULL_TURN = 360.0
 
 
-@dataclass
+@dataclass(kw_only=True)
 class PositionSpec:
     """Where the ions start, in the target's lateral frame (nm) and depth (nm).
 
@@ -57,7 +57,7 @@ class PositionSpec:
     depth_nm: "float | Shape" = 0.0
 
 
-@dataclass
+@dataclass(kw_only=True)
 class BeamOptions:
     """The ``beam:`` section of a run spec.
 
@@ -100,7 +100,7 @@ def quantity_from_value(value: Any, key: str, base_dir: Any = None) -> "float | 
     """
     if isinstance(value, Mapping):
         _check_raw_function(value, key)
-        return shape_from_dict(value, key, base_dir)
+        return _shape_from_dict(value, key, base_dir)
     return _check_type(value, float, key)
 
 
@@ -147,7 +147,7 @@ def beam_from_dict(raw: Any, key: str = "beam") -> BeamOptions:
         else:
             bins[name] = _int(value, full)
     max_bins = _int(raw.get("max_bins", DEFAULT_MAX_BINS), f"{key}.max_bins")
-    return BeamOptions(mode, bins, max_bins)
+    return BeamOptions(mode=mode, bins=bins, max_bins=max_bins)
 
 
 def _int(value: Any, key: str) -> int:
@@ -195,7 +195,7 @@ def _clipped(value: Any, low: float, high: float, key: str) -> "float | Shape":
         naming ``key`` when no probability is left in ``[low, high)``
     """
     if isinstance(value, Shape):
-        clipped = value.clip(low, high, key)
+        clipped = value._clip(low, high, key)
         lo, hi = clipped.support()
         if not lo < hi:
             raise SpecError(f"{key}: no probability in [{low}, {high})")

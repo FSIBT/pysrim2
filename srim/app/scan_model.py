@@ -232,7 +232,7 @@ def to_scan(doc: dict, base_dir: Any = None) -> Scan:
     base = to_spec(doc, base_dir)
     ions = scan.get("ions")
     if scan.get("precision") is not None:
-        ions = Precision.from_dict(scan["precision"], prefix="scan.precision.")
+        ions = Precision._from_dict(scan["precision"], "scan.precision.")
     elif ions is None:
         raise SpecError("scan.ions: enter the ions per point")
     return Scan(

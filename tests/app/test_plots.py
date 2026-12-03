@@ -263,7 +263,7 @@ def test_a_plot_without_its_output_refuses_its_data():
 def test_merged_results_are_streamed_over_their_batches(monkeypatch):
     monkeypatch.setattr(plots, "PLOT_ROW_CAP", 1500)
     folder = str(FIXTURES / "1")
-    merged = MergedResults(
+    merged = MergedResults._from_batches(
         [Results(folder), Results(folder)],
         [
             BatchInfo(0, 1, 1000, directory=folder),

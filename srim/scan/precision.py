@@ -50,7 +50,7 @@ def _whole(value, key):
     return int(value)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Precision:
     """Stop a point once ``target`` reaches a precision, within ``min_ions``..``max_ions``.
 
@@ -97,8 +97,13 @@ class Precision:
         return out
 
     @classmethod
-    def from_dict(cls, data, prefix="precision."):
-        """Build from a mapping; ``prefix`` is put in front of the key names in errors."""
+    def from_dict(cls, data):
+        """Build from a mapping. Raises :class:`SpecError` naming the key at fault."""
+        return cls._from_dict(data, "precision.")
+
+    @classmethod
+    def _from_dict(cls, data, prefix):
+        """:meth:`from_dict`; ``prefix`` is put in front of the key names in errors."""
         if not isinstance(data, dict):
             raise SpecError(f"{prefix.rstrip('.')} must be a mapping, got {data!r}")
         allowed = ("target", "rel", "abs", "min_ions", "max_ions", "batch_ions")

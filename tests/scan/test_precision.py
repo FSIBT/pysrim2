@@ -11,7 +11,7 @@ from srim.spec import SpecError
 
 
 def test_defaults_and_round_trip():
-    p = Precision("sputter_yield", rel=0.05)
+    p = Precision(target="sputter_yield", rel=0.05)
     assert (p.min_ions, p.max_ions, p.batch_ions) == (1000, 100_000, 1000)
     assert p.abs is None
     assert Precision.from_dict(p.to_dict()) == p
@@ -41,20 +41,20 @@ def test_absolute_precision_is_accepted():
 )
 def test_invalid_values_name_the_key(kwargs, message):
     with pytest.raises(SpecError, match=message):
-        Precision("sputter_yield", **kwargs)
+        Precision(target="sputter_yield", **kwargs)
 
 
 @pytest.mark.parametrize("target", ["", None, 3])
 def test_target_must_be_a_name(target):
     with pytest.raises(SpecError, match="precision.target"):
-        Precision(target, rel=0.1)
+        Precision(target=target, rel=0.1)
 
 
 def test_from_dict_rejects_unknown_and_missing_keys():
     with pytest.raises(SpecError, match="unknown key 'scan.precision.tolerance'"):
-        Precision.from_dict({"target": "x", "rel": 0.1, "tolerance": 1}, prefix="scan.precision.")
+        Precision._from_dict({"target": "x", "rel": 0.1, "tolerance": 1}, "scan.precision.")
     with pytest.raises(SpecError, match="missing required key 'scan.precision.target'"):
-        Precision.from_dict({"rel": 0.1}, prefix="scan.precision.")
+        Precision._from_dict({"rel": 0.1}, "scan.precision.")
 
 
 # -- the estimator and the scheduling rules (pure functions) -------------------------------
@@ -91,23 +91,23 @@ def test_batch_error_needs_two_finite_batches_and_positive_weights():
 
 
 def test_initial_batches_cover_the_minimum_but_not_beyond_the_maximum():
-    p = Precision("x", rel=0.1, min_ions=40, max_ions=200, batch_ions=20)
+    p = Precision(target="x", rel=0.1, min_ions=40, max_ions=200, batch_ions=20)
     assert initial_batches(p) == 2
-    p = Precision("x", rel=0.1, min_ions=100, max_ions=200, batch_ions=20)
+    p = Precision(target="x", rel=0.1, min_ions=100, max_ions=200, batch_ions=20)
     assert initial_batches(p) == 5
-    p = Precision("x", rel=0.1, min_ions=10, max_ions=50, batch_ions=20)
+    p = Precision(target="x", rel=0.1, min_ions=10, max_ions=50, batch_ions=20)
     assert initial_batches(p) == 2  # at least two batches for an error
-    p = Precision("x", rel=0.1, min_ions=5, max_ions=10, batch_ions=20)
+    p = Precision(target="x", rel=0.1, min_ions=5, max_ions=10, batch_ions=20)
     assert initial_batches(p) == 1  # the whole budget is one batch
 
 
 def test_goal_is_the_absolute_error_or_the_relative_error_of_the_value():
-    assert goal_of(Precision("x", abs=0.5), 1000.0) == 0.5
-    assert goal_of(Precision("x", rel=0.05), -20.0) == pytest.approx(1.0)
+    assert goal_of(Precision(target="x", abs=0.5), 1000.0) == 0.5
+    assert goal_of(Precision(target="x", rel=0.05), -20.0) == pytest.approx(1.0)
 
 
 def test_a_zero_or_nan_value_never_meets_a_relative_target():
-    rel = Precision("x", rel=0.05)
+    rel = Precision(target="x", rel=0.05)
     assert not is_met(0.0, goal_of(rel, 0.0))
     assert not is_met(0.0, goal_of(rel, float("nan")))
     assert is_met(0.04, goal_of(rel, 1.0))
@@ -116,22 +116,22 @@ def test_a_zero_or_nan_value_never_meets_a_relative_target():
 
 
 def test_batches_to_add_follows_the_error_scaling_and_is_capped_by_the_maximum():
-    p = Precision("x", abs=1.0, min_ions=40, max_ions=1000, batch_ions=20)
+    p = Precision(target="x", abs=1.0, min_ions=40, max_ions=1000, batch_ions=20)
     # error twice the goal: about 4x the ions so far (times 1.1): 40 -> 176 -> 7 more batches
     assert batches_to_add(p, ions=40, err=2.0, goal=1.0, n_batches=2) == 7
     # the maximum leaves room for 3 batches only
-    tight = Precision("x", abs=1.0, min_ions=40, max_ions=100, batch_ions=20)
+    tight = Precision(target="x", abs=1.0, min_ions=40, max_ions=100, batch_ions=20)
     assert batches_to_add(tight, ions=40, err=2.0, goal=1.0, n_batches=2) == 3
     assert batches_to_add(tight, ions=100, err=2.0, goal=1.0, n_batches=5) == 0
 
 
 def test_batches_to_add_always_adds_one_when_the_error_is_already_small_enough():
-    p = Precision("x", abs=1.0, min_ions=40, max_ions=1000, batch_ions=20)
+    p = Precision(target="x", abs=1.0, min_ions=40, max_ions=1000, batch_ions=20)
     assert batches_to_add(p, ions=40, err=0.0, goal=1.0, n_batches=2) == 1
 
 
 def test_batches_to_add_doubles_when_the_goal_cannot_be_computed():
-    p = Precision("x", rel=0.05, min_ions=40, max_ions=1000, batch_ions=20)
+    p = Precision(target="x", rel=0.05, min_ions=40, max_ions=1000, batch_ions=20)
     assert batches_to_add(p, ions=40, err=1.0, goal=0.0, n_batches=2) == 2
     assert batches_to_add(p, ions=40, err=float("nan"), goal=float("nan"), n_batches=3) == 3
 
@@ -164,7 +164,7 @@ def simulate_until(precision, seed, sigma=1.0, mean=10.0):
 
 
 def test_synthetic_noise_converges_to_the_goal_within_the_maximum():
-    p = Precision("x", rel=0.02, min_ions=40, max_ions=20_000, batch_ions=20)
+    p = Precision(target="x", rel=0.02, min_ions=40, max_ions=20_000, batch_ions=20)
     status, ions, value, err = simulate_until(p, seed=3)
     assert status == "done"
     assert err <= 0.02 * abs(value)
@@ -174,7 +174,7 @@ def test_synthetic_noise_converges_to_the_goal_within_the_maximum():
 
 
 def test_synthetic_noise_that_never_converges_stops_at_the_maximum():
-    p = Precision("x", abs=1e-9, min_ions=40, max_ions=300, batch_ions=20)
+    p = Precision(target="x", abs=1e-9, min_ions=40, max_ions=300, batch_ions=20)
     status, ions, _, err = simulate_until(p, seed=3)
     assert status == "max_ions"
     assert ions == 300
@@ -182,7 +182,7 @@ def test_synthetic_noise_that_never_converges_stops_at_the_maximum():
 
 
 def test_synthetic_runs_are_deterministic_given_the_seed():
-    p = Precision("x", rel=0.02, min_ions=40, max_ions=20_000, batch_ions=20)
+    p = Precision(target="x", rel=0.02, min_ions=40, max_ions=20_000, batch_ions=20)
     assert simulate_until(p, seed=7) == simulate_until(p, seed=7)
 
 

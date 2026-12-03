@@ -111,7 +111,7 @@ def open_results(point_dir, cleanup=None, live=False) -> MergedResults:
         for part in parts:
             part.close()
         raise
-    return MergedResults(
+    return MergedResults._from_batches(
         parts,
         infos,
         spec=spec.to_dict(),

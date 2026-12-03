@@ -16,7 +16,7 @@ import warnings
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from ._deprecation import warn_renamed
+from ._deprecation import keyword_only, warn_renamed
 from ._lock import FileLock
 from .beam.exact import (
     TRIM_DAT_MARKER,
@@ -53,7 +53,6 @@ from .rundir import (
 )
 from .spec import (
     ALWAYS_SETTINGS,
-    SCHEMA_VERSION,
     SETTINGS_SCHEMA,
     ElementSpec,
     IonSpec,
@@ -626,26 +625,36 @@ class TRIM:
                 db_mass = Element(element.symbol).mass
                 elements.append(
                     ElementSpec(
-                        element.symbol,
-                        props["stoich"],
-                        props["displacement_eV"],
-                        props["lattice_eV"],
-                        props["surface_eV"],
-                        None if element.mass == db_mass else element.mass,
+                        symbol=element.symbol,
+                        stoich=props["stoich"],
+                        displacement_eV=props["displacement_eV"],
+                        lattice_eV=props["lattice_eV"],
+                        surface_eV=props["surface_eV"],
+                        mass_amu=None if element.mass == db_mass else element.mass,
                     )
                 )
             layers.append(
-                LayerSpec(layer.name, layer.thickness_nm, layer.density, layer.phase, elements)
+                LayerSpec(
+                    name=layer.name,
+                    thickness_nm=layer.thickness_nm,
+                    density_g_cm3=layer.density,
+                    phase=layer.phase,
+                    elements=elements,
+                )
             )
-        ion = IonSpec(self.ion.symbol, self.ion.mass, self.ion.energy_keV, st.angle_deg)
+        ion = IonSpec(
+            symbol=self.ion.symbol,
+            mass_amu=self.ion.mass,
+            energy_keV=self.ion.energy_keV,
+            angle_deg=st.angle_deg,
+        )
         return RunSpec(
-            SCHEMA_VERSION,
-            ion,
-            layers,
-            settings,
-            self.number_ions,
-            self.calculation,
-            st.random_seed,
+            ion=ion,
+            target=layers,
+            settings=settings,
+            number_ions=self.number_ions,
+            calculation=self.calculation,
+            seed=st.random_seed,
         )
 
     @classmethod
@@ -813,11 +822,12 @@ class TRIM:
                 shutil.copy(os.path.join(src_directory, "SRIM Outputs", known_file), dest_directory)
         _copy_beam(src_directory, dest_directory)
 
+    @keyword_only(2, ("write_spec",))
     def run(
         self,
         srim_directory=None,
-        write_spec=True,
         *,
+        write_spec=True,
         work_dir=None,
         output_dir=None,
         keep=False,

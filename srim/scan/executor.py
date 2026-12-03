@@ -1577,7 +1577,7 @@ def merged_values(extract, point, directories, infos, spec, base_seed):
     try:
         for directory in directories:
             parts.append(Results(str(directory)))
-        merged = MergedResults(parts, infos, spec=spec, base_seed=base_seed)
+        merged = MergedResults._from_batches(parts, infos, spec=spec, base_seed=base_seed)
         values = dict(extract(merged, point))
     finally:
         if merged is not None:  # closes the parts too
