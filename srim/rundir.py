@@ -68,7 +68,6 @@ WRITABLE_NAMES = frozenset(
 )
 COPY_ALWAYS_DIRS = frozenset({"sr module", "srim outputs", "srim restore"})
 SMALL_FILE_BYTES = 16 * 1024
-SKIP_NAMES = frozenset({".pysrim2.lock"})  # written by pysrim2 0.9.0 dev builds
 RUN_LOCK_NAME = ".pysrim2-run.lock"  # in the run folder: held while a process uses it
 MIN_AGE_SECONDS = 60
 RETENTION_ENV = "PYSRIM2_RUN_RETENTION_DAYS"
@@ -368,8 +367,6 @@ class _Placer:
 def _srim_decision(rel_parts, name, size):
     """Return ``"skip"``, ``"copy"`` or ``"link"`` for a file of the SRIM install."""
     lower = name.lower()
-    if lower in SKIP_NAMES:
-        return "skip"
     top = rel_parts[0].lower() if rel_parts else ""
     if lower in RESULT_FILES and (not rel_parts or top == "srim outputs"):
         return "skip"
