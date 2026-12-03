@@ -45,12 +45,12 @@ class Ion(Element):
         if energy is None and energy_keV is None:
             raise TypeError("Ion() needs energy_keV")
         if energy is not None:
-            warn_renamed("Ion(energy=...) in eV", "energy_keV=", stacklevel=4)
+            warn_renamed("Ion(energy=...) in eV", "energy_keV=")
             energy_keV = eV_to_keV(energy)
         if mass is not None:
             if mass_amu is not None:
                 raise TypeError("Ion() takes mass_amu or mass, not both")
-            warn_renamed("Ion(mass=...)", "mass_amu=", stacklevel=4)
+            warn_renamed("Ion(mass=...)", "mass_amu=")
             mass_amu = mass
         if energy_keV <= 0.0:
             raise ValueError(f"energy {energy_keV} keV cannot be 0.0 or less")

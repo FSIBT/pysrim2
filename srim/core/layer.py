@@ -60,7 +60,7 @@ class Layer(Material):
         if width is None and thickness_nm is None:
             raise TypeError("Layer() needs thickness_nm")
         if width is not None:
-            warn_renamed("Layer(width=...) in Angstrom", "thickness_nm=", stacklevel=5)
+            warn_renamed("Layer(width=...) in Angstrom", "thickness_nm=")
             thickness_nm = A_to_nm(width)
         return check_input(float, is_positive, thickness_nm)
 

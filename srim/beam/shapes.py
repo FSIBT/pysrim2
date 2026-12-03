@@ -21,7 +21,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
-from .._deprecation import deprecated_alias, warn_renamed
+from .._deprecation import deprecated_alias, warn_file_key, warn_renamed
 from ..scan.extract import PYTHON_PREFIX, _import_reference, reference
 from ..spec import SpecError
 from .histfile import edges_from_centres, read_histogram
@@ -74,13 +74,13 @@ def _bounds_arg(value: Any) -> tuple[float, float] | None:
     return lo, hi
 
 
-def _one_of_bounds(bounds: Any, range: Any, stacklevel: int) -> Any:
+def _one_of_bounds(bounds: Any, range: Any) -> Any:
     """``bounds``, or the deprecated ``range`` (warns); both is a :class:`TypeError`."""
     if range is None:
         return bounds
     if bounds is not None:
         raise TypeError("give bounds or range, not both")
-    warn_renamed("range=", "bounds=", stacklevel=stacklevel)
+    warn_renamed("range=", "bounds=")
     return range
 
 
@@ -121,8 +121,7 @@ class Shape:
     _written_only: ClassVar[tuple[str, ...]] = ()
 
     def __init__(self, bounds: Any = None, *, range: Any = None):
-        # stacklevel 5: warn_renamed, _one_of_bounds, this method, the subclass __init__, the caller
-        bounds = _one_of_bounds(bounds, range, 5)
+        bounds = _one_of_bounds(bounds, range)
         self.bounds = _bounds_arg(bounds)
         self._nodes_cache: tuple[np.ndarray, np.ndarray] | None = None
 
@@ -295,7 +294,7 @@ class Shape:
 
     def mean(self) -> float:
         """Deprecated: use :meth:`mean_value`. (:class:`Gaussian` has a ``mean`` parameter.)"""
-        warn_renamed("Shape.mean()", "Shape.mean_value()", stacklevel=3)
+        warn_renamed("Shape.mean()", "Shape.mean_value()")
         return self.mean_value()
 
     def equal_probability_edges(self, n: int) -> np.ndarray:
@@ -616,7 +615,7 @@ class Histogram(Shape):
             raise SpecError("a histogram from centres needs at least two centres")
         if np.any(np.diff(c) <= 0):
             raise SpecError("histogram centres must be strictly increasing")
-        bounds = _one_of_bounds(bounds, range, 3)
+        bounds = _one_of_bounds(bounds, range)
         return cls(edges_from_centres(c), counts, file=file, bounds=bounds)
 
     @classmethod
@@ -633,7 +632,7 @@ class Histogram(Shape):
         SpecError
             naming the file, and the line for a bad row
         """
-        bounds = _one_of_bounds(bounds, range, 3)
+        bounds = _one_of_bounds(bounds, range)
         if not isinstance(path, (str, os.PathLike)) or str(path) == "":
             raise SpecError(f"a histogram file must be a path, got {path!r}")
         resolved = Path(path)
@@ -810,7 +809,7 @@ def _shape_from_dict(value: Any, key: str, base_dir: Any) -> float | Shape:
     if "range" in params:
         if "bounds" in params:
             raise SpecError(f"{key}: give bounds or range, not both")
-        warn_renamed("range", "bounds", stacklevel=4)
+        warn_file_key("range", "bounds")
         params = {("bounds" if name == "range" else name): v for name, v in params.items()}
     for name in cls._required:
         if name not in params:

@@ -4,19 +4,51 @@ from __future__ import annotations
 
 import functools
 import inspect
+import os
+import sys
 import warnings
+
+_PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__)) + os.sep
 
 
 class Pysrim2DeprecationWarning(DeprecationWarning):
     """The category of every deprecation warning that pysrim2 raises."""
 
 
-def warn_renamed(old: str, new: str, *, stacklevel: int = 3) -> None:
-    """Warn that ``old`` is deprecated in favour of ``new`` (removed in 1.0)."""
+def caller_stacklevel() -> int:
+    """The ``stacklevel`` that attributes a warning to the first frame outside the ``srim`` package.
+
+    Call it directly from the function that calls :func:`warnings.warn`. Python shows a
+    ``DeprecationWarning`` only when it is attributed to user code, so the level is computed from
+    the stack, not counted by hand (``skip_file_prefixes`` needs Python 3.12).
+    """
+    level = 2  # the caller of the function that warns
+    frame = sys._getframe(2)  # the caller of the function that warns
+    while frame is not None and os.path.abspath(frame.f_code.co_filename).startswith(_PACKAGE_DIR):
+        frame = frame.f_back
+        level += 1
+    return level
+
+
+def warn_renamed(old: str, new: str, *, stacklevel: int | None = None) -> None:
+    """Warn that ``old`` is deprecated in favour of ``new`` (removed in 1.0).
+
+    The warning is attributed to the first frame outside the ``srim`` package unless an explicit
+    ``stacklevel`` is given.
+    """
     warnings.warn(
         f"{old} is deprecated; use {new} (removed in 1.0)",
         Pysrim2DeprecationWarning,
-        stacklevel=stacklevel,
+        stacklevel=caller_stacklevel() if stacklevel is None else stacklevel,
+    )
+
+
+def warn_file_key(old: str, new: str) -> None:
+    """Warn that a file uses the old key ``old``; files with it keep reading in every 1.x."""
+    warnings.warn(
+        f"{old}: in a file is now written {new}:; files with {old}: keep reading",
+        Pysrim2DeprecationWarning,
+        stacklevel=caller_stacklevel(),
     )
 
 
@@ -47,7 +79,7 @@ def keyword_only(n_positional: int, names: tuple[str, ...]):
                     f"passing {', '.join(used)} positionally is deprecated; pass them by keyword"
                     " (removed in 1.0)",
                     Pysrim2DeprecationWarning,
-                    stacklevel=2,
+                    stacklevel=caller_stacklevel(),
                 )
                 kwargs.update(zip(used, extra, strict=True))
                 args = args[:n_positional]

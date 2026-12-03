@@ -251,7 +251,7 @@ class TRIMSettings:
     def __init__(self, **kwargs):
         """Initialize settings for a TRIM running"""
         if "angle_ions" in kwargs:
-            warn_renamed("TRIMSettings(angle_ions=...)", "angle_deg=", stacklevel=4)
+            warn_renamed("TRIMSettings(angle_ions=...)", "angle_deg=")
             if "angle_deg" in kwargs:
                 raise TypeError("TRIMSettings() takes angle_deg or angle_ions, not both")
             kwargs["angle_deg"] = kwargs.pop("angle_ions")
@@ -1030,7 +1030,7 @@ class SRSettings:
 
     def __init__(self, **args):
         if "energy_min" in args:
-            warn_renamed("SRSettings(energy_min=...) in eV", "energy_min_keV=", stacklevel=4)
+            warn_renamed("SRSettings(energy_min=...) in eV", "energy_min_keV=")
             if "energy_min_keV" in args:
                 raise TypeError("SRSettings() takes energy_min_keV or energy_min, not both")
             args["energy_min_keV"] = eV_to_keV(args.pop("energy_min"))

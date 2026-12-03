@@ -18,7 +18,7 @@ class _ElementEntry(dict):
     @staticmethod
     def _alias(key):
         if key in _OLD_KEYS:
-            warn_renamed(f"element key {key!r}", repr(_OLD_KEYS[key]), stacklevel=4)
+            warn_renamed(f"element key {key!r}", repr(_OLD_KEYS[key]))
             return _OLD_KEYS[key]
         return key
 
@@ -127,7 +127,7 @@ class Material:
                 values = dict(values)
                 for old_key, new_key in _OLD_KEYS.items():
                     if old_key in values:
-                        warn_renamed(f"element key {old_key!r}", repr(new_key), stacklevel=4)
+                        warn_renamed(f"element key {old_key!r}", repr(new_key))
                         values.setdefault(new_key, values.pop(old_key))
                 stoich = values["stoich"]
                 e_disp = values.get("displacement_eV", 25.0)
@@ -137,7 +137,6 @@ class Material:
                 warn_renamed(
                     "the list form of an element",
                     "a mapping with displacement_eV, lattice_eV and surface_eV",
-                    stacklevel=4,
                 )
                 default_values = [0.0, 25.0, 0.0, 3.0]
                 if len(values) == 0 or len(values) > 4:
