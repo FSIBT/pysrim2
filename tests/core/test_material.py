@@ -167,6 +167,12 @@ def test_old_keys_warn_on_read_and_write():
         assert entry["E_d"] == 15
     with pytest.warns(Pysrim2DeprecationWarning, match="lattice_eV"):
         assert entry.get("lattice") == 0.0
+    with pytest.warns(Pysrim2DeprecationWarning, match="surface_eV"):
+        assert "surface" in entry
+    with pytest.warns(Pysrim2DeprecationWarning, match="displacement_eV"):
+        entry["E_d"] = 30
+    assert entry["displacement_eV"] == 30
+    assert "E_d" not in dict.keys(entry)
 
 
 def test_list_form_warns():

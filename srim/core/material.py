@@ -16,17 +16,33 @@ class _ElementEntry(dict):
     The old keys ``E_d``, ``lattice`` and ``surface`` still read (with a deprecation warning).
     """
 
-    def __getitem__(self, key):
+    @staticmethod
+    def _alias(key):
         if key in _OLD_KEYS:
-            warn_renamed(f"element key {key!r}", repr(_OLD_KEYS[key]))
-            key = _OLD_KEYS[key]
-        return super().__getitem__(key)
+            warn_renamed(f"element key {key!r}", repr(_OLD_KEYS[key]), stacklevel=4)
+            return _OLD_KEYS[key]
+        return key
+
+    def __getitem__(self, key):
+        return super().__getitem__(self._alias(key))
+
+    def __setitem__(self, key, value):
+        super().__setitem__(self._alias(key), value)
+
+    def __delitem__(self, key):
+        super().__delitem__(self._alias(key))
+
+    def __contains__(self, key):
+        return super().__contains__(self._alias(key))
 
     def get(self, key, default=None):
-        if key in _OLD_KEYS:
-            warn_renamed(f"element key {key!r}", repr(_OLD_KEYS[key]))
-            key = _OLD_KEYS[key]
-        return super().get(key, default)
+        return super().get(self._alias(key), default)
+
+    def setdefault(self, key, default=None):
+        return super().setdefault(self._alias(key), default)
+
+    def pop(self, key, *default):
+        return super().pop(self._alias(key), *default)
 
 
 class Material:
