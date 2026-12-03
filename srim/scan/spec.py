@@ -37,7 +37,7 @@ from typing import Any
 
 import yaml
 
-from .._renames import rename_column
+from .._renames import rename_builtin, rename_column
 from ..spec import RunSpec, SpecError, required_schema, schema_text
 from .extract import reference, resolve
 from .precision import Precision
@@ -204,7 +204,7 @@ def _check_not_renamed(name, where: str) -> None:
     """Refuse a column name of 0.14 and earlier: the columns are in nm, keV and eV/nm now."""
     if not isinstance(name, str):
         return
-    found = rename_column(name)
+    found = rename_builtin(name)
     if found is None:
         return
     new, factor = found

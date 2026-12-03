@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from .._deprecation import deprecated_alias, keyword_only, warn_renamed
-from .._renames import translate_frame
+from .._renames import translate_frame, written_before_015
 from ..output._names import RENAMED_ATTRIBUTES
 from ..output._names import TABLES as _TABLES
 
@@ -516,11 +516,13 @@ def _read_point(folder, run_name, units_name, bins_name):
 
     # tables of a point written before 0.15 have the old names and units: translate them here,
     # the one reader of batched points (open_results and MergedResults(folder) both use it)
-    units = translate_frame(pd.read_csv(folder / units_name))
+    old = written_before_015(folder / run_name)  # newer points are read as they are
+    units = pd.read_csv(folder / units_name)
+    units = translate_frame(units) if old else units
     spec = RunSpec.from_yaml(folder / run_name)
-    bins = (
-        translate_frame(pd.read_csv(folder / bins_name)) if (folder / bins_name).is_file() else None
-    )
+    bins = pd.read_csv(folder / bins_name) if (folder / bins_name).is_file() else None
+    if bins is not None and old:
+        bins = translate_frame(bins)
     parts, infos = [], []
     try:
         for row in units.itertuples(index=False):

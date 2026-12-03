@@ -33,7 +33,7 @@ import yaml
 
 from .. import _export as export
 from .._deprecation import keyword_only
-from .._renames import rename_column, translate_frame
+from .._renames import rename_column, translate_frame, written_before_015
 from ..spec import SpecError
 from .spec import Scan
 
@@ -106,9 +106,12 @@ def read_scan_result(folder) -> "ScanResult":
     for path in (scan_file, csv_file):
         if not path.is_file():
             raise FileNotFoundError(f"{path}: no such file (is this a finished scan folder?)")
-    scan = Scan._read_yaml(scan_file, translate=True)
+    # only a folder written before 0.15 has the old names and units; a newer one may hold
+    # user-extractor columns such as my_depth_A that must read back as they are
+    old = written_before_015(scan_file)
+    scan = Scan._read_yaml(scan_file, translate=old)
     table = pd.read_csv(csv_file, dtype={"id": str, "seeds": str, "status": str, "path": str})
-    return ScanResult(scan, translate_scan_table(table))
+    return ScanResult(scan, translate_scan_table(table) if old else table)
 
 
 @dataclass(eq=False)

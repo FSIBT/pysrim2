@@ -55,7 +55,10 @@ def _run_yaml(tmp_path):
     document = {
         "version": 1,
         "spec": {
-            "ion": {"symbol": "B", "energy_keV": {"uniform": {"low": 1, "high": 2, "range": [1, 2]}}},
+            "ion": {
+                "symbol": "B",
+                "energy_keV": {"uniform": {"low": 1, "high": 2, "range": [1, 2]}},
+            },
             "target": [
                 {
                     "name": "Si",

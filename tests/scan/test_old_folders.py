@@ -81,3 +81,96 @@ def test_the_same_definition_is_still_refused_when_it_is_run(tmp_path):
 
     with pytest.raises(SpecError, match="was renamed"):
         run_scan(Scan.from_yaml(folder / "scan.yaml"), folder / "out", runner=never)
+
+
+# -- only folders written before 0.15 are translated ---------------------------------------------
+
+
+def _folder_with(tmp_path, version, columns):
+    """The fixture folder stamped ``version`` (None: no provenance) with a new scan table."""
+    folder = shutil.copytree(FIXTURE, tmp_path / "s")
+    path = folder / "scan.yaml"
+    document = yaml.safe_load(path.read_text())
+    if version is None:
+        document.pop("provenance")
+    else:
+        document["provenance"] = {"pysrim2_version": version}
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    old = pd.read_csv(folder / "result" / "scan.csv")
+    new = old[["ion.energy_keV", "id", "n_ions", "seeds", "status", "error", "path"]].copy()
+    for name, value in columns.items():
+        new[name] = value
+    new.to_csv(folder / "result" / "scan.csv", index=False)
+    return folder
+
+
+USER_COLUMNS = {"my_depth_A": 100.0, "energy_eV": 5000.0, "current_A": 1.0, "my_depth_A_err": 2.0}
+
+
+@pytest.mark.parametrize("version", ["0.15.0", "0.15.1.dev3", "0.16.0", "1.0.0"])
+def test_a_015_folder_is_read_back_unchanged(tmp_path, version):
+    folder = _folder_with(tmp_path, version, USER_COLUMNS)
+    table = read_scan_result(folder).table
+    for name, value in USER_COLUMNS.items():
+        assert name in table.columns
+        assert table[name].iloc[0] == value
+    assert "my_depth_nm" not in table.columns and "energy_keV" not in table.columns
+    assert load_run(folder).result.table["my_depth_A"].iloc[0] == 100.0
+
+
+@pytest.mark.parametrize("version", ["0.14.1", "0.9.0", "0.14.2.dev1", None])
+def test_a_folder_before_015_or_without_a_version_still_translates(tmp_path, version):
+    folder = _folder_with(tmp_path, version, USER_COLUMNS)
+    table = read_scan_result(folder).table
+    assert table["my_depth_nm"].iloc[0] == pytest.approx(10.0)
+    assert table["my_depth_nm_err"].iloc[0] == pytest.approx(0.2)
+    assert table["energy_keV"].iloc[0] == pytest.approx(5.0)
+    assert "my_depth_A" not in table.columns
+
+
+def test_the_translation_gate_reads_the_provenance_of_a_run_file(tmp_path):
+    from srim._renames import written_before_015
+
+    def stamp(provenance):
+        path = tmp_path / "run.yaml"
+        path.write_text(yaml.safe_dump({"version": "1.1", "spec": {}, "provenance": provenance}))
+        return path
+
+    assert written_before_015(stamp({"pysrim2_version": "0.14.1"}))
+    assert written_before_015(stamp({}))
+    assert written_before_015(stamp({"pysrim2_version": "nonsense"}))
+    assert not written_before_015(stamp({"pysrim2_version": "0.15.0"}))
+    assert not written_before_015(stamp({"pysrim2_version": "0.15.0.dev0"}))
+    assert written_before_015(tmp_path / "missing.yaml")
+
+
+def _scan_with_precision(target):
+    from srim.scan import Precision
+
+    base = Scan.from_yaml(FIXTURE / "scan.yaml").base
+    return Scan(
+        base,
+        grid={"ion.energy_keV": [10]},
+        extract=["implant_summary"],
+        ions=Precision(target=target, abs=5),
+    )
+
+
+def test_a_precision_target_on_a_user_column_is_accepted():
+    _scan_with_precision("my_depth_A")  # no refusal: not a name a built-in extractor wrote
+    with pytest.raises(SpecError, match="'mean_depth_A' was renamed to 'mean_depth_nm'"):
+        _scan_with_precision("mean_depth_A")
+    with pytest.raises(SpecError, match="was renamed"):
+        _scan_with_precision("vacancies_per_A_per_ion_at_50nm")
+    with pytest.raises(SpecError, match="was renamed"):
+        _scan_with_precision("peak_vacancy_depth_A")
+
+
+def test_user_extractor_names_ending_in_a_unit_are_accepted():
+    from srim.scan.spec import _check_not_renamed
+
+    for name in ("my_depth_A", "current_A", "heat_per_A", "x_eV_per_A_thing", "dose_A_per_cm2"):
+        _check_not_renamed(name, "scan.extract[0]")
+    for name in ("depth_A", "energy_eV", "num_ions", "knock_ons_per_A_per_ion_at_12.5nm"):
+        with pytest.raises(SpecError, match="was renamed"):
+            _check_not_renamed(name, "scan.extract[0]")
