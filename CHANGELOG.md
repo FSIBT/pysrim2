@@ -40,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - docs/compatibility.md: what is public and how it may change.
-- Docs, examples, notebooks and the agent skill use the 0.15 names; `tests/test_docs_names.py` fails on an old one, and the CI docs build treats pysrim2's deprecation warnings as errors.
+- Docs, examples, notebooks and the agent skill use the 0.15 names; `tests/test_docs_names.py` fails on an old one, and the docs build (`docs/conf.py`) and the notebook and example integration tests treat pysrim2's deprecation warnings as errors.
 - MCP: every tool has a typed result (`srim.mcp.types`), published as the tool's output schema, and `docs/agents.md` has the tool contract as a table (parameters, defaults, result keys); minor releases may add result keys, so agents must ignore keys they don't know. `docs/api/mcp.md` lists its members explicitly, with the `activity.jsonl` field table and the closed set of `answer` values.
 - run.yaml schema 1.2: `bounds` on a distribution. A file without bounds keeps its lowest version, and `spec_hash` and `cache_key` still hash `bounds` as `range`, so ids and cache keys are unchanged.
 - Every shape exposes its run.yaml parameters as read-only properties (`value`, `low`, `high`, `mode`, `mu`, `sigma`, `mean`, `edges`, `counts`, `file`, `ref`), and `Shape.mean_value()`.

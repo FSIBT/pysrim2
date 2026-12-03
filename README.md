@@ -102,7 +102,7 @@ by a script in the repository.
 # Features
 
 - **Output as DataFrames:** every SRIM output file is parsed into a pandas DataFrame with
-  SRIM's units in the column names. See [DataFrames](https://pysrim2.readthedocs.io/en/latest/dataframes.html).
+  the unit in the column name (nm, keV, ...). See [DataFrames](https://pysrim2.readthedocs.io/en/latest/dataframes.html).
 - **Run specs:** describe a calculation in a `run.yaml` and start it with `pysrim2 run`.
   See the [run spec](https://pysrim2.readthedocs.io/en/latest/run-spec.html).
 - **Parameter scans:** run a grid or a list of points in worker processes, with a cache, so a

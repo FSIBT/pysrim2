@@ -1,18 +1,16 @@
 """Run the scripts in `examples/scripts` with tiny inputs so they cannot rot (`pytest -m srim`)."""
 
 import importlib.util
-import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+from deprecation_filter import module_command
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "examples" / "scripts"
-WARNINGS = "error::srim._deprecation.Pysrim2DeprecationWarning"
-
-# an example that uses a deprecated name fails
-pytestmark = pytest.mark.filterwarnings(WARNINGS)
+# an example that uses a deprecated name fails (in this process; the subprocess below installs
+# the same filter itself)
+pytestmark = pytest.mark.filterwarnings("error::srim._deprecation.Pysrim2DeprecationWarning")
 
 
 def load(name):
@@ -63,9 +61,7 @@ def test_beam_energy_spread(tmp_path):
 def test_scan_yaml_from_the_command_line(tmp_path):
     folder = tmp_path / "scan"
     completed = subprocess.run(
-        [
-            sys.executable,
-            "-m",
+        module_command(
             "srim",
             "scan",
             "run",
@@ -76,11 +72,10 @@ def test_scan_yaml_from_the_command_line(tmp_path):
             "2",
             "--output",
             str(folder),
-        ],
+        ),
         capture_output=True,
         text=True,
         timeout=900,
-        env={**os.environ, "PYTHONWARNINGS": WARNINGS},
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

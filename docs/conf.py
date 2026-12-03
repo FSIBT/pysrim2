@@ -1,7 +1,13 @@
 # Configuration file for the Sphinx documentation builder.
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
+import warnings
 from importlib.metadata import version as _version
+
+from srim._deprecation import Pysrim2DeprecationWarning
+
+# a doc that runs or imports code using a deprecated pysrim2 name fails the build
+warnings.filterwarnings("error", category=Pysrim2DeprecationWarning)
 
 project = "pysrim2"
 copyright = "2018, Chris Ostrouchov; 2026, pysrim2 contributors"
