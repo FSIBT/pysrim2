@@ -93,7 +93,7 @@ def run_once(qtbot, win):
 
 def test_get_setup_has_the_headless_shape(backend, setup_file):
     view = backend.handle("get_setup", {})
-    assert set(view) == {"path", "setup", "problems", "modified"}
+    assert set(view) == {"path", "setup", "live", "problems", "modified"}
     assert view["path"] == str(setup_file.absolute())
     assert view["setup"]["ion"]["symbol"] == "B"
     assert "scan" in view["setup"]
@@ -791,32 +791,31 @@ def test_a_deferred_read_that_fails_unexpectedly_still_settles(
     assert "disk is gone" not in str(error)  # the agent gets the internal text, not the detail
 
 
-# --- the live option: the same shapes as the headless backend ----------------------------
+# --- the live flag: session-only, reported beside the setup ----------------------------------
 
 
-def test_the_live_option_is_in_get_setup_and_set_section_turns_it_on(qtbot, win, backend):
-    assert backend.handle("get_setup", {})["setup"]["live"] is False
-    backend.handle("set_section", {"name": "run", "value": {"live": True}})
-    assert backend.handle("get_setup", {})["setup"]["live"] is True
-    assert win.document.undo_label == "agent: set run"
-    assert win.editors["settings"].live_box.isChecked()
+def test_live_is_beside_the_setup_and_follows_the_check_box(qtbot, win, backend):
+    got = backend.handle("get_setup", {})
+    assert got["live"] is False and "live" not in got["setup"]
+    win.editors["settings"].live_box.setChecked(True)
+    got = backend.handle("get_setup", {})
+    assert got["live"] is True and "live" not in got["setup"]
 
 
-def test_the_live_option_matches_the_headless_backend(backend, setup_file, tmp_path):
+def test_live_is_not_a_run_setting(backend):
+    with pytest.raises(BackendError, match="live"):
+        backend.handle("set_section", {"name": "run", "value": {"live": True}})
+
+
+def test_the_run_alias_and_settings_section_match_the_headless_backend(
+    backend, setup_file, tmp_path
+):
     headless = HeadlessBackend(tmp_path, settings=AppSettings(route="wine"))
     headless.open_setup(str(setup_file))
-    headless.set_section("run", {"live": True})
-    backend.handle("set_section", {"name": "run", "value": {"live": True}})
+    for name, value in (("run", {"number_ions": 150}), ("settings", {"description": "x"})):
+        headless.set_section(name, value)
+        backend.handle("set_section", {"name": name, "value": value})
     assert backend.handle("get_setup", {}) == headless.get_setup()
-
-
-def test_the_live_option_is_refused_for_a_scan_like_the_headless_backend(backend, setup_file):
-    backend.handle(
-        "set_section",
-        {"name": "scan", "value": {"grid": {"ion.energy_keV": [10, 20]}, "ions": 50}},
-    )
-    with pytest.raises(BackendError, match="scan"):
-        backend.handle("set_section", {"name": "run", "value": {"live": True}})
 
 
 # --- the run folders in use (a delete waits for the window) --------------------------------

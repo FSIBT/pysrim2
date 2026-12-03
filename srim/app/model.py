@@ -435,8 +435,9 @@ def prepare_for_save(doc: dict, folder: Path) -> tuple[dict, list[tuple[Path, Pa
 def read_setup(path: Path) -> dict:
     """The document of the ``run.yaml`` at ``path``: its spec in the document layout, and its
     ``scan:`` section as ``_scan`` when the file has a scan (not a single run's wrapper). A file
-    whose ``scan:`` is a single run with the live option (:func:`scan_model.live_scan`) gives
-    ``_live`` instead.
+    whose ``scan:`` is a single run with the live option (what 0.13 and 0.14 wrote, see
+    :func:`scan_model.live_scan`) gives the session's ``_live`` instead; the file is not written
+    that way any more.
 
     Raises :class:`~srim.spec.SpecError` for a file that cannot be read or is not a setup.
     """
@@ -467,7 +468,8 @@ def write_setup(doc: dict, path: Path, base_dir: Path | None) -> dict:
     when None). Raises :class:`~srim.spec.SpecError` for the first blocking problem, or for a
     histogram file that does not exist. Histogram files are copied to ``beam/`` next to
     ``path``, and the file records them relative to that folder. A setup with a scan is written
-    as a scan's ``run.yaml`` (:meth:`srim.scan.Scan.to_yaml`), otherwise as a plain one. The
+    as a scan's ``run.yaml`` (:meth:`srim.scan.Scan.to_yaml`), otherwise as a plain one (the
+    live flag is not saved). The
     caller takes the returned document as its current state (it refers to the copies).
     """
     from srim.app import scan_model  # lazy: scan_model imports this module
@@ -489,11 +491,7 @@ def write_setup(doc: dict, path: Path, base_dir: Path | None) -> dict:
         scan = scan_model.to_scan(prepared, folder)
         _relative_histograms(scan.base, folder)
         scan.to_yaml(path, provenance=provenance)
-    elif scan_model.is_live(prepared):
-        scan = scan_model.live_scan(to_spec(prepared, folder))
-        _relative_histograms(scan.base, folder)
-        scan.to_yaml(path, provenance=provenance)
-    else:
+    else:  # the live flag is the session's: a live setup is saved as the plain spec
         spec = to_spec(prepared, folder)
         _relative_histograms(spec, folder)
         spec.to_yaml(path, provenance=provenance)

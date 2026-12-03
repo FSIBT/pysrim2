@@ -159,9 +159,14 @@ these are the groups:
 
 - **Status:** `status` (is SRIM ready, the doctor's checks, the setup's file, the latest run).
 - **Setup:** `get_setup`, `set_values` (keys as in `--set`, for example `ion.energy_keV=40`),
-  `set_section` (whole sections: `ion`, `target`, `run`, `scan`), `open_setup`, `new_setup`,
+  `set_section` (whole run.yaml sections: `ion`, `target`, `settings`, `beam`, `scan`; `run` is an
+  alias for `settings`, `beam` and the top-level keys, and `number_ions`, `calculation` and `seed`
+  go through `set_values`), `open_setup`, `new_setup`,
   `save_setup`. A bad value comes back as an error with the library's message, and the setup
-  does not change.
+  does not change. `get_setup` returns the run.yaml sections in `setup` and the live flag beside
+  it as `live`. Live (the results of a single run build up in ten batches) is a session flag
+  that the window's check box sets: it is never saved to the file, and a 0.13 or 0.14 file that
+  was saved live opens with it on.
 - **Looking up input:** `lookup_element` (an element or isotope, such as `N15`), and
   `find_material` (a compound with its formula and density, such as `SiO2`). Use these
   rather than guessing a density or a composition.
@@ -273,7 +278,7 @@ setup, and holds `scan.yaml`, the events of the run in `events.jsonl`, the contr
 in `control.jsonl`, the process id in `runner.json`, its output in `runner.log`, and the
 points' outputs. A new `pysrim2 mcp` finds the runs through the setup's `-runs` folder:
 `list_runs(setup_path)` lists them, and `run_status`, `control_run` and `summary` work on
-them. A run's status is `not started`, `running`, `paused`, `finished`, `stopped`, `failed`,
+them. A run's status is one of `not_started`, `running`, `paused`, `finished`, `stopped`, `failed`,
 `crashed` (its process went away without finishing) or `unreadable` (its folder cannot be
 read).
 

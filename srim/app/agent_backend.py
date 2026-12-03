@@ -39,7 +39,16 @@ from srim.app.scan_model import is_live
 from srim.app.workers import run_in_thread
 from srim.mcp import headless as rules
 from srim.mcp.activity import entry_from_untrusted
-from srim.mcp.backend import BackendError
+from srim.mcp.backend import (
+    CRASHED,
+    FAILED,
+    FINISHED,
+    NOT_STARTED,
+    PAUSED,
+    RUNNING,
+    STOPPED,
+    BackendError,
+)
 from srim.mcp.detached import ACTIONS, run_state, send_control
 from srim.spec import SpecError
 
@@ -79,8 +88,6 @@ UNKNOWN_CLIENT = "an agent"
 REPLACED_TEXT = "the open was replaced by another one before its folder was read"
 #: the answer of an open that a run took the place of
 RUN_STARTED_TEXT = "a run started before the folder was opened: open it again when the run ends"
-#: the status of a run folder with no run file (a run that never started)
-NOT_STARTED = rules.NOT_STARTED
 
 
 class AgentBackend:
@@ -130,11 +137,11 @@ class AgentBackend:
         document = self.window.document
         setup = clean(document.doc)
         setup["scan"] = deepcopy(document.doc.get("_scan"))
-        setup["live"] = is_live(document.doc)
         found = problems(document.doc, self._base_dir())
         return {
             "path": str(document.path) if document.path is not None else None,
             "setup": setup,
+            "live": is_live(document.doc),
             "problems": [{"text": p.text, "blocking": p.blocking} for p in found],
             "modified": document.is_modified,
         }
@@ -424,14 +431,14 @@ class AgentBackend:
         errors = [text for level, text in state.warnings if level == "error"]
         failure = self._failure
         if run.running:
-            status = "paused" if state.paused else "running"
+            status = PAUSED if state.paused else RUNNING
         elif failure is not None and _same(failure[0], folder):
-            status = "failed"
+            status = FAILED
             errors.append(failure[1])
         elif state.finished:
-            status = "stopped" if state.stopped else "finished"
+            status = STOPPED if state.stopped else FINISHED
         else:
-            status = "crashed"  # a run that stopped without its end (a folder that did not finish)
+            status = CRASHED  # a run that stopped without its end (a folder that did not finish)
         return {
             "folder": str(folder),
             "status": status,

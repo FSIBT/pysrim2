@@ -394,3 +394,15 @@ def test_a_call_cancelled_while_asked_starts_nothing_even_if_the_user_then_allow
     assert backend.list_runs("n15.yaml") == []
     assert not (tmp_path / "n15-runs").exists()
     assert ActivityLog(activity_path()).last(1)[0].answer == "denied"
+
+
+def test_set_section_name_is_typed_with_the_run_yaml_names(tmp_path):
+    srv, _ = server_for(tmp_path)
+
+    async def schema():
+        async with Client(srv) as client:
+            tools = (await client.list_tools()).tools
+            return next(t for t in tools if t.name == "set_section").input_schema
+
+    name = asyncio.run(schema())["properties"]["name"]
+    assert set(name["enum"]) == {"ion", "target", "settings", "beam", "scan", "run"}

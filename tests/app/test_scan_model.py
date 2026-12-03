@@ -240,6 +240,7 @@ from srim.app.scan_model import (  # noqa: E402
     is_live,
     is_live_run_section,
     live_batch_ions,
+    live_scan,
 )
 
 
@@ -272,11 +273,20 @@ def test_a_live_section_is_recognised_and_no_other_section_is():
     )
 
 
-def test_a_live_setup_is_saved_as_a_ten_batch_scan_and_opens_as_live(tmp_path):
+def test_a_live_setup_is_saved_as_the_plain_spec_and_opens_not_live(tmp_path):
     doc = from_spec(RunSpec.from_dict(deepcopy(BORON)))  # 200 ions
     doc["_live"] = True
     path = tmp_path / "setup" / "run.yaml"
-    write_setup(doc, path, tmp_path)
+    saved = write_setup(doc, path, tmp_path)
+    assert section_from_file(path) is None
+    assert saved["_live"] is True  # the session keeps it
+    assert "_live" not in read_setup(path)
+
+
+def test_a_file_written_by_014_with_the_live_section_opens_as_live(tmp_path):
+    spec = RunSpec.from_dict(deepcopy(BORON))
+    path = tmp_path / "old.yaml"
+    live_scan(spec).to_yaml(path)
     section = section_from_file(path)
     assert section["batch_ions"] == 20 and section["extract"] == []
     reopened = read_setup(path)

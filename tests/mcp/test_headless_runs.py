@@ -190,7 +190,10 @@ def test_list_runs_is_newest_first(tmp_path):
     (runs / "not-a-run").mkdir()  # no scan.yaml: not a run
     listed = HeadlessBackend(tmp_path).list_runs("boron.yaml")
     assert [Path(r["folder"]).name for r in listed] == list(reversed(names))
-    assert {r["status"] for r in listed} == {"not started"}
+    assert {r["status"] for r in listed} == {"not_started"}
+    from srim.mcp.backend import STATUSES
+
+    assert {r["status"] for r in listed} <= set(STATUSES)
 
 
 def test_run_status_without_a_run_says_so(tmp_path):
@@ -395,7 +398,7 @@ def test_a_live_setup_runs_in_ten_batches_in_its_run_folder(tmp_path, fast):
     import pandas as pd
 
     b = boron_setup(HeadlessBackend(tmp_path), seed=7, ions=10)
-    b.set_section("run", {"live": True})
+    b._doc["_live"] = True  # the session's live flag (the window's check box)
     b.save_setup("boron.yaml")
     folder = Path(b.start_run()["folder"])
     wait_until(finished(b))
@@ -436,3 +439,18 @@ def test_a_run_the_app_started_and_still_runs_is_not_deleted_from_here(tmp_path)
     )
     delete_run_folder(folder, runs)
     assert not folder.exists()
+
+
+def test_statuses_are_one_set_with_underscores():
+    from srim.mcp.backend import STATUSES
+
+    assert STATUSES == (
+        "not_started",
+        "running",
+        "paused",
+        "finished",
+        "stopped",
+        "failed",
+        "crashed",
+        "unreadable",
+    )

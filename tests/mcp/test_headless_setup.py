@@ -211,43 +211,96 @@ def test_a_saved_setup_is_the_scripted_one(tmp_path):
     assert trim_in(saved, tmp_path / "from_file") == trim_in(scripted, tmp_path / "scripted")
 
 
-# --- the live option: set_section("run", {"live": bool}) and get_setup's "live" --------------
+# --- sections: the run.yaml names, "run" as an alias -----------------------------------------
 
 
-def test_the_live_option_is_off_in_get_setup_and_set_section_turns_it_on_and_off(tmp_path):
+def test_sections_are_the_run_yaml_names():
+    from srim.mcp.headless import RUN_KEYS, SECTIONS
+
+    assert SECTIONS == ("ion", "target", "settings", "beam", "scan")
+    assert "live" not in RUN_KEYS
+
+
+@pytest.mark.parametrize("name", ["ion", "target", "settings", "beam", "scan", "run"])
+def test_set_section_round_trips_what_get_setup_returns(tmp_path, name):
     b = valid_setup(HeadlessBackend(tmp_path))
-    assert b.get_setup()["setup"]["live"] is False
-    assert b.set_section("run", {"live": True})["setup"]["live"] is True
-    assert b.get_setup()["setup"]["live"] is True
-    assert b.set_section("run", {"live": False})["setup"]["live"] is False
+    b.set_section("settings", {"description": "round trip"})
+    b.set_section("beam", {"mode": "exact"})
+    b.set_section("scan", {"grid": {"ion.energy_keV": [10, 20]}, "ions": 50})
+    setup = b.get_setup()["setup"]
+    if name == "run":  # the alias takes the top-level scalars, settings and beam
+        keys = ("number_ions", "calculation", "seed", "settings", "beam")
+        value = {k: setup[k] for k in keys if k in setup}
+    else:
+        value = setup.get(name)
+    b.set_section(name, value)
+    assert b.get_setup()["setup"] == setup
 
 
-def test_the_live_option_is_a_run_setting_that_must_be_a_bool(tmp_path):
+def test_a_section_name_that_is_not_one_is_refused_and_lists_the_names(tmp_path):
+    b = HeadlessBackend(tmp_path)
+    with pytest.raises(BackendError, match="settings"):
+        b.set_section("number_ions", 5)
+
+
+def test_settings_and_beam_sections_set_those_keys(tmp_path):
+    b = valid_setup(HeadlessBackend(tmp_path))
+    b.set_section("settings", {"description": "mine"})
+    assert b.get_setup()["setup"]["settings"] == {"description": "mine"}
+    b.set_section("beam", {"mode": "exact"})
+    assert b._doc["beam"] == {"mode": "exact"}
+    b.set_section("beam", None)  # no beam options: a plain beam
+    assert "beam" not in b._doc
+
+
+# --- the live flag is session-only: get_setup()["live"], never in the file ---------------------
+
+
+def live_session(tmp_path):
+    b = valid_setup(HeadlessBackend(tmp_path))
+    b._doc["_live"] = True  # what the window's check box does
+    return b
+
+
+def test_live_is_beside_the_setup_not_in_it(tmp_path):
+    b = valid_setup(HeadlessBackend(tmp_path))
+    got = b.get_setup()
+    assert got["live"] is False and "live" not in got["setup"]
+    assert live_session(tmp_path).get_setup()["live"] is True
+
+
+def test_live_is_not_a_run_setting(tmp_path):
     b = valid_setup(HeadlessBackend(tmp_path))
     with pytest.raises(BackendError, match="live"):
-        b.set_section("run", {"live": "yes"})
-    assert b.get_setup()["setup"]["live"] is False
-
-
-def test_the_live_option_is_refused_for_a_scan_and_says_why(tmp_path):
-    b = valid_setup(HeadlessBackend(tmp_path))
-    b.set_section("scan", {"grid": {"ion.energy_keV": [10, 20]}, "ions": 50})
-    with pytest.raises(BackendError, match="scan"):
         b.set_section("run", {"live": True})
-    assert b.get_setup()["setup"]["live"] is False
 
 
-def test_a_saved_live_setup_is_reopened_with_the_option_on(tmp_path):
-    b = valid_setup(HeadlessBackend(tmp_path))
-    b.set_section("run", {"number_ions": 200, "live": True})
+def test_live_is_not_saved_and_a_reopened_file_is_not_live(tmp_path):
+    b = live_session(tmp_path)
     b.save_setup("live.yaml")
+    assert b.get_setup()["live"] is True  # the session keeps it
+    text = (tmp_path / "live.yaml").read_text()
+    assert "scan" not in RunSpec.from_yaml(tmp_path / "live.yaml").to_dict()
+    assert "scan:" not in text
     reopened = HeadlessBackend(tmp_path / "again")
     reopened.open_setup(str(tmp_path / "live.yaml"))
-    assert reopened.get_setup()["setup"]["live"] is True
+    assert reopened.get_setup()["live"] is False
 
 
-def test_an_edit_of_a_value_keeps_the_live_option(tmp_path):
-    b = valid_setup(HeadlessBackend(tmp_path))
-    b.set_section("run", {"live": True})
+def test_a_014_file_with_the_live_scan_section_opens_live_without_a_scan(tmp_path):
+    from srim.app.scan_model import live_scan
+
+    spec = RunSpec.from_dict(
+        {"ion": n15_ion(), "target": n15_target(), "number_ions": 200, "seed": 5}
+    )
+    live_scan(spec).to_yaml(tmp_path / "old.yaml")  # the 0.13/0.14 way to save live
+    b = HeadlessBackend(tmp_path)
+    b.open_setup(str(tmp_path / "old.yaml"))
+    got = b.get_setup()
+    assert got["live"] is True and got["setup"]["scan"] is None
+
+
+def test_an_edit_of_a_value_keeps_the_live_flag(tmp_path):
+    b = live_session(tmp_path)
     b.set_values(["number_ions=150"])
-    assert b.get_setup()["setup"]["live"] is True
+    assert b.get_setup()["live"] is True

@@ -9,6 +9,21 @@ is; :class:`NeedsApp` says the action needs the window. Nothing here imports Qt 
 
 from typing import Any, Protocol
 
+#: the status of a run, as ``list_runs`` and ``run_status`` return it: one set for both backends
+#: and the app. ``not_started`` is a run folder with no run file, ``crashed`` a run whose
+#: process went away without finishing, ``unreadable`` a folder that cannot be read.
+STATUSES = (
+    "not_started",
+    "running",
+    "paused",
+    "finished",
+    "stopped",
+    "failed",
+    "crashed",
+    "unreadable",
+)
+NOT_STARTED, RUNNING, PAUSED, FINISHED, STOPPED, FAILED, CRASHED, UNREADABLE = STATUSES
+
 
 class BackendError(Exception):
     """An action failed. The message is for the agent and is shown as it is."""
@@ -35,16 +50,18 @@ class Backend(Protocol):
     open_run_replaces_setup: bool
 
     def get_setup(self) -> dict:
-        """``{"path", "setup", "problems", "modified"}``: the setup in the RunSpec dict layout,
-        plus ``"scan"`` (the scan section, or None for a single run)."""
+        """``{"path", "setup", "live", "problems", "modified"}``: ``setup`` is the run.yaml
+        sections (the RunSpec dict layout, plus ``"scan"``: the scan section, or None for a
+        single run); ``live`` is the session's live-update flag, which is never saved."""
 
     def set_values(self, assignments: list[str]) -> dict:
         """Apply ``dotted.key=value`` assignments (the ``--set`` form). ``scan.*`` keys change the
         scan. Raises :class:`BackendError` with the library's message."""
 
     def set_section(self, name: str, value: Any) -> dict:
-        """Replace a section: ``"ion"``, ``"target"``, ``"run"`` (the run settings) or ``"scan"``
-        (None makes a single run). Raises :class:`BackendError`."""
+        """Replace a section: ``"ion"``, ``"target"``, ``"settings"``, ``"beam"`` (None: a plain
+        beam) or ``"scan"`` (None makes a single run). ``"run"`` is an alias for the top-level
+        keys (``settings``, ``beam`` and the scalars). Raises :class:`BackendError`."""
 
     def new_setup(self) -> dict:
         """An empty setup with no path."""

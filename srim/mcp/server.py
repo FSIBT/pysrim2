@@ -22,7 +22,7 @@ import traceback
 from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import anyio
 from mcp.server.mcpserver import AcceptedElicitation, Context, Image, MCPServer
@@ -240,10 +240,15 @@ def build_server(
         return await state.run(ctx, lambda t: t.set_values(assignments))
 
     @server.tool()
-    async def set_section(ctx: Context, name: str, value: Any) -> dict:
-        """Replace a whole section: "ion", "target" (a list of layers), "run" or "scan"
-        (None makes it a single run). {"live": true} in "run" shows the results of a single run
-        while it goes (normally ten batches; not identical to a run without it). All or nothing."""
+    async def set_section(
+        ctx: Context,
+        name: Literal["ion", "target", "settings", "beam", "scan", "run"],
+        value: Any,
+    ) -> dict:
+        """Replace a whole run.yaml section: "ion", "target" (a list of layers), "settings",
+        "beam" (None: a plain beam) or "scan" (None makes it a single run). number_ions,
+        calculation and seed go through set_values. "run" is an alias for those keys together
+        (settings, beam and the three), kept for older clients. All or nothing."""
         return await state.run(ctx, lambda t: t.set_section(name, value))
 
     @server.tool()
