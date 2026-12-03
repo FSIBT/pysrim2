@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 from srim import TRIM, Ion, Layer, Target
+from srim._rundir import RunDir
 from srim.paths import srim_dir
-from srim.rundir import RunDir
 
 ENERGIES_EV = (20e3, 60e3, 150e3, 400e3)
 

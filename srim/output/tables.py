@@ -4,7 +4,7 @@ import os
 import re
 
 from .._deprecation import deprecated_alias, keyword_only
-from ..rundir import OwnsRunDir, warn_if_stale_install
+from .._rundir import OwnsRunDir, warn_if_stale_install
 from ._common import (
     SRIM_Output,
     _element_names,
@@ -157,7 +157,7 @@ class Results(OwnsRunDir):
             table name -> DataFrame; outputs that are missing (e.g. ``novac`` for
             Kinchin-Pease calculations) are omitted from the default selection.
         """
-        from ..export import _select
+        from .._export import _select
 
         return {name: out.df for name, out in _select(self, include).items()}
 
@@ -190,7 +190,7 @@ class Results(OwnsRunDir):
         :obj:`dict`
             table name -> path written
         """
-        from ..export import results_to_parquet
+        from .._export import results_to_parquet
 
         spec = self.spec if spec is None else spec
         return results_to_parquet(self, directory, spec, include, chunk_rows)
@@ -211,7 +211,7 @@ class Results(OwnsRunDir):
         :obj:`str`
             ``path``
         """
-        from ..export import results_to_hdf5
+        from .._export import results_to_hdf5
 
         spec = self.spec if spec is None else spec
         return results_to_hdf5(self, path, spec, include, chunk_rows)
@@ -229,7 +229,7 @@ class Results(OwnsRunDir):
         :obj:`dict`
             table name -> path written
         """
-        from ..export import results_to_csv
+        from .._export import results_to_csv
 
         spec = self.spec if spec is None else spec
         return results_to_csv(self, directory, spec, include, chunk_rows)

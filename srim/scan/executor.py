@@ -1,7 +1,7 @@
 """Run a scan on this machine: every point in a worker process, with events and retries.
 
 :func:`run_scan` runs the points of a :class:`~srim.scan.Scan` in a pool of worker processes.
-Each worker creates one private run directory (:class:`srim.rundir.RunDir`) at its first
+Each worker creates one private run directory (``srim._rundir.RunDir``) at its first
 point and reuses it for all its points; the directory is removed when the worker exits.
 The parent process hands out the work, runs the extractors on each finished outputs (so
 extractors need not be picklable) and reports every step as an event
@@ -96,9 +96,9 @@ import yaml
 
 from .. import __version__
 from .._lock import FileLock
+from .._rundir import RunDir
 from ..output import Results
 from ..paths import srim_dir
-from ..rundir import RunDir
 from ..spec import RunSpec, SpecError
 from .batches import (
     MAX_SEED,
@@ -1684,10 +1684,10 @@ def _require_srim():
 def _prune_old_runs():
     """Backstop for scans that were killed hard: remove old unused run directories.
 
-    Uses the retention of :func:`srim.rundir.prune_runs` (directories in use are skipped).
+    Uses the retention of ``srim._rundir.prune_runs`` (directories in use are skipped).
     Never fails the scan.
     """
-    from ..rundir import prune_runs
+    from .._rundir import prune_runs
 
     with contextlib.suppress(Exception):
         prune_runs()

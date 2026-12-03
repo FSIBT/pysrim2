@@ -1,11 +1,9 @@
-import importlib
 import inspect
 import sys
 from pathlib import Path
 
 import pytest
 
-import srim.config
 from srim import paths
 from srim.srim import SR, TRIM
 
@@ -165,20 +163,6 @@ def test_wine_prefix_ignores_default_home_wine(home, monkeypatch):
 def test_run_defaults_to_none(cls):
     default = inspect.signature(cls.run).parameters["srim_directory"].default
     assert default is None
-
-
-@pytest.fixture
-def reload_config(home, monkeypatch, tmp_path):
-    yield
-    # Re-import with the real environment once the patched values are gone.
-    monkeypatch.undo()
-    importlib.reload(srim.config)
-
-
-def test_default_srim_directory_is_str_of_srim_dir(home, monkeypatch, tmp_path, reload_config):
-    monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(tmp_path / "configured"))
-    importlib.reload(srim.config)
-    assert srim.config.DEFAULT_SRIM_DIRECTORY == str(tmp_path / "configured")
 
 
 @pytest.mark.parametrize("cls", [TRIM, SR])

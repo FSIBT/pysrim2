@@ -169,7 +169,7 @@ def test_collision_chunked_methods_match(tmp_path):
 
 def test_hdf5_collision_appended_in_chunks(cache, tmp_path):
     results = cache("SiC-C")
-    from srim import export
+    from srim import _export as export
 
     export.results_to_hdf5(results, tmp_path / "c.h5", include=["collision"], chunk_rows=1000)
     expected = results.to_dataframes(include=["collision"])["collision"]

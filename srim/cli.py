@@ -35,15 +35,10 @@ from srim.app.routes import ROUTES
 from srim.installer import app as app_install
 from srim.installer import container, skill
 from srim.installer import steps as steps_module
-from srim.installer.runner import INSTALL_ERRORS, NOTICE, run_steps  # noqa: F401
+from srim.installer.runner import run_steps
 from srim.installer.steps import COMPONENTS, ComponentUnavailable
-from srim.installer.vb5 import Vb5SetupError, vb5_ready  # noqa: F401
-from srim.installer.wine import (  # noqa: F401
-    WINE_MANUAL_HINT,
-    WineSetupError,
-    distro_wine_commands,
-    wine_status,
-)
+from srim.installer.vb5 import vb5_ready
+from srim.installer.wine import WINE_MANUAL_HINT, distro_wine_commands, wine_status
 from srim.mcp import connect as mcp_connect
 from srim.paths import srim_dir
 from srim.ui import JsonLines, PlainProgress
@@ -510,7 +505,7 @@ def _import(args) -> int:
 
 
 def _clean(args) -> int:
-    from srim.rundir import disk_usage, prune_runs, run_folders, runs_base
+    from srim._rundir import disk_usage, prune_runs, run_folders, runs_base
 
     base = runs_base()
     # measure first (pruning deletes), then report
@@ -995,7 +990,7 @@ def _plural(count: int, word: str) -> str:
 def _clear_cache(path: Path, dry_run: bool, scan_folder: Path | None = None) -> int:
     """Remove the cache entries at ``path``. With ``scan_folder`` (the folder that owns the
     cache) the removal holds that folder's lock, so a scan running there is not disturbed."""
-    from srim.rundir import disk_usage
+    from srim._rundir import disk_usage
     from srim.scan.cache import clear_cache, is_cache
     from srim.scan.executor import scan_lock
 
@@ -1050,7 +1045,7 @@ def _removal_refusal(folder: Path) -> str | None:
 
 
 def _remove_scan_folder(folder: Path, dry_run: bool) -> int:
-    from srim.rundir import disk_usage
+    from srim._rundir import disk_usage
     from srim.scan.executor import MARKER_NAME, scan_lock
 
     refusal = _removal_refusal(folder)
@@ -1236,7 +1231,7 @@ def collect_checks(route: str | None = None) -> list[dict]:
             "run: pysrim2 install skill",
         )
     )
-    from srim.rundir import retention_days, runs_base, runs_disk_usage
+    from srim._rundir import retention_days, runs_base, runs_disk_usage
 
     count, size = runs_disk_usage()
     days = retention_days()

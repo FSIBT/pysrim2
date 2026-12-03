@@ -692,7 +692,7 @@ def test_a_new_scan_folder_is_made_when_none_is_given(tmp_path, monkeypatch):
 
 
 def test_the_run_directory_prune_never_fails_a_scan(monkeypatch):
-    from srim import rundir
+    from srim import _rundir as rundir
     from srim.scan import executor
 
     def broken(*args, **kwargs):

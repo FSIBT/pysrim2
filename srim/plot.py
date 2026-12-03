@@ -1,5 +1,7 @@
 import numpy as np
 
+__all__ = ["plot_damage_energy", "plot_ionization", "plot_vacancies"]
+
 
 def plot_damage_energy(results, ax, folder=None):
     """Plot damage energy (ions + recoils) per unit depth

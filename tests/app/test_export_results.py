@@ -250,7 +250,7 @@ def test_replace_removes_the_targets_and_keeps_the_rest(tmp_path):
 
 
 def test_a_failed_export_keeps_the_previous_files_and_leaves_nothing_new(tmp_path, monkeypatch):
-    from srim import export
+    from srim import _export as export
 
     run = tmp_path / "run"
     two_point_scan(run, [DONE, DONE])

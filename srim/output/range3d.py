@@ -54,7 +54,7 @@ class Range3D(_StreamedTable):
 
     Creating the object reads the file once to count the ions and keeps no rows;
     :attr:`df` reads them all on first use. :meth:`iter_chunks` streams them in chunks
-    (see :mod:`srim.export`, which writes large tables that way).
+    (the export methods of the outputs write large tables that way).
     """
 
     #: the chunked reader of :class:`_StreamedTable`, listed on this page by autodoc

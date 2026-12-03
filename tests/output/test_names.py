@@ -31,7 +31,7 @@ def test_old_attributes_warn(results):
 
 
 def test_one_mapping():
-    from srim import export
+    from srim import _export as export
     from srim.mcp import results as mres
     from srim.output._names import TABLES
     from srim.scan import batches

@@ -49,6 +49,8 @@ if TYPE_CHECKING:  # srim.beam imports this module, so its types are only named 
     from .beam.shapes import Shape
     from .beam.spec import BeamOptions, PositionSpec
 
+__all__ = ["ElementSpec", "IonSpec", "LayerSpec", "RunSpec", "SpecError"]
+
 SCHEMA_VERSION = 1  # major version written as "version" by RunSpec.to_dict; part of spec_hash
 
 #: newest run.yaml schema (major, minor) this pysrim2 reads and writes

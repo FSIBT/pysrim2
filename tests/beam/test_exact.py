@@ -9,8 +9,8 @@ import pandas as pd
 import pytest
 
 from srim import TRIM
+from srim._rundir import RunDir
 from srim.beam.exact import read_trim_dat, sample_ions, write_trim_dat
-from srim.rundir import RunDir
 from srim.spec import RunSpec, SpecError
 
 TEST_FILES = Path(__file__).resolve().parent.parent.parent / "test_files"

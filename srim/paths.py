@@ -8,6 +8,8 @@ import os
 import sys
 from pathlib import Path
 
+__all__ = ["data_dir", "srim_dir", "wine_prefix"]
+
 # Location used by earlier pysrim releases. An install found here is still used.
 LEGACY_SRIM_DIR = Path("/tmp/srim")
 

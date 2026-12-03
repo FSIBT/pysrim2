@@ -14,9 +14,9 @@ from srim.beam import (
     Histogram,
     PositionSpec,
     Uniform,
-    check_beam,
     effective,
 )
+from srim.beam.spec import check_beam
 from srim.spec import RunSpec, SpecError
 
 REPO = Path(__file__).resolve().parent.parent.parent

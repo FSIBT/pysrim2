@@ -8,8 +8,6 @@ app's settings (``srim/app/settings.py``), so the window and headless mode agree
 import math
 from dataclasses import dataclass
 
-from srim.app.settings import AppSettings
-
 
 @dataclass(frozen=True)
 class RunRequest:
@@ -32,19 +30,20 @@ def core_limit(cores: int, fraction: float) -> int:
     return max(1, math.floor(cores * fraction))
 
 
-def reasons_to_ask(request: RunRequest, settings: AppSettings) -> list[str]:
+def reasons_to_ask(request: RunRequest, max_minutes: float, max_core_fraction: float) -> list[str]:
     """The reasons the user's OK is needed for ``request``, in words for the user.
 
-    An empty list means the run starts without asking.
+    ``max_minutes`` and ``max_core_fraction`` are the ``agent_max_minutes`` and
+    ``agent_max_core_fraction`` settings. An empty list means the run starts without asking.
     """
     reasons = []
-    limit_seconds = settings.agent_max_minutes * 60
+    limit_seconds = max_minutes * 60
     if request.seconds > limit_seconds:
         reasons.append(
             f"it is estimated to take about {_duration(request.seconds)} "
             f"(limit {_duration(limit_seconds)})"
         )
-    limit = core_limit(request.cores, settings.agent_max_core_fraction)
+    limit = core_limit(request.cores, max_core_fraction)
     if request.workers > limit:
         reasons.append(f"it uses {request.workers} of {request.cores} cores (limit {limit})")
     return reasons

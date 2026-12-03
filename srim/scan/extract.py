@@ -30,6 +30,24 @@ from ..analysis import implant_summary_chunks as _implant_summary_chunks
 from ..output import Results
 from ..spec import SpecError, parse_trim_in
 
+__all__ = [
+    "Extractor",
+    "available",
+    "backscattered_fraction",
+    "combine",
+    "energy_to_recoils",
+    "get",
+    "implant_summary",
+    "ions_in_layer",
+    "peak_vacancy_depth",
+    "reference",
+    "register",
+    "resolve",
+    "sputter_yield",
+    "transmitted_fraction",
+    "vacancy_at",
+]
+
 #: ``extract(results, point) -> dict``; ``point`` is a ``ScanPoint`` (or ``None``)
 Extractor = Callable[[Results, Any], dict[str, Any]]
 

@@ -17,8 +17,10 @@ from pathlib import Path
 
 from srim.beam import open_results
 from srim.output import Results
-from srim.scan import Scan
+from srim.scan import MergedResults, Scan
 from srim.scan.result import ScanResult, read_scan_result
+
+__all__ = ["load_run", "LoadedRun"]
 
 #: the folder inside a run folder where notebooks keep their own files
 NOTEBOOK_DIR = ".pysrim2-notebook"
@@ -123,8 +125,11 @@ class LoadedRun:
         """The indexes of the points that have outputs, in order."""
         return sorted(self.outputs)
 
-    def point(self, index: int) -> Results:
-        """The results of point ``index``. Raises :class:`KeyError` for a point without outputs."""
+    def point(self, index: int) -> Results | MergedResults:
+        """The results of point ``index`` (merged results for a batched point).
+
+        Raises :class:`KeyError` for a point without outputs.
+        """
         if index not in self.outputs:
             raise KeyError(f"point {index} has no outputs in {self.folder}")
         return open_point(self.folder, self.outputs[index])

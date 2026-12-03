@@ -31,7 +31,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from .. import export
+from .. import _export as export
 from .._deprecation import keyword_only
 from .._renames import rename_column, translate_frame
 from ..spec import SpecError

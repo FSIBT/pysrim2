@@ -1,7 +1,8 @@
 """Saving a run's results in the library's formats (Qt-free).
 
 The app only chooses the names, the folder and the points; every table is written by the library
-(:mod:`srim.export` for a point's outputs, :class:`~srim.scan.ScanResult` for a scan's table).
+(the ``to_*`` methods of :class:`srim.output.Results` for a point's outputs,
+:class:`~srim.scan.ScanResult` for a scan's table).
 A run folder is a scan folder (``scan.yaml``, ``result/scan.csv``, ``points/<id>/``). A plain run
 is a scan of one point that keeps its seed (``keep_seed``): it is exported as the point's tables
 under the name itself. Any other scan exports its table and the chosen points, each under
@@ -29,7 +30,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from srim import export
+from srim import _export as export
 from srim.app.runs import SHOWN_STATUSES, has_outputs, open_point
 from srim.scan.result import read_scan_result
 from srim.spec import RunSpec

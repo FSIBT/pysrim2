@@ -69,7 +69,7 @@ class Backend(Protocol):
 
     def estimate(self, workers: int | None = None, batch_ions: int | None = None) -> dict:
         """``{"seconds", "workers", "cores", "units", "ions"}`` of a run of the setup. The workers
-        default to :func:`srim.mcp.limits.default_workers`. Raises :class:`BackendError` for an
+        default to ``srim.mcp._limits.default_workers``. Raises :class:`BackendError` for an
         incomplete setup."""
 
     def start_run(self, workers: int | None = None, batch_ions: int | None = None) -> dict:

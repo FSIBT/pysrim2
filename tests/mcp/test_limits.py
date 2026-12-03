@@ -1,7 +1,14 @@
 """The ask-first limits of the agent (Qt-free: runs without the MCP extra)."""
 
 from srim.app.settings import AppSettings
-from srim.mcp.limits import RunRequest, default_workers, reasons_to_ask
+from srim.mcp import _limits
+from srim.mcp._limits import RunRequest, default_workers
+
+
+def reasons_to_ask(request, settings):
+    return _limits.reasons_to_ask(
+        request, settings.agent_max_minutes, settings.agent_max_core_fraction
+    )
 
 
 def test_a_long_run_and_many_workers_need_an_ok():
@@ -35,3 +42,11 @@ def test_default_workers_stay_within_half_the_cores():
     assert default_workers(units=10, cores=8) == 4
     assert default_workers(units=1, cores=8) == 1
     assert default_workers(units=10, cores=1) == 1
+
+
+def test_reasons_take_plain_numbers():
+    request = RunRequest(seconds=31 * 60, workers=5, cores=8, units=10)
+    assert _limits.reasons_to_ask(request, 30, 0.5) == [
+        "it is estimated to take about 31 min (limit 30 min)",
+        "it uses 5 of 8 cores (limit 4)",
+    ]

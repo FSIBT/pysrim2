@@ -19,7 +19,7 @@ def test_the_library_and_cli_never_import_qt(tmp_path):
         "import srim.app.quantity, srim.app.scan_model, srim.app.runs, srim.app.plots\n"
         "import srim.app.scan_plots, srim.app.export_results, srim.app.recent\n"
         "import srim.notebook\n"
-        "import srim.mcp, srim.mcp.limits, srim.mcp.approval, srim.mcp.activity\n"
+        "import srim.mcp, srim.mcp._limits, srim.mcp.approval, srim.mcp.activity\n"
         "import srim.mcp.backend, srim.mcp.headless, srim.mcp.lookup\n"
         "import srim.mcp.detached\n"
         "import srim.mcp.discovery, srim.mcp.protocol\n"

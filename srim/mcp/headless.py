@@ -42,6 +42,7 @@ from srim.app.settings import AppSettings
 from srim.installer import steps as installer_steps
 from srim.installer.steps import ComponentUnavailable, Step
 from srim.mcp import results as results_lib
+from srim.mcp._limits import default_workers
 from srim.mcp.backend import BackendError, NeedsApp
 from srim.mcp.detached import (
     PID_FILE,
@@ -52,7 +53,6 @@ from srim.mcp.detached import (
     start_detached,
 )
 from srim.mcp.install_child import run_install
-from srim.mcp.limits import default_workers
 from srim.notebook import read_run_folder
 from srim.scan import Precision, Scan
 from srim.scan.executor import mark_scan_folder

@@ -6,7 +6,6 @@ import pytest
 from numpy.random import PCG64, Generator
 
 from srim.beam import (
-    GRID_POINTS,
     Fixed,
     Function,
     Gaussian,
@@ -17,6 +16,7 @@ from srim.beam import (
     shape_from_dict,
 )
 from srim.beam import shapes as shapes_module
+from srim.beam.shapes import GRID_POINTS
 from srim.spec import SpecError
 
 

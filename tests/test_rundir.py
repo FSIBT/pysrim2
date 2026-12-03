@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-import srim.rundir as rundir_module
+import srim._rundir as rundir_module
 from srim import SR, TRIM, Ion, Layer, Target
 from srim._lock import FileLock
-from srim.rundir import RunDir, clone_wine_prefix, disk_usage, install_lock_path
+from srim._rundir import RunDir, clone_wine_prefix, disk_usage, install_lock_path
 from srim.srim import SRIMRunError
 
 TEST_FILES = Path(__file__).parent.parent / "test_files"
@@ -421,7 +421,7 @@ def test_clone_wine_prefix_links_binaries_and_copies_state(tmp_path):
 
 @WINE_SKIP
 def test_clone_skips_registry_temp_files_and_files_that_vanish(tmp_path, monkeypatch):
-    import srim.rundir as rundir_module
+    import srim._rundir as rundir_module
 
     src = make_prefix(tmp_path / "wine")
     (src / "reg1ea50000.tmp").write_text("half written")
@@ -541,7 +541,7 @@ def old(path, days):
 
 
 def test_prune_deletes_old_unused_run_dirs_only(installed, tmp_path):
-    from srim.rundir import RUN_LOCK_NAME, prune_runs
+    from srim._rundir import RUN_LOCK_NAME, prune_runs
 
     base = tmp_path / "work"
     kept_new = RunDir.create(base, wine=False, keep=True)
@@ -568,7 +568,7 @@ def test_prune_deletes_old_unused_run_dirs_only(installed, tmp_path):
 
 
 def test_new_runs_prune_old_ones_including_failed_runs(installed, tmp_path, monkeypatch):
-    from srim.rundir import RUN_LOCK_NAME
+    from srim._rundir import RUN_LOCK_NAME
 
     base = tmp_path / "work"
     monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: None)  # run fails
@@ -603,7 +603,7 @@ def test_results_close_and_context_manager_delete_the_run_dir(installed, tmp_pat
 
 
 def test_remove_tree_handles_read_only_items(tmp_path):
-    from srim.rundir import remove_tree
+    from srim._rundir import remove_tree
 
     top = tmp_path / "t"
     (top / "sub").mkdir(parents=True)
@@ -615,7 +615,7 @@ def test_remove_tree_handles_read_only_items(tmp_path):
 
 def test_clean_runs_cli_and_doctor_report(installed, tmp_path, capsys):
     from srim import cli
-    from srim.rundir import RUN_LOCK_NAME
+    from srim._rundir import RUN_LOCK_NAME
 
     rd = RunDir.create(wine=False, keep=True)
     rd.release_lock()
@@ -722,7 +722,7 @@ def test_read_only_install_works_for_copies_and_in_place_fails_cleanly(installed
 
 
 def test_remove_tree_never_changes_the_mode_of_hard_linked_files(tmp_path):
-    from srim.rundir import remove_tree
+    from srim._rundir import remove_tree
 
     source = tmp_path / "install.exe"
     source.write_text("x")
@@ -791,7 +791,7 @@ def test_wine_prefix_is_never_cloned_on_windows(installed, tmp_path, monkeypatch
 
 
 def _prune_in_child(base):
-    from srim.rundir import prune_runs
+    from srim._rundir import prune_runs
 
     return [str(p) for p in prune_runs(base, 0)]
 

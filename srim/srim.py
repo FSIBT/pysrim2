@@ -18,6 +18,14 @@ from datetime import UTC, datetime
 
 from ._deprecation import keyword_only, warn_renamed
 from ._lock import FileLock
+from ._rundir import (
+    RunDir,
+    install_lock_path,
+    note_isolated_run,
+    prune_runs,
+    runs_base,
+    warn_if_stale_install,
+)
 from .beam.exact import (
     TRIM_DAT_MARKER,
     max_energy_eV,
@@ -43,14 +51,6 @@ from .input import AutoTRIM, SRInput, TRIMInput
 from .installer.wine import _kill_wineserver, set_headless, wine_env
 from .output import Results, SRResults
 from .paths import srim_dir, wine_prefix
-from .rundir import (
-    RunDir,
-    install_lock_path,
-    note_isolated_run,
-    prune_runs,
-    runs_base,
-    warn_if_stale_install,
-)
 from .spec import (
     ALWAYS_SETTINGS,
     SETTINGS_SCHEMA,
@@ -101,7 +101,7 @@ class SRIMProcessError(subprocess.CalledProcessError):
 def _run_srim(executable, prefix=None, cwd=None, timeout=None):
     """Run a SRIM executable and wait for it.
 
-    ``prefix`` is the run's private wine prefix (see :class:`srim.rundir.RunDir`); it
+    ``prefix`` is the run's private wine prefix (see ``srim._rundir.RunDir``); it
     replaces pysrim2's shared prefix, and if the run fails only that prefix's
     wineserver is stopped. ``cwd`` is the directory to run in (the process's own
     working directory is never changed).
@@ -835,7 +835,7 @@ class TRIM:
         """Run configured srim calculation
 
         By default the calculation runs in its own **private run directory**, a
-        lightweight copy of the installed SRIM (see :class:`srim.rundir.RunDir`), so
+        lightweight copy of the installed SRIM (see ``srim._rundir.RunDir``), so
         any number of runs can happen at the same time and the installed SRIM
         directory is never written. This method:
 
@@ -876,7 +876,7 @@ class TRIM:
         lock_timeout : :obj:`float`, optional
             in-place runs only: seconds to wait for the directory lock before raising
             :class:`TimeoutError` (default: wait; a message appears after 5 s).
-        run_dir : :class:`srim.rundir.RunDir`, optional
+        run_dir : ``srim._rundir.RunDir``, optional
             reuse this run directory (it is reset first, and left in place afterwards).
             For workers that run many calculations.
 

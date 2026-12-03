@@ -286,8 +286,8 @@ class Collision:
         cascade (``kind="recoil"``), in file order. Keys, and the part of the file they
         come from:
 
+        ====================================  =============================================
         ``ion_number``                        ion number (int) of the collision line
-        ``ion_number``                           ion number (int) of the collision line
         ``kind``                              ``"ion"`` for a line of the collision table,
                                               ``"recoil"`` for a line of a cascade block
         ``energy_keV``                        ion: ion energy [keV]; recoil: ``None``
@@ -386,14 +386,14 @@ class Collision:
         time (one row group each), so memory does not grow with the file. The schema is
         fixed: ``ion_number`` int64, ``kind`` and ``atom`` strings, all other columns float64;
         fields that do not apply to an event are null. The pysrim2 metadata is stored
-        under the schema key ``pysrim2`` (see :mod:`srim.export`).
+        under the schema key ``pysrim2`` (see :meth:`~srim.output.Results.to_parquet`).
 
         Returns
         -------
         :obj:`int`
             number of events written
         """
-        from ..export import collision_to_parquet
+        from .._export import collision_to_parquet
 
         return collision_to_parquet(self, path, chunk_rows, self.metadata, spec)
 
@@ -403,7 +403,7 @@ class Collision:
 
         Not-applicable fields are empty. Returns the number of events written.
         """
-        from ..export import collision_to_csv
+        from .._export import collision_to_csv
 
         return collision_to_csv(self, path, chunk_rows)
 

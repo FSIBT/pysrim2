@@ -4,6 +4,8 @@ import math
 
 import numpy as np
 
+__all__ = ["implant_summary", "implant_summary_chunks"]
+
 
 def implant_summary(df):
     """Summarize per-ion final positions the way SRIM does in the header of ``RANGE.txt``.

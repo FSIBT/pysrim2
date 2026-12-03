@@ -437,14 +437,14 @@ class MergedResults:
     def to_dataframes(self, *, include=None):
         """Tables as DataFrames; same selection rules as
         :meth:`srim.output.Results.to_dataframes`"""
-        from ..export import _select
+        from .._export import _select
 
         return {name: out.df for name, out in _select(self, include).items()}
 
     @keyword_only(2, ("spec", "include", "chunk_rows"))
     def to_parquet(self, directory, *, spec=None, include=None, chunk_rows=100_000):
         """As :meth:`srim.output.Results.to_parquet`"""
-        from ..export import results_to_parquet
+        from .._export import results_to_parquet
 
         return results_to_parquet(
             self, directory, self.spec if spec is None else spec, include, chunk_rows
@@ -453,14 +453,14 @@ class MergedResults:
     @keyword_only(2, ("spec", "include", "chunk_rows"))
     def to_hdf5(self, path, *, spec=None, include=None, chunk_rows=100_000):
         """As :meth:`srim.output.Results.to_hdf5`"""
-        from ..export import results_to_hdf5
+        from .._export import results_to_hdf5
 
         return results_to_hdf5(self, path, self.spec if spec is None else spec, include, chunk_rows)
 
     @keyword_only(2, ("spec", "include", "chunk_rows"))
     def to_csv(self, directory, *, spec=None, include=None, chunk_rows=100_000):
         """As :meth:`srim.output.Results.to_csv`"""
-        from ..export import results_to_csv
+        from .._export import results_to_csv
 
         return results_to_csv(
             self, directory, self.spec if spec is None else spec, include, chunk_rows

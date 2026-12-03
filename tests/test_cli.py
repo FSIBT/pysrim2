@@ -7,6 +7,7 @@ import srim
 from srim import cli
 from srim.installer import skill, steps
 from srim.installer.steps import Step
+from srim.installer.vb5 import Vb5SetupError
 from srim.installer.wine import WineStatus
 
 
@@ -366,7 +367,7 @@ def test_doctor_prefix_fix_on_unknown_distro_without_wine(monkeypatch, tmp_path,
     "make",
     [
         lambda: cli.container.ContainerError("podman pull failed"),
-        lambda: cli.Vb5SetupError("regsvr32 failed"),
+        lambda: Vb5SetupError("regsvr32 failed"),
     ],
     ids=["container", "vb5"],
 )

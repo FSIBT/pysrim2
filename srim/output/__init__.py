@@ -31,11 +31,9 @@ __all__ = [
     "Range",
     "Range3D",
     "Results",
-    "SRIM_Output",
     "SRIMOutputParseError",
     "SRResults",
     "Sputter",
     "Transmit",
     "Vacancy",
-    "buffered_findall",
 ]

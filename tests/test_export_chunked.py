@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from srim import export
+from srim import _export as export
 from srim.output import EXYZ, Backscat, Ioniz, Range3D, Sputter, Transmit
 from srim.output._common import SRIM_Output, _StreamedTable, _TableScan
 from srim.scan.batches import BatchInfo, MergedResults, _MergedTable

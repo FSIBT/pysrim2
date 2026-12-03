@@ -167,7 +167,7 @@ def test_replace_removes_exactly_the_targets(qtbot, tmp_path, monkeypatch):
 
 
 def test_a_failed_save_shows_the_failure_and_stays_open(qtbot, tmp_path, monkeypatch):
-    from srim import export
+    from srim import _export as export
 
     run = make_run(tmp_path / "run")
     monkeypatch.setattr(export_results, "format_available", lambda fmt: None)

@@ -269,8 +269,10 @@ def export(
     include_collision: bool = False,
     point: int | None = None,
 ) -> dict:
-    """Export the point's tables through :mod:`srim.export`: ``csv`` and ``parquet`` write one file
-    per table into the folder ``dest`` (csv adds ``metadata.yaml``), ``hdf5`` one file at ``dest``.
+    """Export the point's tables through the export methods of :class:`srim.output.Results`.
+
+    ``csv`` and ``parquet`` write one file per table into the folder ``dest`` (csv adds
+    ``metadata.yaml``), ``hdf5`` one file at ``dest``.
     The collision events are written only when ``include_collision`` is set (in chunks).
 
     The tables are the ones :func:`export_files` lists, and they are passed to the writer by

@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 
 from .._deprecation import warn_renamed
+from .._rundir import OwnsRunDir
 from ..core.elementdb import ElementDB
-from ..rundir import OwnsRunDir
 from ._common import (
     SRIMOutputParseError,
     _prefix_factor,

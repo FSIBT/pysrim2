@@ -49,9 +49,9 @@ from pathlib import Path
 
 import yaml
 
+from .._rundir import remove_tree
 from ..installer.container import image_platform, seccomp_profile_path
 from ..output import Results
-from ..rundir import remove_tree
 from ..spec import RunSpec, SpecError
 from .executor import _summary, set_unit_abort
 

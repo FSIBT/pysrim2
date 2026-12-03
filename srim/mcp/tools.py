@@ -21,10 +21,10 @@ from typing import Any, Literal
 
 from srim.app.settings import AppSettings
 from srim.mcp import lookup
+from srim.mcp._limits import RunRequest, reasons_to_ask
 from srim.mcp.activity import ActivityEntry, ActivityLog
 from srim.mcp.approval import ApprovalCodes, action_hash
 from srim.mcp.backend import Backend, BackendError
-from srim.mcp.limits import RunRequest, reasons_to_ask
 
 #: what the user answered, as the client's elicitation reports it
 Answer = Literal["allowed", "denied", "timed out"]
@@ -287,7 +287,8 @@ class Tools:
             cores=cores,
             units=estimate["units"],
         )
-        reasons = reasons_to_ask(request, self._limits())
+        limits = self._limits()
+        reasons = reasons_to_ask(request, limits.agent_max_minutes, limits.agent_max_core_fraction)
         # starting saves unsaved changes into the setup's own file: that is a replacement when
         # this session did not create the file, so it is one of the reasons to ask
         if self.backend.has_unsaved_changes() and self.backend.would_replace(setup_path):
