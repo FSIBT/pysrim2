@@ -398,7 +398,7 @@ def test_a_live_setup_runs_in_ten_batches_in_its_run_folder(tmp_path, fast):
     import pandas as pd
 
     b = boron_setup(HeadlessBackend(tmp_path), seed=7, ions=10)
-    b._doc["_live"] = True  # the session's live flag (the window's check box)
+    b.set_section("run", {"live": True})
     b.save_setup("boron.yaml")
     folder = Path(b.start_run()["folder"])
     wait_until(finished(b))

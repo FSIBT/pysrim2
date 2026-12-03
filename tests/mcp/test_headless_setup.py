@@ -258,7 +258,7 @@ def test_settings_and_beam_sections_set_those_keys(tmp_path):
 
 def live_session(tmp_path):
     b = valid_setup(HeadlessBackend(tmp_path))
-    b._doc["_live"] = True  # what the window's check box does
+    b.set_section("run", {"live": True})
     return b
 
 
@@ -269,10 +269,22 @@ def test_live_is_beside_the_setup_not_in_it(tmp_path):
     assert live_session(tmp_path).get_setup()["live"] is True
 
 
-def test_live_is_not_a_run_setting(tmp_path):
+def test_set_section_run_sets_the_live_flag_and_not_the_setup(tmp_path):
+    b = valid_setup(HeadlessBackend(tmp_path))
+    got = b.set_section("run", {"live": True, "number_ions": 120})
+    assert got["live"] is True and "live" not in got["setup"]
+    assert got["setup"]["number_ions"] == 120  # the other keys apply as usual
+    assert b.set_section("run", {"live": False})["live"] is False
+
+
+def test_live_must_be_a_bool_and_is_refused_for_a_scan(tmp_path):
     b = valid_setup(HeadlessBackend(tmp_path))
     with pytest.raises(BackendError, match="live"):
+        b.set_section("run", {"live": "yes"})
+    b.set_section("scan", {"grid": {"ion.energy_keV": [10, 20]}, "ions": 50})
+    with pytest.raises(BackendError, match="scan"):
         b.set_section("run", {"live": True})
+    assert b.get_setup()["live"] is False
 
 
 def test_live_is_not_saved_and_a_reopened_file_is_not_live(tmp_path):

@@ -60,7 +60,8 @@ from srim.scan.spec import normalise_key
 from srim.spec import SpecError, apply_overrides
 
 #: the keys of the ``"run"`` alias of ``set_section``: the spec's keys other than ion and target.
-#: ``live`` is not one: it is the session's flag, never part of the setup or its file
+#: ``live`` is not one: it is the session's flag (a special key of the alias), never part of the
+#: setup or its file
 RUN_KEYS = ("number_ions", "calculation", "seed", "settings", "beam")
 #: the scan keys of ``scan.<key>=value``; ``grid.<key>`` takes a list of values
 SCAN_KEYS = ("grid", "ions", "batch_ions", "seed", "keep_seed", "extract")
@@ -673,14 +674,38 @@ def _keep_app_keys(new: dict, old: dict) -> dict:
 
 
 def _set_run(doc: dict, value: dict) -> None:
+    """The ``"run"`` alias. ``live`` is the one session-only key: it sets the session's flag
+    (:func:`_set_live`), is not in :data:`RUN_KEYS` and is never saved."""
     for key in value:
-        if key not in RUN_KEYS:
-            raise BackendError(f"unknown run setting {key!r} (allowed: {', '.join(RUN_KEYS)})")
+        if key not in RUN_KEYS and key != "live":
+            raise BackendError(
+                f"unknown run setting {key!r} (allowed: {', '.join(RUN_KEYS)}, live)"
+            )
+    if "live" in value:
+        _set_live(doc, value["live"])
     for key, item in value.items():
+        if key == "live":
+            continue
         if item is None and key == "beam":
             doc.pop("beam", None)  # no beam options: a plain beam
         else:
             doc[key] = deepcopy(item)
+
+
+def _set_live(doc: dict, value: Any) -> None:
+    """Turn the session's live flag (``_live``) on or off. It is not for a scan: a scan already
+    shows each point as it finishes, so it is refused while the setup has one."""
+    if not isinstance(value, bool):
+        raise BackendError("run.live must be true or false")
+    if value and "_scan" in doc:
+        raise BackendError(
+            "the live option does not apply to a scan (a scan already shows each point as it "
+            "finishes): remove the scan first, with set_section scan to null"
+        )
+    if value:
+        doc["_live"] = True
+    else:
+        doc.pop("_live", None)
 
 
 def _set_scan_section(doc: dict, value: Any) -> None:

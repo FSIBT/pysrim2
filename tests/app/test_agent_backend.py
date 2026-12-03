@@ -802,9 +802,17 @@ def test_live_is_beside_the_setup_and_follows_the_check_box(qtbot, win, backend)
     assert got["live"] is True and "live" not in got["setup"]
 
 
-def test_live_is_not_a_run_setting(backend):
+def test_set_section_run_live_sets_the_flag_and_the_check_box(qtbot, win, backend):
+    got = backend.handle("set_section", {"name": "run", "value": {"live": True}})
+    assert got["live"] is True and "live" not in got["setup"]
+    assert win.editors["settings"].live_box.isChecked()
+    backend.handle("set_section", {"name": "run", "value": {"live": False}})
+    assert not win.editors["settings"].live_box.isChecked()
+
+
+def test_live_must_be_a_bool_in_the_app_too(backend):
     with pytest.raises(BackendError, match="live"):
-        backend.handle("set_section", {"name": "run", "value": {"live": True}})
+        backend.handle("set_section", {"name": "run", "value": {"live": "yes"}})
 
 
 def test_the_run_alias_and_settings_section_match_the_headless_backend(
@@ -812,7 +820,10 @@ def test_the_run_alias_and_settings_section_match_the_headless_backend(
 ):
     headless = HeadlessBackend(tmp_path, settings=AppSettings(route="wine"))
     headless.open_setup(str(setup_file))
-    for name, value in (("run", {"number_ions": 150}), ("settings", {"description": "x"})):
+    for name, value in (
+        ("run", {"number_ions": 150, "live": True}),
+        ("settings", {"description": "x"}),
+    ):
         headless.set_section(name, value)
         backend.handle("set_section", {"name": name, "value": value})
     assert backend.handle("get_setup", {}) == headless.get_setup()

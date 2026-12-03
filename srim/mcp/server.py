@@ -248,7 +248,9 @@ def build_server(
         """Replace a whole run.yaml section: "ion", "target" (a list of layers), "settings",
         "beam" (None: a plain beam) or "scan" (None makes it a single run). number_ions,
         calculation and seed go through set_values. "run" is an alias for those keys together
-        (settings, beam and the three), kept for older clients. All or nothing."""
+        (settings, beam and the three), kept for older clients. {"live": true} in "run" shows the
+        results of a single run while it goes (normally ten batches; not identical to a run without
+        it); it is a session flag and is never saved. All or nothing."""
         return await state.run(ctx, lambda t: t.set_section(name, value))
 
     @server.tool()
