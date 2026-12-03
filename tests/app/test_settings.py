@@ -120,3 +120,25 @@ def test_a_bad_agent_limit_gives_its_default_and_keeps_the_others(tmp_path, fiel
     loaded = load_settings(path)
     assert getattr(loaded, field) == getattr(AppSettings(), field)
     assert loaded.theme == "dark"
+
+
+def test_a_saved_file_has_version_1_and_keeps_unknown_keys(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"x": 1, "theme": "dark"}))
+    settings = load_settings(path)
+    settings.theme = "light"
+    save_settings(settings, path)
+    data = json.loads(path.read_text())
+    assert data["version"] == 1
+    assert data["x"] == 1
+    assert data["theme"] == "light"
+
+
+def test_a_newer_settings_file_keeps_its_version_and_unknown_keys(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"version": 2, "future": {"k": 1}, "theme": "dark"}))
+    save_settings(load_settings(path), path)
+    data = json.loads(path.read_text())
+    assert data["version"] == 2
+    assert data["future"] == {"k": 1}
+    assert data["theme"] == "dark"

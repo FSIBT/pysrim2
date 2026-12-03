@@ -117,9 +117,9 @@ def test_a_delete_that_rewrites_a_broken_file_keeps_it_as_bak(tmp_path):
     path = tmp_path / "materials.json"
     save_user_material(glass("SiO2"), path)
     save_user_material(glass("Kapton"), path)
-    entries = json.loads(path.read_text(encoding="utf-8"))
-    entries.append({"name": "broken"})  # no density, no elements: skipped on load
-    path.write_text(json.dumps(entries), encoding="utf-8")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["materials"].append({"name": "broken"})  # no density, no elements: skipped on load
+    path.write_text(json.dumps(data), encoding="utf-8")
     original = path.read_bytes()
     delete_user_material("SiO2", path)
     assert (tmp_path / "materials.json.bak").read_bytes() == original
@@ -136,3 +136,36 @@ def test_an_intact_file_gets_no_bak(tmp_path):
 def test_no_file_gets_no_bak(tmp_path):
     save_user_material(glass("SiO2"), tmp_path / "materials.json")
     assert not (tmp_path / "materials.json.bak").exists()
+
+
+def test_the_file_is_versioned_and_an_old_list_is_saved_in_object_form(tmp_path):
+    path = tmp_path / "materials.json"
+    old = {"name": "Kapton", "density_g_cm3": 1.42, "phase": 0, "elements": [new_element("C")]}
+    path.write_text(json.dumps([old]), encoding="utf-8")
+    assert [m.name for m in load_user_materials(path)] == ["Kapton"]
+    save_user_material(glass("SiO2"), path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["version"] == 1
+    assert [m["name"] for m in data["materials"]] == ["Kapton", "SiO2"]
+
+
+def test_a_newer_file_keeps_its_version_and_unknown_keys(tmp_path):
+    path = tmp_path / "materials.json"
+    save_user_material(glass("SiO2"), path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["version"] = 2
+    data["future"] = {"a": 1}
+    data["materials"][0]["note"] = "keep me"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert load_user_materials(path) == [glass("SiO2")]
+    save_user_material(
+        glass(
+            "SiO2",
+        ),
+        path,
+    )
+    save_user_material(glass("Kapton"), path)
+    out = json.loads(path.read_text(encoding="utf-8"))
+    assert out["version"] == 2
+    assert out["future"] == {"a": 1}
+    assert out["materials"][0]["note"] == "keep me"

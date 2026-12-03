@@ -39,6 +39,45 @@ class AppSettings:
     agent_socket: bool = True
 
 
+#: the version the app writes in its JSON files
+FILE_VERSION = 1
+
+
+def _file_version(data: dict) -> int:
+    """The ``version`` of a loaded file; a missing or bad one counts as the current version.
+
+    A file written by a newer pysrim2 keeps its higher version when the app saves it.
+    """
+    version = data.get("version")
+    if isinstance(version, int) and not isinstance(version, bool) and version >= FILE_VERSION:
+        return version
+    return FILE_VERSION
+
+
+def read_envelope(path: Path, key: str) -> tuple[int, dict, list | None]:
+    """Read a list file: ``(version, other top-level keys, the list)``.
+
+    The old bare list reads as version 1 with no other keys. A missing or broken file, or one
+    whose ``key`` is not a list, gives ``None`` for the list.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return FILE_VERSION, {}, None
+    if isinstance(data, list):
+        return FILE_VERSION, {}, data
+    if not isinstance(data, dict):
+        return FILE_VERSION, {}, None
+    extras = {k: v for k, v in data.items() if k not in ("version", key)}
+    items = data.get(key)
+    return _file_version(data), extras, items if isinstance(items, list) else None
+
+
+def write_envelope(path: Path, key: str, version: int, extras: dict, items: list, prefix: str):
+    """Write ``{"version": ..., <extras>, key: items}`` atomically."""
+    _write_json_atomic(path, {"version": version, **extras, key: items}, prefix)
+
+
 def settings_path() -> Path:
     return data_dir() / "app" / "settings.json"
 
@@ -95,7 +134,18 @@ def load_settings(path: Path | None = None) -> AppSettings:
 def save_settings(settings: AppSettings, path: Path | None = None) -> None:
     """Write ``settings`` to ``path`` (default: the settings file), atomically."""
     path = path or settings_path()
-    _write_json_atomic(path, asdict(settings), ".settings-")
+    data: dict = {}
+    version = FILE_VERSION
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = None
+    if isinstance(old, dict):
+        data = dict(old)
+        version = _file_version(old)
+    data.update(asdict(settings))
+    data["version"] = version
+    _write_json_atomic(path, {"version": data.pop("version"), **data}, ".settings-")
 
 
 def _write_json_atomic(path: Path, data, prefix: str) -> None:

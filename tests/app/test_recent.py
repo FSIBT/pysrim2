@@ -107,3 +107,28 @@ def test_a_scan_folder_has_no_problem(tmp_path):
     folder.mkdir()
     (folder / ".pysrim2-scan").write_text("pysrim2 scan folder\n", encoding="utf-8")
     assert entry_problem(RecentEntry(str(folder), RUN, "")) is None
+
+
+def test_the_file_is_versioned_and_an_old_list_is_saved_in_object_form(tmp_path):
+    path = tmp_path / "recent.json"
+    old = {"path": "/a/run.yaml", "kind": SETUP, "opened": "2026-01-01T00:00:00+00:00"}
+    path.write_text(json.dumps([old]), encoding="utf-8")
+    assert [e.path for e in load_recent(path)] == ["/a/run.yaml"]
+    add_recent(new_entry(tmp_path / "b.yaml", SETUP), path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["version"] == 1
+    assert len(data["recent"]) == 2
+
+
+def test_a_newer_file_keeps_its_version_and_unknown_keys(tmp_path):
+    path = tmp_path / "recent.json"
+    entry = {"path": "/a/run.yaml", "kind": SETUP, "opened": "t", "pinned": True}
+    path.write_text(json.dumps({"version": 2, "future": [1], "recent": [entry]}), encoding="utf-8")
+    add_recent(new_entry(tmp_path / "b.yaml", SETUP), path)
+    add_recent(RecentEntry("/a/run.yaml", SETUP, "later"), path)
+    out = json.loads(path.read_text(encoding="utf-8"))
+    assert out["version"] == 2
+    assert out["future"] == [1]
+    (kept,) = [e for e in out["recent"] if e["path"] == "/a/run.yaml"]
+    assert kept["pinned"] is True
+    assert kept["opened"] == "later"

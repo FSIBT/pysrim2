@@ -1,14 +1,16 @@
-"""The user's own materials: ``<data dir>/app/materials.json``, a list of entries.
+"""The user's own materials: ``<data dir>/app/materials.json``.
+
+The file is ``{"version": 1, "materials": [...]}`` (the old bare list reads too); unknown keys and
+a higher version are kept on save.
 
 Each entry is a material with a name, a density in g/cm³, a phase and its elements (as
 :func:`srim.app.model.new_element` makes them, isotopes included). A file that is missing,
-not JSON or not a list reads as no materials, and an entry that is not a mapping, has no
+not JSON or without a list reads as no materials, and an entry that is not a mapping, has no
 name or density, or has a bad element is skipped; the rest still load. Writes go through
 the atomic writer of :mod:`srim.app.settings`. A save or delete that would rewrite a file that
 does not load in full first copies it to ``materials.json.bak``. Nothing here imports Qt.
 """
 
-import json
 import math
 import numbers
 import shutil
@@ -17,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from srim.app.model import new_element
-from srim.app.settings import _write_json_atomic
+from srim.app.settings import read_envelope, write_envelope
 from srim.paths import data_dir
 
 _ELEMENT_NUMBERS = ("stoich", "displacement_eV", "lattice_eV", "surface_eV")
@@ -90,11 +92,8 @@ def _to_json(material: UserMaterial) -> dict:
 
 def _loads_in_full(path: Path) -> bool:
     """True when the file is a list whose every entry is a material (an empty list too)."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(data, list) and all(_material(raw) is not None for raw in data)
+    _, _, data = read_envelope(path, "materials")
+    return data is not None and all(_material(raw) is not None for raw in data)
 
 
 def _keep_damaged_copy(path: Path) -> None:
@@ -110,13 +109,25 @@ def _keep_damaged_copy(path: Path) -> None:
 def load_user_materials(path: Path | None = None) -> list[UserMaterial]:
     """The saved materials in file order; a broken file or entry gives none or is skipped."""
     path = path or materials_path()
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
-    if not isinstance(data, list):
+    _, _, data = read_envelope(path, "materials")
+    if data is None:
         return []
     return [m for m in (_material(raw) for raw in data) if m is not None]
+
+
+def _write(path: Path, materials: list[UserMaterial]) -> None:
+    """Write ``materials``, keeping the file's version, unknown top-level keys and the unknown
+    keys of each entry (matched by name)."""
+    version, extras, raw = read_envelope(path, "materials")
+    old = {
+        r["name"]: r for r in raw or [] if isinstance(r, dict) and isinstance(r.get("name"), str)
+    }
+    items = []
+    for material in materials:
+        entry = _to_json(material)
+        kept = {k: v for k, v in old.get(material.name, {}).items() if k not in entry}
+        items.append({**kept, **entry})
+    write_envelope(path, "materials", version, extras, items, ".materials-")
 
 
 def save_user_material(material: UserMaterial, path: Path | None = None) -> None:
@@ -140,7 +151,7 @@ def save_user_material(material: UserMaterial, path: Path | None = None) -> None
     if not placed:
         out.append(material)
     _keep_damaged_copy(path)
-    _write_json_atomic(path, [_to_json(m) for m in out], ".materials-")
+    _write(path, out)
 
 
 def delete_user_material(name: str, path: Path | None = None) -> None:
@@ -150,4 +161,4 @@ def delete_user_material(name: str, path: Path | None = None) -> None:
     kept = [m for m in current if m.name != name]
     if len(kept) != len(current):
         _keep_damaged_copy(path)
-        _write_json_atomic(path, [_to_json(m) for m in kept], ".materials-")
+        _write(path, kept)

@@ -1,20 +1,21 @@
 """The recent setups and runs the app offers in File > Open recent: ``<data dir>/app/recent.json``.
 
-A list of entries, newest first, at most :data:`RECENT_LIMIT`. An entry is a setup (a
+The file is ``{"version": 1, "recent": [...]}`` (the old bare list reads too; unknown keys and a
+higher version are kept on save): entries, newest first, at most :data:`RECENT_LIMIT`. An entry
+is a setup (a
 ``run.yaml``, kind :data:`SETUP`) or a run folder (kind :data:`RUN`), with the time it was opened
-(ISO 8601, UTC). A file that is missing or is not a list reads as no entries; an entry that is
+(ISO 8601, UTC). A file that is missing or has no list reads as no entries; an entry that is
 not a recent entry is skipped and the rest still load. Writes go through the atomic writer of
 :mod:`srim.app.settings`. :func:`entry_problem` says why an entry cannot be opened now (a
 moved or deleted file or folder, or a folder that is not a run folder). Nothing here imports Qt.
 """
 
-import json
 import os
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from srim.app.settings import _write_json_atomic
+from srim.app.settings import read_envelope, write_envelope
 from srim.paths import data_dir
 from srim.scan.executor import MARKER_NAME
 
@@ -60,11 +61,8 @@ def _entry(raw) -> RecentEntry | None:
 def load_recent(path: Path | None = None) -> list[RecentEntry]:
     """The saved entries, newest first; a missing or broken file gives none."""
     path = path or recent_path()
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
-    if not isinstance(data, list):
+    _, _, data = read_envelope(path, "recent")
+    if data is None:
         return []
     entries = [entry for entry in (_entry(raw) for raw in data) if entry is not None]
     return entries[:RECENT_LIMIT]
@@ -77,7 +75,16 @@ def add_recent(entry: RecentEntry, path: Path | None = None) -> None:
     entry = RecentEntry(os.path.abspath(entry.path), entry.kind, entry.opened)
     rest = [saved for saved in load_recent(path) if saved.path != entry.path]
     entries = [entry, *rest][:RECENT_LIMIT]
-    _write_json_atomic(path, [asdict(e) for e in entries], ".recent-")
+    version, extras, raw = read_envelope(path, "recent")
+    old = {
+        r["path"]: r for r in raw or [] if isinstance(r, dict) and isinstance(r.get("path"), str)
+    }
+    items = []
+    for e in entries:
+        known = asdict(e)
+        kept = {k: v for k, v in old.get(e.path, {}).items() if k not in known}
+        items.append({**kept, **known})
+    write_envelope(path, "recent", version, extras, items, ".recent-")
 
 
 def entry_problem(entry: RecentEntry) -> str | None:
