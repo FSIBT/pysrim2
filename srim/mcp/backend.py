@@ -109,10 +109,10 @@ class Backend(Protocol):
     def open_run(self, folder: str) -> dict:
         """``{"folder", "finished", "points"}`` of a run folder, read back (finished or not)."""
 
-    def summary(self, folder: str | None, point: int | None = None) -> list[dict]:
-        """The implant summary of a point, as one row: mean depth and straggle (nm), the lateral
-        and radial ranges, and ``capped``. A scan needs ``point``. None for ``folder`` is the
-        run of :meth:`run_status`. Raises :class:`BackendError`."""
+    def summary(self, folder: str | None, point: int | None = None) -> dict:
+        """The implant summary of a point, as one row (a dict): mean depth and straggle (nm), the
+        lateral and radial ranges, and ``capped``. A scan needs ``point``. None for ``folder`` is
+        the run of :meth:`run_status`. Raises :class:`BackendError`."""
 
     def available_plots(self, folder: str | None, point: int | None = None) -> list[dict]:
         """Every plot: ``{"key", "title", "available", "reason"}`` (the reason when it is not

@@ -331,7 +331,7 @@ def test_an_export_into_a_folder_with_a_foreign_file_asks(tmp_path):
     asker = Asker("denied")
     tools = make_tools(tmp_path, real_backend(tmp_path), ask=asker)
     with pytest.raises(BackendError, match="did not allow"):
-        tools.export(str(folder), "csv", "out")
+        tools.export("csv", "out", str(folder))
     assert (tmp_path / "out" / "ioniz.csv").read_text(encoding="utf-8") == "theirs"
     assert len(asker.asked) == 1 and "ioniz.csv" in asker.asked[0]
 
@@ -339,22 +339,22 @@ def test_an_export_into_a_folder_with_a_foreign_file_asks(tmp_path):
 def test_an_export_into_a_new_folder_does_not_ask(tmp_path):
     folder = run_folder(tmp_path)
     tools = make_tools(tmp_path, real_backend(tmp_path), ask=no_asks)
-    tools.export(str(folder), "csv", "out")
+    tools.export("csv", "out", str(folder))
     assert (tmp_path / "out" / "ioniz.csv").is_file()
 
 
 def test_an_export_may_rewrite_the_files_this_session_wrote(tmp_path):
     folder = run_folder(tmp_path)
     tools = make_tools(tmp_path, real_backend(tmp_path), ask=no_asks)
-    tools.export(str(folder), "csv", "out")
-    out = tools.export(str(folder), "csv", "out")
+    tools.export("csv", "out", str(folder))
+    out = tools.export("csv", "out", str(folder))
     assert out["mode"] == "headless" and out["written"]
 
 
 def test_an_export_passes_its_point_on(tmp_path):
     folder = run_folder(tmp_path)
     tools = make_tools(tmp_path, real_backend(tmp_path), ask=no_asks)
-    tools.export(str(folder), "csv", "out", point=0)
+    tools.export("csv", "out", str(folder), point=0)
     assert (tmp_path / "out" / "ioniz.csv").is_file()
 
 

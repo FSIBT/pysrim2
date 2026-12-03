@@ -25,7 +25,7 @@ def test_the_library_and_cli_never_import_qt(tmp_path):
         "import srim.mcp.discovery, srim.mcp.protocol\n"
         "import srim.mcp.connect\n"
         "import srim.mcp.app_client\n"
-        "import srim.mcp.results\n"
+        "import srim.mcp.results, srim.mcp.types\n"
         "import srim.mcp.tools\n"
         "import srim.mcp.install_child\n"
         "import srim.app.notebooks, srim.installer.app\n"

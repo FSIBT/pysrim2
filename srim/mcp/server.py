@@ -40,6 +40,26 @@ from srim.mcp.approval import ApprovalCodes
 from srim.mcp.backend import Backend, BackendError
 from srim.mcp.headless import HeadlessBackend
 from srim.mcp.tools import Answer, Ask, Tools
+from srim.mcp.types import (
+    ControlResult,
+    DeleteRunResult,
+    ElementResult,
+    EstimateResult,
+    ExportResult,
+    InstallPlanResult,
+    InstallStepResult,
+    MaterialsResult,
+    OpenRunResult,
+    PlotResult,
+    PlotsResult,
+    RunsResult,
+    RunStateResult,
+    SetupResult,
+    StartRunResult,
+    StatusResult,
+    SummaryResult,
+    TableResult,
+)
 
 #: how long the user has to answer an ask before it counts as "timed out" (a refusal)
 ASK_SECONDS = 300.0
@@ -207,34 +227,34 @@ def build_server(
     )
 
     @server.tool()
-    async def status(ctx: Context) -> dict:
+    async def status(ctx: Context) -> StatusResult:
         """Whether SRIM is ready, the doctor's checks, the setup's file and the latest run."""
         return await state.run(ctx, lambda t: t.status(), read_only=True)
 
     @server.tool()
-    async def get_setup(ctx: Context) -> dict:
+    async def get_setup(ctx: Context) -> SetupResult:
         """The current run setup (the run.yaml layout), its file and what it still needs."""
         return await state.run(ctx, lambda t: t.get_setup(), read_only=True)
 
     @server.tool()
-    async def lookup_element(ctx: Context, text: str) -> dict:
+    async def lookup_element(ctx: Context, text: str) -> ElementResult:
         """Look up an element or isotope by its symbol or name (e.g. "N", "N15")."""
         return await state.run(ctx, lambda t: t.lookup_element(text), read_only=True)
 
     @server.tool()
-    async def find_material(ctx: Context, text: str) -> dict:
+    async def find_material(ctx: Context, text: str) -> MaterialsResult:
         """Look up a compound or material with its formula and density (e.g. "SiO2")."""
         return await state.run(ctx, lambda t: t.find_material(text), read_only=True)
 
     @server.tool()
     async def estimate(
         ctx: Context, workers: int | None = None, batch_ions: int | None = None
-    ) -> dict:
+    ) -> EstimateResult:
         """The time, workers and cores a run of the setup would take. Changes nothing."""
         return await state.run(ctx, lambda t: t.estimate(workers, batch_ions), read_only=True)
 
     @server.tool()
-    async def set_values(ctx: Context, assignments: list[str]) -> dict:
+    async def set_values(ctx: Context, assignments: list[str]) -> SetupResult:
         """Set values of the setup by key, as in the command line: "ion.energy_keV=40",
         "number_ions=1000", "scan.grid.ion.energy_keV=[20, 40]". All or nothing."""
         return await state.run(ctx, lambda t: t.set_values(assignments))
@@ -244,7 +264,7 @@ def build_server(
         ctx: Context,
         name: Literal["ion", "target", "settings", "beam", "scan", "run"],
         value: Any,
-    ) -> dict:
+    ) -> SetupResult:
         """Replace a whole run.yaml section: "ion", "target" (a list of layers), "settings",
         "beam" (None: a plain beam) or "scan" (None makes it a single run). number_ions,
         calculation and seed go through set_values. "run" is an alias for those keys together
@@ -254,19 +274,19 @@ def build_server(
         return await state.run(ctx, lambda t: t.set_section(name, value))
 
     @server.tool()
-    async def open_setup(ctx: Context, path: str, confirm_code: str | None = None) -> dict:
+    async def open_setup(ctx: Context, path: str, confirm_code: str | None = None) -> SetupResult:
         """Open a run.yaml (relative paths are from the working directory)."""
         return await state.run(ctx, lambda t: t.open_setup(path, confirm_code))
 
     @server.tool()
-    async def new_setup(ctx: Context, confirm_code: str | None = None) -> dict:
+    async def new_setup(ctx: Context, confirm_code: str | None = None) -> SetupResult:
         """Start an empty setup (asks first when the current one has unsaved changes)."""
         return await state.run(ctx, lambda t: t.new_setup(confirm_code))
 
     @server.tool()
     async def save_setup(
         ctx: Context, path: str | None = None, confirm_code: str | None = None
-    ) -> dict:
+    ) -> SetupResult:
         """Save the setup to a run.yaml (its own file when no path is given). A run needs one."""
         return await state.run(ctx, lambda t: t.save_setup(path, confirm_code))
 
@@ -276,110 +296,121 @@ def build_server(
         workers: int | None = None,
         batch_ions: int | None = None,
         confirm_code: str | None = None,
-    ) -> dict:
+    ) -> StartRunResult:
         """Start a run of the saved setup in its own run folder. Asks first when the run is
         estimated over the configured time limit or wants more cores than the configured share
         (30 minutes and half the cores by default)."""
         return await state.run(ctx, lambda t: t.start_run(workers, batch_ions, confirm_code))
 
     @server.tool()
-    async def run_status(ctx: Context, folder: str | None = None) -> dict:
+    async def run_status(ctx: Context, folder: str | None = None) -> RunStateResult:
         """The state of a run (its progress and points). Default: the latest run."""
         return await state.run(ctx, lambda t: t.run_status(folder), read_only=True)
 
     @server.tool()
-    async def control_run(ctx: Context, action: str, folder: str | None = None) -> dict:
+    async def control_run(
+        ctx: Context, action: Literal["pause", "resume", "stop"], folder: str | None = None
+    ) -> ControlResult:
         """Pause, resume or stop a run. action is "pause", "resume" or "stop"."""
         return await state.run(ctx, lambda t: t.control_run(action, folder))
 
     @server.tool()
-    async def list_runs(ctx: Context, setup_path: str | None = None) -> dict:
+    async def list_runs(ctx: Context, setup_path: str | None = None) -> RunsResult:
         """The run folders of a setup, newest first, with their status."""
         return await state.run(ctx, lambda t: t.list_runs(setup_path), read_only=True)
 
     @server.tool()
-    async def open_run(ctx: Context, folder: str, confirm_code: str | None = None) -> dict:
+    async def open_run(ctx: Context, folder: str, confirm_code: str | None = None) -> OpenRunResult:
         """Read an earlier run folder: whether it finished and its points. In the app the
         unsaved changes of the setup are asked about first (they are replaced)."""
         return await state.run(ctx, lambda t: t.open_run(folder, confirm_code))
 
     @server.tool()
-    async def delete_run(ctx: Context, folder: str, confirm_code: str | None = None) -> dict:
+    async def delete_run(
+        ctx: Context, folder: str, confirm_code: str | None = None
+    ) -> DeleteRunResult:
         """Delete a run folder of the setup (always asks first). A running one is refused."""
         return await state.run(ctx, lambda t: t.delete_run(folder, confirm_code))
 
     @server.tool()
-    async def summary(ctx: Context, folder: str | None = None, point: int | None = None) -> dict:
+    async def summary(
+        ctx: Context, folder: str | None = None, point: int | None = None
+    ) -> SummaryResult:
         """The implant summary of a run, one row: mean depth and straggle. A scan needs a point."""
         return await state.run(ctx, lambda t: t.summary(folder, point), read_only=True)
 
     @server.tool()
     async def available_plots(
         ctx: Context, folder: str | None = None, point: int | None = None
-    ) -> dict:
+    ) -> PlotsResult:
         """The plots of a run, with their keys, and whether each one is available."""
         return await state.run(ctx, lambda t: t.available_plots(folder, point), read_only=True)
 
     @server.tool()
     async def table(
         ctx: Context,
+        key: str,
         folder: str | None = None,
         point: int | None = None,
-        key: str = "",
         max_rows: int = 500,
-    ) -> dict:
-        """The data behind a plot key, at most max_rows rows (5000 at most)."""
-        return await state.run(ctx, lambda t: t.table(folder, point, key, max_rows), read_only=True)
+    ) -> TableResult:
+        """The data behind a plot key (see available_plots): at most max_rows rows (5000)."""
+        return await state.run(ctx, lambda t: t.table(key, folder, point, max_rows), read_only=True)
 
-    @server.tool(structured_output=False)
+    @server.tool()
     async def plot(
-        ctx: Context, folder: str | None = None, point: int | None = None, key: str = ""
-    ) -> CallToolResult:
-        """Draw a plot of a run. Returns the picture and its details (the saved file's path)."""
-        details = await state.run(ctx, lambda t: t.plot(folder, point, key), read_only=True)
+        ctx: Context, key: str, folder: str | None = None, point: int | None = None
+    ) -> PlotResult:
+        """Draw a plot of a run. Returns the picture and its details (the saved file's path). The
+        picture is image content; the details are the structured result and also its text."""
+        details = await state.run(ctx, lambda t: t.plot(key, folder, point), read_only=True)
         png = await anyio.to_thread.run_sync(Path(details["path"]).read_bytes)
-        return CallToolResult(
+        # a CallToolResult is passed through as it is; PlotResult only publishes the schema
+        return CallToolResult(  # type: ignore[return-value]
             content=[
                 Image(data=png, format="png").to_image_content(),
                 TextContent(type="text", text=json.dumps(details, sort_keys=True)),
-            ]
+            ],
+            structured_content=dict(details),
         )
 
     @server.tool()
     async def export(
         ctx: Context,
-        folder: str | None,
-        fmt: str,
+        format: Literal["csv", "parquet", "hdf5"],
         dest: str,
-        include_collision: bool = False,
+        folder: str | None = None,
         point: int | None = None,
+        include_collision: bool = False,
         confirm_code: str | None = None,
-    ) -> dict:
+    ) -> ExportResult:
         """Export a run's tables as csv, parquet or hdf5 to dest. Asks first before it replaces
         a file this session did not write."""
         return await state.run(
             ctx,
-            lambda t: t.export(folder, fmt, dest, include_collision, point, confirm_code),
+            lambda t: t.export(format, dest, folder, point, include_collision, confirm_code),
         )
 
     @server.tool()
-    async def install_plan(ctx: Context, components: list[str] | None = None) -> dict:
+    async def install_plan(ctx: Context, components: list[str] | None = None) -> InstallPlanResult:
         """The installer steps still to do for the components (the default ones when none),
         with their commands. Admin steps are listed, never run."""
         return await state.run(ctx, lambda t: t.install_plan(components), read_only=True)
 
     @server.tool()
-    async def install_step(ctx: Context, component: str, confirm_code: str | None = None) -> dict:
+    async def install_step(
+        ctx: Context, component: str, confirm_code: str | None = None
+    ) -> InstallStepResult:
         """Run the non-admin installer steps of one component (always asks first)."""
         return await state.run(ctx, lambda t: t.install_step(component, confirm_code))
 
     @server.tool()
-    async def undo(ctx: Context) -> dict:
+    async def undo(ctx: Context) -> SetupResult:
         """Undo the agent's last change in the pysrim2 window. Needs the app open."""
         return await state.run(ctx, lambda t: t.undo())
 
     @server.tool()
-    async def redo(ctx: Context) -> dict:
+    async def redo(ctx: Context) -> SetupResult:
         """Redo the agent's last undone change in the pysrim2 window. Needs the app open."""
         return await state.run(ctx, lambda t: t.redo())
 

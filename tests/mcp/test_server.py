@@ -406,3 +406,41 @@ def test_set_section_name_is_typed_with_the_run_yaml_names(tmp_path):
 
     name = asyncio.run(schema())["properties"]["name"]
     assert set(name["enum"]) == {"ion", "target", "settings", "beam", "scan", "run"}
+
+
+def test_summary_is_the_row_with_n_ions_at_the_top_level(tmp_path):
+    folder = run_folder(tmp_path)
+    srv = server.build_server(tmp_path, headless=HeadlessBackend(tmp_path, checks=READY))
+    result = call(srv, "summary", {"folder": str(folder)})
+    assert not result.is_error, result
+    assert result.structured_content["n_ions"] > 0
+    assert "items" not in result.structured_content
+
+
+@pytest.mark.parametrize("name", ["table", "plot"])
+def test_table_and_plot_need_a_key(tmp_path, name):
+    folder = run_folder(tmp_path)
+    srv = server.build_server(tmp_path, headless=HeadlessBackend(tmp_path, checks=READY))
+    result = call(srv, name, {"folder": str(folder)})
+    assert result.is_error
+
+
+def test_export_takes_format_and_needs_no_folder(tmp_path):
+    backend = n15_backend(tmp_path, checks=READY)
+    backend.save_setup("s.yaml")
+    runs = backend._runs_dir(None)
+    runs.mkdir(parents=True)
+    folder = run_folder(tmp_path)
+    opened = folder.rename(runs / "20260101T000000Z")
+    backend._started = opened  # the one open run
+    srv = server.build_server(tmp_path, headless=backend)
+    result = call(srv, "export", {"format": "csv", "dest": str(tmp_path / "out")})
+    assert not result.is_error, result
+    assert result.structured_content["written"]
+
+
+def test_export_refuses_the_old_fmt_name_and_an_unknown_format(tmp_path):
+    folder = run_folder(tmp_path)
+    srv = server.build_server(tmp_path, headless=HeadlessBackend(tmp_path, checks=READY))
+    assert call(srv, "export", {"folder": str(folder), "fmt": "csv", "dest": "o"}).is_error
+    assert call(srv, "export", {"folder": str(folder), "format": "xls", "dest": "o"}).is_error

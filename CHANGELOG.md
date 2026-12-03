@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/tmp/srim` is no longer searched for SRIM: the directory is writable by every user. Set `PYSRIM2_SRIM_DIR=/tmp/srim` to keep using it; `pysrim2 doctor` reports an install found there.
 - The test-only `runner_from_env` and `SCAN_RUNNER_VAR` (`PYSRIM2_SCAN_RUNNER`) moved from `srim.cli` to the private `srim._testing_runner`.
 - MCP: run statuses use underscores, one set for both backends and the app (`not_started`, `running`, `paused`, `finished`, `stopped`, `failed`, `crashed`, `unreadable`); `list_runs` returns `not_started` where it returned `not started`. `set_section` takes the run.yaml names (`ion`, `target`, `settings`, `beam`, `scan`; `run` stays an alias, and `number_ions`, `calculation` and `seed` go through `set_values`). `live` is session-only: it is no longer a run setting, `get_setup` reports it as `live` beside `setup` (not inside it), and saving never writes it (a live setup is saved as the plain spec). A 0.13 or 0.14 file saved live still opens with live on.
+- MCP results and arguments: `summary` returns the row itself (`n_ions` at the top level), not `{"items": [row]}`; `table` and `plot` need `key`; `export(fmt=...)` is `export(format=...)` with no alias (and `folder` is optional, after `dest`); `control_run.action`, `export.format` and `set_section.name` are enumerated (`Literal`) in the tool schema. The backends' `summary` returns a dict.
 
 ### Deprecated
 
@@ -38,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- MCP: every tool has a typed result (`srim.mcp.types`), published as the tool's output schema, and `docs/agents.md` has the tool contract as a table (parameters, defaults, result keys); minor releases may add result keys, so agents must ignore keys they don't know. `docs/api/mcp.md` lists its members explicitly, with the `activity.jsonl` field table and the closed set of `answer` values.
 - run.yaml schema 1.2: `bounds` on a distribution. A file without bounds keeps its lowest version, and `spec_hash` and `cache_key` still hash `bounds` as `range`, so ids and cache keys are unchanged.
 - Every shape exposes its run.yaml parameters as read-only properties (`value`, `low`, `high`, `mode`, `mu`, `sigma`, `mean`, `edges`, `counts`, `file`, `ref`), and `Shape.mean_value()`.
 - `SRResults.df` (columns `energy_keV`, `electronic_stopping_<unit>`, `nuclear_stopping_<unit>`, `projected_range_nm`, `longitudinal_straggling_nm`, `lateral_straggling_nm`; each row's range, straggling and energy converted by its own unit) and `SRResults.metadata` (`ion_symbol`, `ion_mass_amu`, `density_g_cm3`, `density_atoms_cm3`, `output_type`, `stopping_unit`).

@@ -384,7 +384,7 @@ class AppClient:
 
     # --- the results (computed here from the run folder) -----------------------------
 
-    def summary(self, folder: str | None, point: int | None = None) -> list[dict]:
+    def summary(self, folder: str | None, point: int | None = None) -> dict:
         return results_lib.summary(self._folder(folder), point)
 
     def available_plots(self, folder: str | None, point: int | None = None) -> list[dict]:

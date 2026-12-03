@@ -90,15 +90,14 @@ def test_the_depth_profile_is_a_plot_and_a_table(tmp_path):
 
 
 def test_summary_gives_the_mean_depth(tmp_path):
-    rows = results.summary(run_folder(tmp_path))
-    assert len(rows) == 1
-    row = rows[0]
+    row = results.summary(run_folder(tmp_path))
+    assert isinstance(row, dict)
     assert row["n_ions"] == RANGE_ROWS
     assert row["capped"] is False
     expected = implant_summary(Range3D(str(ONE)).df)["mean_depth_nm"]
     assert row["mean_depth_nm"] == pytest.approx(expected)
     assert row["straggle_depth_nm"] > 0
-    json.dumps(rows, allow_nan=False)  # plain JSON, no NaN
+    json.dumps(row, allow_nan=False)  # plain JSON, no NaN
 
 
 def test_a_big_per_ion_output_is_never_read_whole(tmp_path, monkeypatch):
@@ -108,7 +107,7 @@ def test_a_big_per_ion_output_is_never_read_whole(tmp_path, monkeypatch):
     assert table["capped"] is True
     assert table["total_rows"] is None
     assert len(table["rows"]) <= 10
-    row = results.summary(folder)[0]
+    row = results.summary(folder)
     assert row["capped"] is True
     assert row["n_ions"] == 10
 
@@ -163,7 +162,7 @@ def test_a_scan_needs_a_point(tmp_path):
 def test_a_point_of_a_scan_is_read_by_its_index(tmp_path):
     pytest.importorskip("matplotlib")
     folder = run_folder(tmp_path, points=3)
-    assert results.summary(folder, 2)[0]["n_ions"] == RANGE_ROWS
+    assert results.summary(folder, 2)["n_ions"] == RANGE_ROWS
     first = results.render_plot(folder, 0, "range_profile", tmp_path / "plots")
     last = results.render_plot(folder, 2, "range_profile", tmp_path / "plots")
     assert first.name == "range_profile-point0.png"
@@ -182,7 +181,7 @@ def test_a_point_without_outputs_is_refused(tmp_path):
     scan = Scan(spec(), grid={"ion.energy_keV": [10.0, 20.0]}, seed=7)
     folder = tmp_path / "run"
     finished_scan(folder, scan, [DONE, "SRIM failed"], source=ONE)
-    assert results.summary(folder, 0)[0]["n_ions"] == RANGE_ROWS
+    assert results.summary(folder, 0)["n_ions"] == RANGE_ROWS
     with pytest.raises(BackendError, match="no outputs"):
         results.summary(folder, 1)
 
@@ -260,7 +259,7 @@ def test_the_headless_backend_plots_and_tables_a_run_folder(tmp_path):
     assert out == {"path": str(folder / "plots" / "range_profile.png"), "shown": False}
     assert Path(out["path"]).read_bytes()[:8] == PNG
     assert backend.table(str(folder), None, "range_profile", 20)["columns"][0] == "depth_nm"
-    assert backend.summary(str(folder))[0]["n_ions"] == RANGE_ROWS
+    assert backend.summary(str(folder))["n_ions"] == RANGE_ROWS
 
 
 def test_the_headless_backend_exports_relative_to_its_folder(tmp_path):

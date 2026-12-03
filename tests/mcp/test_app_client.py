@@ -70,7 +70,10 @@ def setup_echo(number, method, params):
     """Answers a setup request (set_values and the like) with a setup that says how big the
     request was: the app's setup answer, so it passes the client's check."""
     size = len(json.dumps(params))
-    return ("result", {"path": None, "setup": {"size": size}, "problems": [], "modified": True})
+    return (
+        "result",
+        {"path": None, "setup": {"size": size}, "live": False, "problems": [], "modified": True},
+    )
 
 
 def refuse_all(number, method, params):
@@ -218,7 +221,10 @@ def setup_answer(path: Path):
 
     def answer(number, method, params):
         if method == "get_setup":
-            return ("result", {"path": str(path), "setup": {}, "problems": [], "modified": False})
+            return (
+                "result",
+                {"path": str(path), "setup": {}, "live": False, "problems": [], "modified": False},
+            )
         if method == "folder_in_use":
             return ("result", False)  # no folder is open in this app
         return refuse_all(number, method, params)
@@ -650,7 +656,7 @@ def test_the_setup_comes_from_the_saved_file_when_the_app_closes(tmp_path, fake_
     app = fake_app(
         answer=lambda n, m, p: (
             "result",
-            {"path": str(saved), "setup": {}, "problems": [], "modified": True},
+            {"path": str(saved), "setup": {}, "live": False, "problems": [], "modified": True},
         )
     )
     link = AppLink(cwd=tmp_path, retry_seconds=0.0)
@@ -674,7 +680,7 @@ def test_a_new_setup_in_the_app_is_an_empty_setup_after_it_closes(tmp_path, fake
     app = fake_app(
         answer=lambda n, m, p: (
             "result",
-            {"path": None, "setup": {}, "problems": [], "modified": True},
+            {"path": None, "setup": {}, "live": False, "problems": [], "modified": True},
         )
     )
     link = AppLink(cwd=tmp_path, retry_seconds=0.0)
@@ -778,7 +784,10 @@ def test_the_app_answers_while_it_is_open(tmp_path, fake_app):
 def test_each_call_is_logged_to_the_app_with_its_whole_entry(tmp_path, fake_app):
     app = fake_app(
         answer=lambda n, m, p: (
-            ("result", {"path": None, "setup": {}, "problems": [], "modified": False})
+            (
+                "result",
+                {"path": None, "setup": {}, "live": False, "problems": [], "modified": False},
+            )
             if m == "get_setup"
             else default_answer(n, m, p)
         )
@@ -799,7 +808,10 @@ def test_an_ask_about_a_start_goes_to_the_app_dialog(tmp_path, fake_app):
         if method == "status":
             return ("result", READY_STATUS)
         if method == "get_setup":
-            return ("result", {"path": str(setup), "setup": {}, "problems": [], "modified": False})
+            return (
+                "result",
+                {"path": str(setup), "setup": {}, "live": False, "problems": [], "modified": False},
+            )
         if method == "has_unsaved_changes":
             return ("result", False)
         if method == "estimate":
@@ -856,7 +868,10 @@ def test_a_cancelled_app_ask_starts_nothing_and_later_calls_go_on_when_the_user_
         if method == "status":
             return ("result", READY_STATUS)
         if method == "get_setup":
-            return ("result", {"path": str(setup), "setup": {}, "problems": [], "modified": False})
+            return (
+                "result",
+                {"path": str(setup), "setup": {}, "live": False, "problems": [], "modified": False},
+            )
         if method == "has_unsaved_changes":
             return ("result", False)
         if method == "estimate":
@@ -964,7 +979,7 @@ def test_the_app_coming_back_after_a_headless_fall_back_is_said_in_the_next_resu
     first = fake_app(
         answer=lambda n, m, p: (
             "result",
-            {"path": str(saved), "setup": {}, "problems": [], "modified": False},
+            {"path": str(saved), "setup": {}, "live": False, "problems": [], "modified": False},
         )
     )
     link = AppLink(cwd=tmp_path, retry_seconds=0.0)

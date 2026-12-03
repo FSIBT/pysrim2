@@ -22,6 +22,10 @@ FIELD_CAP = 2000
 TAIL_BYTES = 256 * 1024
 #: the modes an entry can have
 MODES = ("app", "headless")
+#: the closed set of answers an entry records (``answer`` is None when nothing was asked):
+#: the user allowed, denied or did not answer in time; a one-time code was issued because the client
+#: could not be asked; or the setup changed while the user was asked, so nothing was done
+ANSWERS = ("allowed", "denied", "timed out", "code issued", "setup changed")
 #: the latest time an entry can have: 9999-12-31 in seconds since 1970
 _TIME_MAX = 253402300799.0
 _FIELDS = ("time", "mode", "client", "tool", "summary", "ask", "answer", "error")
@@ -35,11 +39,22 @@ def activity_path() -> Path:
 
 @dataclass(frozen=True)
 class ActivityEntry:
-    """One line of the log.
+    """One line of the log (``activity.jsonl``), one per tool call.
 
-    ``mode`` is "app" or "headless". ``ask`` is what the user was asked (when anything was), and
-    ``answer`` is "allowed", "denied", "timed out", "code issued" or "setup changed". ``error`` is
-    set when the action failed.
+    ==========  ==================  ===============================================================
+    Field       Type                Meaning
+    ==========  ==================  ===============================================================
+    ``time``    float               seconds since 1970 (UTC)
+    ``mode``    str                 "app" or "headless": which backend answered
+    ``client``  str                 the MCP client's name and version
+    ``tool``    str                 the tool's name
+    ``summary`` str                 what the call did, in a few words
+    ``ask``     str or None         what the user was asked, when anything was
+    ``answer``  str or None         how it was answered: one of :data:`ANSWERS`
+    ``error``   str or None         the message, when the call failed
+    ==========  ==================  ===============================================================
+
+    A field of ``None`` is written as null. The one-time codes are never written.
     """
 
     time: float

@@ -173,8 +173,8 @@ these are the groups:
   rather than guessing a density or a composition.
 - **Runs:** `estimate`, `start_run`, `run_status`, `control_run` (pause, resume, stop),
   `list_runs`, `open_run`, `delete_run`.
-- **Results:** `summary` (the implant summary, which needs the range output, `settings.ranges=1`),
-  `available_plots`, `table` and `plot` (see below), and `export` (CSV, Parquet or HDF5).
+- **Results:** `summary` (the implant summary as one row, which needs the range output, `settings.ranges=1`),
+  `available_plots`, `table` and `plot` (see below; both need a `key` from `available_plots`), and `export` (`format` is `csv`, `parquet` or `hdf5`; `folder` is optional, as everywhere).
 - **Install:** `install_plan` and `install_step`.
 - **Undo and redo:** `undo` and `redo` step back and forward through the window's history, and only
   through the agent's own steps: when your own edit is on top, the agent is refused. Without the
@@ -195,6 +195,54 @@ The file is a PNG in `<run folder>/plots/`; in a scan with several points it is 
 Plots need matplotlib: `pip install "pysrim2[plot]"`. Export writes the tables as CSV or
 Parquet files in a folder, or as one HDF5 file; big per-ion outputs are written in chunks.
 Parquet needs `pysrim2[parquet]` and HDF5 needs `pysrim2[hdf5]`.
+
+### The tool contract
+
+Every tool has a typed result, which the server publishes as the tool's output schema
+(`outputSchema`); the types are in `srim.mcp.types`. The table has one row per tool:
+the parameters (type and default; `= None` is an optional parameter that is not set), and the keys
+of the result. A parameter written `a/b/c` takes one of those strings. `mode` ("app" or "headless")
+is in every result, and `note` appears when the backend changed since the last call.
+
+Rules:
+
+- **Minor releases may add result keys. A client must ignore any unknown key** and not fail on one.
+- A tool that returns a list (`find_material`, `list_runs`, `available_plots`, `install_plan`)
+  has it under `items`.
+- `summary` is the row itself (`n_ions` is at the top level). A value that is not defined (for
+  example the straggle of one ion) is `null`. `status` in a run's state is one of the eight
+  statuses listed under "Runs outlive the agent".
+- `plot` returns the picture as image content, and its details (`path`, `shown`) as the
+  structured result and as text.
+- A refusal or a failure is a tool error with a message; it has no result keys.
+
+| Tool | Parameters | Result keys |
+|---|---|---|
+| `status` | (none) | `mode`, `version`, `checks`, `srim_ready`, `srim_problem`, `setup`, `running`, `note` |
+| `get_setup` | (none) | `mode`, `path`, `setup`, `live`, `problems`, `modified`, `note` |
+| `lookup_element` | `text: str` | `mode`, `symbol`, `z`, `mass_amu`, `isotopes`, `note` |
+| `find_material` | `text: str` | `mode`, `items`, `note` |
+| `estimate` | `workers: int = None`, `batch_ions: int = None` | `mode`, `seconds`, `workers`, `cores`, `units`, `ions`, `note` |
+| `set_values` | `assignments: list[str]` | `mode`, `path`, `setup`, `live`, `problems`, `modified`, `note` |
+| `set_section` | `name: ion/target/settings/beam/scan/run`, `value: any` | `mode`, `path`, `setup`, `live`, `problems`, `modified`, `note` |
+| `open_setup` | `path: str`, `confirm_code: str = None` | `mode`, `path`, `setup`, `live`, `problems`, `modified`, `note` |
+| `new_setup` | `confirm_code: str = None` | `mode`, `path`, `setup`, `live`, `problems`, `modified`, `note` |
+| `save_setup` | `path: str = None`, `confirm_code: str = None` | `mode`, `path`, `setup`, `live`, `problems`, `modified`, `note` |
+| `start_run` | `workers: int = None`, `batch_ions: int = None`, `confirm_code: str = None` | `mode`, `folder`, `estimate`, `note` |
+| `run_status` | `folder: str = None` | `folder`, `status`, `points_done`, `points_total`, `ions_done`, `ions_total`, `errors`, `elapsed_s`, `mode`, `note` |
+| `control_run` | `action: pause/resume/stop`, `folder: str = None` | `mode`, `folder`, `requested`, `note` |
+| `list_runs` | `setup_path: str = None` | `mode`, `items`, `note` |
+| `open_run` | `folder: str`, `confirm_code: str = None` | `mode`, `folder`, `finished`, `points`, `note` |
+| `delete_run` | `folder: str`, `confirm_code: str = None` | `mode`, `folder`, `deleted`, `note` |
+| `summary` | `folder: str = None`, `point: int = None` | `mode`, `n_ions`, `mean_depth_nm`, `straggle_depth_nm`, `lateral_range_nm`, `lateral_straggle_nm`, `radial_range_nm`, `radial_straggle_nm`, `skewness`, `kurtosis`, `capped`, `note` |
+| `available_plots` | `folder: str = None`, `point: int = None` | `mode`, `items`, `note` |
+| `table` | `key: str`, `folder: str = None`, `point: int = None`, `max_rows: int = 500` | `mode`, `columns`, `rows`, `total_rows`, `capped`, `note` |
+| `plot` | `key: str`, `folder: str = None`, `point: int = None` | `mode`, `path`, `shown`, `note` |
+| `export` | `format: csv/parquet/hdf5`, `dest: str`, `folder: str = None`, `point: int = None`, `include_collision: bool = False`, `confirm_code: str = None` | `mode`, `written`, `note` |
+| `install_plan` | `components: list[str] = None` | `mode`, `items`, `note` |
+| `install_step` | `component: str`, `confirm_code: str = None` | `mode`, `component`, `ran`, `commands`, `failed`, `interrupted`, `log`, `note` |
+| `undo` | (none) | `mode`, `path`, `setup`, `live`, `problems`, `modified`, `note` |
+| `redo` | (none) | `mode`, `path`, `setup`, `live`, `problems`, `modified`, `note` |
 
 ### A conversation
 

@@ -255,7 +255,7 @@ class HeadlessBackend:
 
     # --- results ---------------------------------------------------------------------
 
-    def summary(self, folder: str | None, point: int | None = None) -> list[dict]:
+    def summary(self, folder: str | None, point: int | None = None) -> dict:
         return results_lib.summary(self._run_folder(folder), point)
 
     def available_plots(self, folder: str | None, point: int | None = None) -> list[dict]:

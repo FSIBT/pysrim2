@@ -184,15 +184,15 @@ def _present(results, name: str) -> bool:
 # --- the functions the backend calls -----------------------------------------------------------
 
 
-def summary(folder: Path, point: int | None = None) -> list[dict]:
+def summary(folder: Path, point: int | None = None) -> dict:
     """The implant summary (:func:`srim.analysis.implant_summary`) of the point's ions, as one
-    row: the mean depth and straggle, the lateral and radial ranges (nm), and ``capped`` (True
-    when the per-ion output was read only up to the row cap). Needs RANGE_3D.txt."""
+    row (a dict): the mean depth and straggle, the lateral and radial ranges (nm), and ``capped``
+    (True when the per-ion output was read only up to the row cap). Needs RANGE_3D.txt."""
     opened = _open(folder, point)
     frame = _data(opened.results, _BY_KEY["stopping_map"])
     row = {key: _plain(value) for key, value in implant_summary(frame).items()}
     row["capped"] = bool(frame.attrs.get("capped", False))
-    return [row]
+    return row
 
 
 def available_plots(folder: Path, point: int | None = None) -> list[dict]:

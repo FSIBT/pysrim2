@@ -138,9 +138,9 @@ class Tools:
 
     def table(
         self,
+        key: str,
         folder: str | None = None,
         point: int | None = None,
-        key: str = "",
         max_rows: int = 500,
     ) -> dict:
         return self._call(
@@ -149,7 +149,7 @@ class Tools:
             lambda _: self.backend.table(folder, point, key, max_rows),
         )
 
-    def plot(self, folder: str | None = None, point: int | None = None, key: str = "") -> dict:
+    def plot(self, key: str, folder: str | None = None, point: int | None = None) -> dict:
         return self._call("plot", f"plot {key}", lambda _: self.backend.plot(folder, point, key))
 
     def install_plan(self, components: list[str] | None = None) -> dict:
@@ -179,7 +179,9 @@ class Tools:
     def redo(self) -> dict:
         return self._call("redo", "redo the last undone change", lambda _: self.backend.redo())
 
-    def control_run(self, action: str, folder: str | None = None) -> dict:
+    def control_run(
+        self, action: Literal["pause", "resume", "stop"], folder: str | None = None
+    ) -> dict:
         return self._call(
             "control_run",
             f"{action} the run",
@@ -219,23 +221,23 @@ class Tools:
 
     def export(
         self,
-        folder: str | None,
-        fmt: str,
+        format: Literal["csv", "parquet", "hdf5"],
         dest: str,
-        include_collision: bool = False,
+        folder: str | None = None,
         point: int | None = None,
+        include_collision: bool = False,
         confirm_code: str | None = None,
     ) -> dict:
         args = {
             "folder": folder,
-            "fmt": fmt,
+            "format": format,
             "dest": dest,
             "include_collision": include_collision,
             "point": point,
         }
 
         def act(record: _Record) -> dict:
-            files = self.backend.export_files(folder, fmt, dest, include_collision, point)
+            files = self.backend.export_files(folder, format, dest, include_collision, point)
             replaced = [name for name in files if self.backend.would_replace(name)]
             if replaced:
                 self._approve(
@@ -245,9 +247,9 @@ class Tools:
                     f"replace {', '.join(replaced)} (files this session did not write)",
                     confirm_code=confirm_code,
                 )
-            return self.backend.export(folder, fmt, dest, include_collision, point)
+            return self.backend.export(folder, format, dest, include_collision, point)
 
-        return self._call("export", f"export {fmt} tables to {dest}", act)
+        return self._call("export", f"export {format} tables to {dest}", act)
 
     # --- ask first: runs and installs -----------------------------------------------------
 

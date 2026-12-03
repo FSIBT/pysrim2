@@ -43,9 +43,9 @@ def test_old_folder_through_load_run_and_mcp(tmp_path):
     assert "mean_depth_nm" in loaded.result.table.columns
     assert "mean_depth_A" not in loaded.result.table.columns
     backend = HeadlessBackend(tmp_path)
-    rows = backend.summary(str(folder), 0)
-    assert "mean_depth_nm" in rows[0]
-    assert not [k for k in rows[0] if k.endswith("_A")]
+    row = backend.summary(str(folder), 0)
+    assert "mean_depth_nm" in row
+    assert not [k for k in row if k.endswith("_A")]
 
 
 def _old_precision_folder(tmp_path):
