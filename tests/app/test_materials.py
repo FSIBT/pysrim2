@@ -169,3 +169,54 @@ def test_a_newer_file_keeps_its_version_and_unknown_keys(tmp_path):
     assert out["version"] == 2
     assert out["future"] == {"a": 1}
     assert out["materials"][0]["note"] == "keep me"
+
+
+def _v3_file(path):
+    a = {"name": "A", "density_g_cm3": 1.0, "phase": 0, "elements": [new_element("Si")]}
+    a["elements"][0]["zz"] = "keep"
+    bad = {"name": "Odd", "density_g_cm3": 1.0, "phase": 7, "elements": [new_element("C")]}
+    b = {"name": "B", "density_g_cm3": 2.0, "phase": 0, "elements": [new_element("O")]}
+    path.write_text(json.dumps({"version": 3, "materials": [a, bad, b]}), encoding="utf-8")
+    return bad
+
+
+def test_element_extras_of_other_materials_survive_a_save(tmp_path):
+    path = tmp_path / "materials.json"
+    _v3_file(path)
+    save_user_material(glass("B", 3.0), path)
+    save_user_material(glass("New"), path)
+    out = json.loads(path.read_text(encoding="utf-8"))
+    assert out["version"] == 3
+    a = next(m for m in out["materials"] if m["name"] == "A")
+    assert a["elements"][0]["zz"] == "keep"
+
+
+def test_editing_a_material_keeps_its_element_extras(tmp_path):
+    path = tmp_path / "materials.json"
+    _v3_file(path)
+    edited = UserMaterial("A", 1.5, 0, [new_element("Si")])
+    save_user_material(edited, path)
+    out = json.loads(path.read_text(encoding="utf-8"))
+    a = next(m for m in out["materials"] if m["name"] == "A")
+    assert a["density_g_cm3"] == 1.5
+    assert a["elements"][0]["zz"] == "keep"
+
+
+def test_a_newer_file_keeps_entries_it_cannot_validate(tmp_path):
+    path = tmp_path / "materials.json"
+    bad = _v3_file(path)
+    assert [m.name for m in load_user_materials(path)] == ["A", "B"]
+    save_user_material(glass("New"), path)
+    delete_user_material("B", path)
+    out = json.loads(path.read_text(encoding="utf-8"))
+    assert bad in out["materials"]
+
+
+def test_a_version_1_file_drops_entries_it_cannot_validate(tmp_path):
+    path = tmp_path / "materials.json"
+    bad = {"name": "Odd", "density_g_cm3": 1.0, "phase": 7, "elements": [new_element("C")]}
+    path.write_text(json.dumps({"version": 1, "materials": [bad]}), encoding="utf-8")
+    save_user_material(glass("New"), path)
+    out = json.loads(path.read_text(encoding="utf-8"))
+    assert [m["name"] for m in out["materials"]] == ["New"]
+    assert (tmp_path / "materials.json.bak").exists()

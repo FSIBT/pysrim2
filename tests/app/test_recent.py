@@ -132,3 +132,20 @@ def test_a_newer_file_keeps_its_version_and_unknown_keys(tmp_path):
     (kept,) = [e for e in out["recent"] if e["path"] == "/a/run.yaml"]
     assert kept["pinned"] is True
     assert kept["opened"] == "later"
+
+
+def test_a_newer_file_keeps_entries_it_cannot_validate(tmp_path):
+    path = tmp_path / "recent.json"
+    bad = {"path": "/x", "kind": "folder-of-the-future", "opened": "t"}
+    path.write_text(json.dumps({"version": 2, "recent": [bad]}), encoding="utf-8")
+    assert load_recent(path) == []
+    add_recent(new_entry(tmp_path / "b.yaml", SETUP), path)
+    assert bad in json.loads(path.read_text(encoding="utf-8"))["recent"]
+
+
+def test_a_version_1_file_drops_entries_it_cannot_validate(tmp_path):
+    path = tmp_path / "recent.json"
+    bad = {"path": "/x", "kind": "nope", "opened": "t"}
+    path.write_text(json.dumps({"version": 1, "recent": [bad]}), encoding="utf-8")
+    add_recent(new_entry(tmp_path / "b.yaml", SETUP), path)
+    assert bad not in json.loads(path.read_text(encoding="utf-8"))["recent"]

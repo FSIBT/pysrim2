@@ -2,9 +2,8 @@
 
 The file is ``{"version": 1, "recent": [...]}`` (the old bare list reads too; unknown keys and a
 higher version are kept on save): entries, newest first, at most :data:`RECENT_LIMIT`. An entry
-is a setup (a
-``run.yaml``, kind :data:`SETUP`) or a run folder (kind :data:`RUN`), with the time it was opened
-(ISO 8601, UTC). A file that is missing or has no list reads as no entries; an entry that is
+is a setup (a ``run.yaml``, kind :data:`SETUP`) or a run folder (kind :data:`RUN`), with the
+time it was opened (ISO 8601, UTC). A file that is missing or has no list reads as no entries; an entry that is
 not a recent entry is skipped and the rest still load. Writes go through the atomic writer of
 :mod:`srim.app.settings`. :func:`entry_problem` says why an entry cannot be opened now (a
 moved or deleted file or folder, or a folder that is not a run folder). Nothing here imports Qt.
@@ -84,6 +83,8 @@ def add_recent(entry: RecentEntry, path: Path | None = None) -> None:
         known = asdict(e)
         kept = {k: v for k, v in old.get(e.path, {}).items() if k not in known}
         items.append({**kept, **known})
+    if version > 1:
+        items.extend(r for r in raw or [] if _entry(r) is None)
     write_envelope(path, "recent", version, extras, items, ".recent-")
 
 

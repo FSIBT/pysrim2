@@ -115,9 +115,24 @@ def load_user_materials(path: Path | None = None) -> list[UserMaterial]:
     return [m for m in (_material(raw) for raw in data) if m is not None]
 
 
+def _merge_elements(new: list[dict], old: Any) -> list[dict]:
+    """``new`` elements with the unknown keys of the old raw element at the same position and
+    symbol."""
+    if not isinstance(old, list):
+        return new
+    out = []
+    for i, element in enumerate(new):
+        raw = old[i] if i < len(old) else None
+        if isinstance(raw, dict) and raw.get("symbol") == element.get("symbol"):
+            element = {**{k: v for k, v in raw.items() if k not in element}, **element}
+        out.append(element)
+    return out
+
+
 def _write(path: Path, materials: list[UserMaterial]) -> None:
-    """Write ``materials``, keeping the file's version, unknown top-level keys and the unknown
-    keys of each entry (matched by name)."""
+    """Write ``materials``, keeping the file's version, unknown top-level keys, the unknown keys
+    of each entry (matched by name) and of each element (by position and symbol). In a file
+    newer than version 1, entries that do not validate are carried through untouched."""
     version, extras, raw = read_envelope(path, "materials")
     old = {
         r["name"]: r for r in raw or [] if isinstance(r, dict) and isinstance(r.get("name"), str)
@@ -125,8 +140,12 @@ def _write(path: Path, materials: list[UserMaterial]) -> None:
     items = []
     for material in materials:
         entry = _to_json(material)
-        kept = {k: v for k, v in old.get(material.name, {}).items() if k not in entry}
+        previous = old.get(material.name, {})
+        kept = {k: v for k, v in previous.items() if k not in entry}
+        entry["elements"] = _merge_elements(entry["elements"], previous.get("elements"))
         items.append({**kept, **entry})
+    if version > 1:
+        items.extend(r for r in raw or [] if _material(r) is None)
     write_envelope(path, "materials", version, extras, items, ".materials-")
 
 

@@ -138,7 +138,7 @@ def save_settings(settings: AppSettings, path: Path | None = None) -> None:
     version = FILE_VERSION
     try:
         old = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (FileNotFoundError, ValueError):
         old = None
     if isinstance(old, dict):
         data = dict(old)
