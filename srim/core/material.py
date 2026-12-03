@@ -5,7 +5,6 @@ from .._deprecation import warn_renamed
 from .element import Element
 from .utils import check_input, is_greater_than_zero, is_positive, is_zero_or_one
 
-
 _OLD_KEYS = {"E_d": "displacement_eV", "lattice": "lattice_eV", "surface": "surface_eV"}
 _DEFAULTS = {"displacement_eV": 25.0, "lattice_eV": 0.0, "surface_eV": 3.0}
 
