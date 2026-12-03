@@ -95,3 +95,23 @@ def test_trim_in_unchanged(tmp_path):
     assert (tmp_path / "new" / "TRIM.IN").read_bytes() == (
         tmp_path / "old" / "TRIM.IN"
     ).read_bytes()
+
+
+def _sr_in(tmp_path, name, **settings):
+    directory = tmp_path / name
+    directory.mkdir()
+    SR(
+        Layer.from_formula("Si", 2.33, thickness_nm=100), Ion("He", energy_keV=1000), **settings
+    )._write_input_file(str(directory))
+    return (directory / "SR.IN").read_bytes()
+
+
+def test_sr_input_unchanged_by_energy_min_keV(tmp_path):
+    default = _sr_in(tmp_path, "default")
+    new = _sr_in(tmp_path, "new", energy_min_keV=2)
+    with pytest.warns(Pysrim2DeprecationWarning):
+        old = _sr_in(tmp_path, "old", energy_min=2000)
+    assert new == old
+    # 0.14.1 wrote `{energy_min / 1.0e3} {max(energy / 1.0e3, 33.0)}`: "1.0 1000.0" and "2.0 1000.0"
+    assert default.decode().splitlines()[-1] == "1.0 1000.0"
+    assert new.decode().splitlines()[-1] == "2.0 1000.0"
