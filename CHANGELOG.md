@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `srim` exports `TRIMSettings`, `SRSettings` and the exceptions (`SpecError`, `SRIMRunError`,
+  `SRIMProcessError`, `SRIMOutputParseError`) and `Pysrim2DeprecationWarning`, the category of
+  every deprecation warning in 0.15.
+
 ## [0.14.1] - 2026-12-02
 
 ### Fixed
