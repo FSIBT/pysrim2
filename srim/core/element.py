@@ -37,12 +37,16 @@ class Element:
         self._name = element["name"]
         self._atomic_number = element["z"]
 
-        if mass:
-            self._mass = mass
-        else:
+        if mass is None:
             self._mass = element["mass"]
+        elif mass <= 0:
+            raise ValueError(f"mass {mass} must be greater than 0")
+        else:
+            self._mass = mass
 
     def __eq__(self, element):
+        if not isinstance(element, Element):
+            return NotImplemented
         if (
             self.symbol == element.symbol
             and self.name == element.name

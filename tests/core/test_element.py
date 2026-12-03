@@ -1,4 +1,7 @@
+import pytest
+
 from srim.core.element import Element
+from srim.core.ion import Ion
 
 
 # Element Initialization
@@ -47,3 +50,21 @@ def test_equality_not_equal():
     element1 = Element("H")
     element2 = Element("Au")
     assert element1 != element2
+
+
+def test_mass_none_uses_database():
+    assert Element("He", None).mass == Element("He").mass
+
+
+@pytest.mark.parametrize("mass", [0, 0.0, -1.0])
+def test_mass_not_positive_raises(mass):
+    with pytest.raises(ValueError, match="mass"):
+        Element("He", mass)
+    with pytest.raises(ValueError, match="mass"):
+        Ion("He", 1e6, mass=mass)
+
+
+def test_eq_other_types_is_false():
+    assert (Element("He") == "He") is False
+    assert (Element("He") != 3) is True
+    assert Element("He") == Element("He")
