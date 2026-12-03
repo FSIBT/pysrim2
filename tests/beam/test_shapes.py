@@ -214,3 +214,26 @@ def test_to_dict_writes_bounds_and_from_dict_reads_range_with_a_warning():
     assert f.bounds == (0, 1)
     with pytest.raises(SpecError, match="bounds"):
         shape_from_dict({"function": {"ref": "python:beam_funcs:flat"}})
+
+
+def test_histogram_classmethods_keep_range(tmp_path):
+    from srim._deprecation import Pysrim2DeprecationWarning
+
+    path = tmp_path / "h.txt"
+    path.write_text("0 1\n1 2\n2 1\n", encoding="utf-8")
+    with pytest.warns(Pysrim2DeprecationWarning, match="bounds"):
+        assert Histogram.from_centres([0, 1, 2], [1, 2, 1], range=(0, 1)).bounds == (0, 1)
+    with pytest.warns(Pysrim2DeprecationWarning, match="bounds"):
+        assert Histogram.from_file(path, range=(0, 1)).bounds == (0, 1)
+    with pytest.raises(TypeError):
+        Histogram.from_centres([0, 1, 2], [1, 2, 1], bounds=(0, 1), range=(0, 1))
+    with pytest.raises(TypeError):
+        Histogram.from_file(path, bounds=(0, 1), range=(0, 1))
+
+
+def test_with_file_returns_a_copy(tmp_path):
+    h = Histogram([0, 1, 2], [1, 1])
+    h.nodes()
+    other = h.with_file("beam/x.txt")
+    assert other.file == "beam/x.txt" and h.file is None
+    assert other.edges == h.edges and other._nodes_cache is None

@@ -399,9 +399,7 @@ def _with_beam_files(spec, directory):
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, name), "wb") as f:
             f.write(content)
-        copied = copy.copy(value)
-        copied._file = f"{BEAM_FOLDER}/{name}"
-        return copied
+        return value.with_file(f"{BEAM_FOLDER}/{name}")
 
     ion = spec.ion
     position = ion.position

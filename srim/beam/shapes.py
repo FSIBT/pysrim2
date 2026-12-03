@@ -597,8 +597,17 @@ class Histogram(Shape):
         """The bin counts (a copy; the sampled distribution is fixed at construction)."""
         return list(self._count_list)
 
+    def with_file(self, path: Any) -> "Histogram":
+        """A copy of this histogram that refers to ``path`` (the data are not read again)."""
+        new = copy.copy(self)
+        new._file = path
+        new._nodes_cache = None
+        return new
+
     @classmethod
-    def from_centres(cls, centres: Any, counts: Any, file: Any = None, bounds: Any = None):
+    def from_centres(
+        cls, centres: Any, counts: Any, file: Any = None, bounds: Any = None, *, range: Any = None
+    ):
         """A histogram from bin centres: inner edges at the midpoints, outer edges half a
         neighbouring width beyond the first and last centre.
         """
@@ -607,10 +616,13 @@ class Histogram(Shape):
             raise SpecError("a histogram from centres needs at least two centres")
         if np.any(np.diff(c) <= 0):
             raise SpecError("histogram centres must be strictly increasing")
+        bounds = _one_of_bounds(bounds, range, 3)
         return cls(edges_from_centres(c), counts, file=file, bounds=bounds)
 
     @classmethod
-    def from_file(cls, path: Any, base_dir: Any = None, bounds: Any = None) -> "Histogram":
+    def from_file(
+        cls, path: Any, base_dir: Any = None, bounds: Any = None, *, range: Any = None
+    ) -> "Histogram":
         """A histogram read from a text file (see :mod:`srim.beam.histfile` for the layout).
 
         A relative ``path`` is taken from ``base_dir`` (the working directory when None). The
@@ -621,6 +633,7 @@ class Histogram(Shape):
         SpecError
             naming the file, and the line for a bad row
         """
+        bounds = _one_of_bounds(bounds, range, 3)
         if not isinstance(path, (str, os.PathLike)) or str(path) == "":
             raise SpecError(f"a histogram file must be a path, got {path!r}")
         resolved = Path(path)

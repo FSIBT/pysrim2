@@ -523,15 +523,20 @@ def _relative_histograms(spec: RunSpec, folder: Path) -> None:
     A histogram read from a file is stored with its absolute path; this changes the path of
     the ones inside ``folder`` to ``beam/<name>`` for the run file that is written next.
     """
-    values = [spec.ion.energy_keV, spec.ion.angle_deg, spec.ion.azimuth_deg]
-    if spec.ion.position is not None:
-        values += [spec.ion.position.y_nm, spec.ion.position.z_nm, spec.ion.position.depth_nm]
     root = folder.resolve()
-    for value in values:
+
+    def relative(value):
         if not isinstance(value, Histogram) or value.file is None:
-            continue
+            return value
         file = Path(value.file).resolve()
         try:
-            value._file = file.relative_to(root).as_posix()
+            return value.with_file(file.relative_to(root).as_posix())
         except ValueError:
-            pass  # outside the folder: the absolute path stays
+            return value  # outside the folder: the absolute path stays
+
+    ion = spec.ion
+    for name in ("energy_keV", "angle_deg", "azimuth_deg"):
+        setattr(ion, name, relative(getattr(ion, name)))
+    if ion.position is not None:
+        for name in ("y_nm", "z_nm", "depth_nm"):
+            setattr(ion.position, name, relative(getattr(ion.position, name)))
