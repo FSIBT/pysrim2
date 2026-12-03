@@ -1,11 +1,18 @@
 """Run the scripts in `examples/scripts` with tiny inputs so they cannot rot (`pytest -m srim`)."""
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[2] / "examples" / "scripts"
+WARNINGS = "error::srim._deprecation.Pysrim2DeprecationWarning"
+
+# an example that uses a deprecated name fails
+pytestmark = pytest.mark.filterwarnings(WARNINGS)
 
 
 def load(name):
@@ -73,6 +80,7 @@ def test_scan_yaml_from_the_command_line(tmp_path):
         capture_output=True,
         text=True,
         timeout=900,
+        env={**os.environ, "PYTHONWARNINGS": WARNINGS},
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

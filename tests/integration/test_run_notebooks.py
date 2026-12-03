@@ -15,6 +15,8 @@ NOTEBOOKS = sorted((Path(__file__).resolve().parents[2] / "examples" / "notebook
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda p: p.stem)
 def test_notebook_executes(path, tmp_path, monkeypatch):
     monkeypatch.setenv("MPLBACKEND", "Agg")
+    # a notebook that uses a deprecated name fails (the kernel inherits the environment)
+    monkeypatch.setenv("PYTHONWARNINGS", "error::srim._deprecation.Pysrim2DeprecationWarning")
     notebook = nbformat.read(path, as_version=4)
     # run in a scratch folder so the notebooks' output folders do not land in the repo
     client = nbclient.NotebookClient(

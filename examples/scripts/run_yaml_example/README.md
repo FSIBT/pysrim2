@@ -29,4 +29,4 @@ results.to_parquet("out")  # the spec is stored in the file metadata
 Turn an existing `TRIM.IN` into a spec with `pysrim2 import TRIM.IN -o run.yaml`.
 See the [run.yaml page](https://pysrim2.readthedocs.io/en/latest/run-spec.html) and the
 [command line page](https://pysrim2.readthedocs.io/en/latest/cli.html).
-With the seed fixed, the mean depth is about 282 angstrom, as in the boron example.
+With the seed fixed, the mean depth is about 28.2 nm, as in the boron example.

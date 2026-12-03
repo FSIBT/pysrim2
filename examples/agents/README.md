@@ -44,7 +44,7 @@ pysrim2 doctor             # everything should be [ok]
 ## Expected result
 
 For the first prompt (200 ions, `random_seed=12345`) the mean implantation depth is
-about **282 angstrom**; the lateral straggling (SRIM's definition) is about 242 angstrom. The agent
+about **28.2 nm**; the lateral straggling (SRIM's definition) is about 24.2 nm. The agent
 can start from
 [`boron_in_gold_on_silicon.py`](../scripts/boron_in_gold_on_silicon.py), the
 same file the skill ships as its example.

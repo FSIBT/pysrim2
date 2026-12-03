@@ -19,8 +19,8 @@ IONS = 10_000
 
 
 def make(outdir):
-    target = Target([Layer.from_formula("Ni", density=8.9, width=40000.0)])  # 4 um
-    trim = TRIM(target, Ion("Ni", energy=5e6), number_ions=IONS, ranges=1, random_seed=12345)
+    target = Target([Layer.from_formula("Ni", density=8.9, thickness_nm=4000)])  # 4 um
+    trim = TRIM(target, Ion("Ni", energy_keV=5000), number_ions=IONS, ranges=1, random_seed=12345)
     df = trim.run().range3d.df
     depth_um = df["depth_nm"] / 1e3
     lateral_um = np.hypot(df["y_nm"], df["z_nm"]) / 1e3

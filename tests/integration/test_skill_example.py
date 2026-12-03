@@ -4,6 +4,8 @@ import importlib.resources
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 NAME = "boron_in_gold_on_silicon.py"
 
 
@@ -23,6 +25,8 @@ REFERENCE_LATERAL_STRAGGLE_NM = 24.18
 REFERENCE_RADIAL_STRAGGLE_NM = 15.49
 
 
+# an example that uses a deprecated name fails
+@pytest.mark.filterwarnings("error::srim._deprecation.Pysrim2DeprecationWarning")
 def test_skill_example_mean_depth(tmp_path):
     spec = importlib.util.spec_from_file_location("skill_example", example_path())
     module = importlib.util.module_from_spec(spec)

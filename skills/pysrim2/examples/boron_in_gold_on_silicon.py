@@ -7,7 +7,7 @@ Run natively (``python boron_in_gold_on_silicon.py``) or in the container (needs
         python /data/boron_in_gold_on_silicon.py
 
 Quick Kinchin-Pease with 200 ions takes seconds (about a minute under QEMU). With
-seed 12345 the mean depth is about 282 angstrom. Copies of the SRIM output files
+seed 12345 the mean depth is about 28.2 nm. Copies of the SRIM output files
 are written to ``./output`` so they survive the container.
 
 Per-ion final positions (``RANGE_3D.txt``) are ``results.range3d.df``; the summary

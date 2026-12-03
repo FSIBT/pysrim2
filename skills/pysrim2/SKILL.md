@@ -56,48 +56,49 @@ podman run --rm --userns=keep-id:uid=1000,gid=1000 -v "$PWD:/data:Z" ghcr.io/fsi
 ```python
 from srim import TRIM, Ion, Layer, Target
 
-au = Layer.from_formula("Au", density=19.3, width=1000.0)  # g/cm3, angstrom
-si = Layer.from_formula("Si", density=2.33, width=10000.0)
+au = Layer.from_formula("Au", density=19.3, thickness_nm=100)  # g/cm3, nm
+si = Layer.from_formula("Si", density=2.33, thickness_nm=1000)
 target = Target([au, si])  # first layer is hit first
-ion = Ion("B", energy=20e3)  # energy in eV
+ion = Ion("B", energy_keV=20)  # energy in keV
 results = TRIM(
     target,
     ion,
     number_ions=200,
     calculation=1,  # 1 = quick Kinchin-Pease, 2 = full damage cascade
-    angle_ions=7.0,  # degrees from the surface normal
+    angle_deg=7.0,  # degrees from the surface normal
     ranges=1,  # also write RANGE_3D.txt (per-ion final positions)
     random_seed=12345,  # reproducible runs
 ).run()
 ```
 
-Units: widths in angstrom (1 nm = 10 A, 100 nm = 1000 A), energies in eV (20 keV = 20e3),
-densities in g/cm3. Compounds: `Layer.from_formula("SiO2", density=2.65, width=...)`.
+Units are in the names: thicknesses `thickness_nm`, ion energies `energy_keV`, angles `angle_deg`,
+densities in g/cm3. Compounds: `Layer.from_formula("SiO2", density=2.65, thickness_nm=...)`.
 
-`run()` returns `Results`. Every table is a DataFrame: `results.vacancy.df` (also `.ioniz`, `.phonons`,
-`.range`, `.etorecoils`, `.novac`; first column `depth_A`, names carry SRIM's units, e.g.
-`knock_ons_per_A_per_ion`, `vacancies_Au_per_A_per_ion`), and `results.to_dataframes()` returns all of
-them as a dict (without the potentially huge `collision` table; add it with `include=["collision"]`). The attribute arrays (`.depth`, `.ions`, ...) still work. Stopping power tables:
-`from srim import SR` (`SR(layer, ion, output_type=5).run()`; `results.data` rows are energy in keV,
-electronic and nuclear stopping, range, longitudinal and lateral straggling in um. Below 33 keV the
+`run()` returns `Results`. Every table is a DataFrame: `results.vacancy.df` (also `.ioniz`, `.phonon`,
+`.range`, `.e2recoil`, `.novac`; first column `depth_nm`, names carry the unit: nm, keV, eV/nm, e.g.
+`knock_ons_per_nm_per_ion`, `vacancies_Au_per_nm_per_ion`), and `results.to_dataframes()` returns all of
+them as a dict (without the potentially huge `collision` table; add it with `include=["collision"]`). The attribute arrays (`.depth`, `.ions`, ...) keep SRIM's own units (Angstrom, eV), 10 times the nm of the `.df`. Stopping power tables:
+`from srim import SR` (`SR(layer, ion, output_type=5).run()`; `results.df` has `energy_keV`, `electronic_stopping_<unit>`,
+`nuclear_stopping_<unit>`, `projected_range_nm`, `longitudinal_straggling_nm` and `lateral_straggling_nm`;
+`results.metadata` has `ion_symbol` and the units. Below 33 keV the
 table ends at the last grid energy at or below the ion energy).
 
 ## 4. Reference example: implantation depth and straggling
 
 `examples/boron_in_gold_on_silicon.py` (next to this file): 200 B ions at 20 keV, 7 degrees,
-into 100 nm Au on Si, quick KP, seed 12345. It prints the mean depth (about 282 A) and the
+into 100 nm Au on Si, quick KP, seed 12345. It prints the mean depth (about 28.2 nm) and the
 straggling, and copies the output files to `./output/`.
 
 Per-ion final positions (needs `ranges=1`) are `results.range3d.df` with columns
-`ion, depth_A, y_A, z_A` (depth along the surface normal, y and z lateral); `range3d` is `None`
+`ion_number, depth_nm, y_nm, z_nm` (depth along the surface normal, y and z lateral); `range3d` is `None`
 if `RANGE_3D.txt` was not written. `from srim.analysis import implant_summary` gives
 `n_ions` and SRIM's own definitions (the `RANGE.txt` header, also `results.range.summary`):
-`mean_depth_A`, `straggle_depth_A`, `lateral_range_A`, `lateral_straggle_A`, `radial_range_A`,
-`radial_straggle_A`, `skewness`, `kurtosis`. Report SRIM's "lateral straggle" (about 242 A in
-the example). The radial straggle (about 155 A) is the standard deviation of the radial distance r, a
-different quantity; the mean depth is about 282 A.
+`mean_depth_nm`, `straggle_depth_nm`, `lateral_range_nm`, `lateral_straggle_nm`, `radial_range_nm`,
+`radial_straggle_nm`, `skewness`, `kurtosis`. Report SRIM's "lateral straggle" (about 24.2 nm in
+the example). The radial straggle (about 15.5 nm) is the standard deviation of the radial distance r, a
+different quantity; the mean depth is about 28.2 nm.
 
-Event files, parsed into objects whose `.df` is a DataFrame with `ion`, `depth_A`, `y_A`, `z_A`, ... (the object is `None` if absent):
+Event files, parsed into objects whose `.df` is a DataFrame with `ion_number`, `depth_nm`, `y_nm`, `z_nm`, ... (the object is `None` if absent):
 `results.exyz.df` (`exyz=<eV step>`), `.backscat.df` (`backscattered=1`), `.transmit.df` (`transmit=1`),
 `.sputter.df` (`sputtered=1`).
 
@@ -105,7 +106,7 @@ Event files, parsed into objects whose `.df` is a DataFrame with `ion`, `depth_A
 
 - `collisions=2` writes `COLLISON.txt` (huge; full cascade is `calculation=2`). Never load it
   whole: `for event in results.collision.iter_events(): ...` streams flat dicts (`kind` is `ion` or
-  `recoil`; `ion`, `depth_A`, `y_A`, `z_A`, `atom`, `recoil_energy_eV`, `target_vacancies`, ...);
+  `recoil`; `ion_number`, `depth_nm`, `y_nm`, `z_nm`, `atom`, `recoil_energy_eV`, `target_vacancies`, ...);
   `results.collision.df` collects them; `results.collision.to_parquet(path, chunk_rows=100_000)`
   writes them in chunks with small memory.
 - Export: `results.to_parquet(dir)` (needs `pysrim2[parquet]`), `.to_hdf5(file)`
@@ -146,9 +147,9 @@ A scan is a base run plus the values to vary. Python:
 from srim import TRIM, Ion, Layer, Target
 from srim.scan import Scan, run_scan
 
-target = Target([Layer.from_formula("Si", density=2.33, width=10000.0)])  # 1000 nm
+target = Target([Layer.from_formula("Si", density=2.33, thickness_nm=1000)])
 base = TRIM(
-    target, Ion("B", energy=20e3), number_ions=100, calculation=1, ranges=1, random_seed=12345
+    target, Ion("B", energy_keV=20), number_ions=100, calculation=1, ranges=1, random_seed=12345
 ).to_spec()
 scan = Scan(
     base,
@@ -159,7 +160,7 @@ scan = Scan(
 )
 if __name__ == "__main__":  # required: worker processes import this file
     result = run_scan(scan, workers=2, scan_dir="my-scan")
-    print(result.table[["ion.energy_keV", "mean_depth_A", "status"]])
+    print(result.table[["ion.energy_keV", "mean_depth_nm", "status"]])
 ```
 
 The same scan as a file (a `scan:` section next to `spec:`, as in `run.yaml`), run from the
@@ -167,16 +168,16 @@ shell with JSON events for a program to read:
 
 ```bash
 pysrim2 scan run scan.yaml --ui json --output my-scan > events.jsonl 2> scan.log
-echo $?  # 0 all points done or cached; 1 a point failed or is missing; 2 bad input; 130 stopped
+echo $?  # 0 all points done or cached; 1 a point failed or is missing; 2 bad input; 3 an admin step skipped; 130 stopped
 ```
 
 - The result is `my-scan/result/scan.csv`, one row per point: the parameters (`ion.energy_keV`),
-  the extracted values (`mean_depth_A`, ...), `<value>_err` (NaN for a fixed ion count), `n_ions`,
+  the extracted values (`mean_depth_nm`, ...), `<value>_err` (NaN for a fixed ion count), `n_ions`,
   `seeds`, `status` (`done`, `cached`, `failed`, `max_ions`, `stopped`, `missing`), `error`, `path`.
   Read it with `pandas.read_csv`.
 - `srim.notebook.load_run(folder)` reads a run or scan folder, finished or not (`run.points()`, `run.point(i)`, `run.result.table`).
-- Extractors name their columns: `implant_summary` (needs `ranges=1`: `mean_depth_A`,
-  `straggle_depth_A`, `lateral_straggle_A`, ... in Angstrom), `sputter_yield` (needs
+- Extractors name their columns: `implant_summary` (needs `ranges=1`: `mean_depth_nm`,
+  `straggle_depth_nm`, `lateral_straggle_nm`, ... in nm), `sputter_yield` (needs
   `sputtered=1` and `calculation=2`), `backscattered_fraction` and `transmitted_fraction`
   (`backscattered=1`, `transmit=1`), `vacancy_at` and `ions_in_layer` (YAML:
   `{vacancy_at: {depth_nm: 50}}`). The full list with units is in `docs/scans.md`.
@@ -209,9 +210,11 @@ from srim.analysis import implant_summary
 from srim.beam import Gaussian, run_beam, sampled_ions
 from srim.spec import RunSpec
 
-target = Target([Layer.from_formula("Si", density=2.33, width=10000.0)])  # 1000 nm
+target = Target([Layer.from_formula("Si", density=2.33, thickness_nm=1000)])
 data = (
-    TRIM(target, Ion("B", energy=20e3), number_ions=200, calculation=1, ranges=1, random_seed=12345)
+    TRIM(
+        target, Ion("B", energy_keV=20), number_ions=200, calculation=1, ranges=1, random_seed=12345
+    )
     .to_spec()
     .to_dict()
 )
@@ -220,7 +223,7 @@ spec = RunSpec.from_dict(data)
 
 if __name__ == "__main__":  # required for binned beams (worker processes import this file)
     with run_beam(spec, output_dir="beam-out") as results:
-        print(implant_summary(results.range3d.df)["mean_depth_A"])
+        print(implant_summary(results.range3d.df)["mean_depth_nm"])
         print(sampled_ions(results).head())  # exact mode: the ions SRIM ran
 ```
 
