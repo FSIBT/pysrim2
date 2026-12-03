@@ -38,8 +38,8 @@ class ActivityEntry:
     """One line of the log.
 
     ``mode`` is "app" or "headless". ``ask`` is what the user was asked (when anything was), and
-    ``answer`` is "allowed", "denied", "timed out" or "code issued". ``error`` is set when the
-    action failed.
+    ``answer`` is "allowed", "denied", "timed out", "code issued" or "setup changed". ``error`` is
+    set when the action failed.
     """
 
     time: float

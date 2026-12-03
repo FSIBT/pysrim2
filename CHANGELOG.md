@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The scan docs' precision example named the extractor (`sputter_yield`) as the target, which fails; it now names the column (`sputter_yield_atoms_per_ion`), and a target that is an extractor name gets a "did you mean" hint.
 - `Element`/`Ion` with `mass=0` silently used the table mass; a mass of 0 or less now raises `ValueError`.
 - Comparing an `Element` with something else (`Element("He") == "He"`) raised instead of returning False.
+- Docs: the `bragg_correction` default (1.0), the accepted `calculation` values (1 to 7), the run status values of the agent server, the `srim.srim.TRIMSettings` reference in the run spec page, and the agent's ask-first limits, which are settings, not fixed numbers.
 
 ## [0.14.0] - 2026-12-01
 

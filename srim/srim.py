@@ -233,7 +233,7 @@ class TRIMSettings:
        surface. Default (0) perpendicular to the target surface along
        x-axis. Values 0 - 89.9.
     bragg_correction : :obj:`float`, optional
-       bragg correction to stopping. Default (0) no correction
+       bragg correction to stopping. Default 1.0 (no correction)
     random_seed : :obj:`int`, optional
        a random seed to start calculation with. Default random integer
        between 0 and 100,000. Thus all calculations by default are random.
@@ -540,7 +540,8 @@ class TRIM:
         (5) Ions with specific energy/angle/depth (full cascades) using TRIM.DAT
         (6) Recoil cascades from neutrons, etc. (full cascades) using TRIM.DAT
         (7) Recoil cascades and monolayer steps (full cascades) using TRIM.DAT
-        (8) Recoil cascades from neutrons, etc. (quick KP damage) using TRIM.DAT
+
+        pysrim2 accepts 1 to 7; option 8 of SRIM's setup window is not supported.
     number_ions : :obj:`int`, optional
         number of ions that you want to simulate. Default 1000. A lot
         better than the 99999 default in TRIM...

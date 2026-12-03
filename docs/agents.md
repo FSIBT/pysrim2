@@ -273,8 +273,9 @@ setup, and holds `scan.yaml`, the events of the run in `events.jsonl`, the contr
 in `control.jsonl`, the process id in `runner.json`, its output in `runner.log`, and the
 points' outputs. A new `pysrim2 mcp` finds the runs through the setup's `-runs` folder:
 `list_runs(setup_path)` lists them, and `run_status`, `control_run` and `summary` work on
-them. A run's status is `running`, `paused`, `finished`, `stopped`, `failed` or `crashed` (its
-process went away without finishing).
+them. A run's status is `not started`, `running`, `paused`, `finished`, `stopped`, `failed`,
+`crashed` (its process went away without finishing) or `unreadable` (its folder cannot be
+read).
 
 A run in progress cannot be deleted; stop it first.
 

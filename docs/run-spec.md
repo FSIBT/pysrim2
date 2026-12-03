@@ -79,7 +79,7 @@ Top level of `spec:`
 | `number_ions` | int | 1000 | ions to simulate (> 0) |
 | `calculation` | int | 1 | TRIM calculation type, 1 to 7 (1 = quick Kinchin-Pease, 2 = full cascade) |
 | `seed` | int | picked at load | random seed (>= 0), see [Seed](#seed) |
-| `settings` | mapping | `{}` | `TRIMSettings` values that differ from the defaults |
+| `settings` | mapping | `{}` | `srim.srim.TRIMSettings` values that differ from the defaults |
 | `beam` | mapping | absent | (schema 1.1) how a distributed beam runs: `mode` (`exact` or `binned`), `bins`, `max_bins`; see [Beam distributions](beam.md) |
 
 `ion`
@@ -148,7 +148,7 @@ Each entry of `elements`
 | `surface_eV` | float | 3.0 | surface binding energy in eV (>= 0) |
 | `mass_amu` | float | from the element table | mass in amu; written only if it differs from the table (as in many SRIM-written `TRIM.IN` files) |
 
-`settings` (keys of `srim.TRIMSettings`; the defaults are the values below)
+`settings` (keys of `srim.srim.TRIMSettings`; the defaults are the values below)
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|

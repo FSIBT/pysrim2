@@ -271,7 +271,8 @@ def build_server(
         confirm_code: str | None = None,
     ) -> dict:
         """Start a run of the saved setup in its own run folder. Asks first when the run is
-        estimated over 30 minutes or wants more than half the cores."""
+        estimated over the configured time limit or wants more cores than the configured share
+        (30 minutes and half the cores by default)."""
         return await state.run(ctx, lambda t: t.start_run(workers, batch_ions, confirm_code))
 
     @server.tool()
