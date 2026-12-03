@@ -324,7 +324,7 @@ def test_ions_in_layer_errors(single):
 
 
 def test_energy_to_recoils_integrates_over_depth(single):
-    df = single.etorecoils.df
+    df = single.e2recoil.df
     _, width = bin_centres_and_widths(df["depth_A"].to_numpy(float))
     expected = float(np.sum(df["ions_eV_per_A_per_ion"].to_numpy(float) * width))
     row = extract.energy_to_recoils(single)
@@ -418,8 +418,8 @@ def test_extractors_on_merged_results(single):
         assert extract.peak_vacancy_depth(merged)["peak_vacancy_depth_A"] == pytest.approx(
             centres[int(np.argmax(elements))]
         )
-        _, width = bin_centres_and_widths(real.etorecoils.df["depth_A"].to_numpy(float))
-        expected = float(np.sum(real.etorecoils.df["ions_eV_per_A_per_ion"] * width))
+        _, width = bin_centres_and_widths(real.e2recoil.df["depth_A"].to_numpy(float))
+        expected = float(np.sum(real.e2recoil.df["ions_eV_per_A_per_ion"] * width))
         assert extract.energy_to_recoils(merged)["energy_to_recoils_eV_per_ion"] == pytest.approx(
             expected
         )

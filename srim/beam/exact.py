@@ -33,7 +33,7 @@ STREAMS = ("energy_keV", "angle_deg", "azimuth_deg", "y_nm", "z_nm", "depth_nm")
 
 #: the columns of :func:`sample_ions` and :func:`read_trim_dat`
 COLUMNS = (
-    "ion",
+    "ion_number",
     *STREAMS,
     "energy_eV",
     "depth_A",
@@ -84,7 +84,7 @@ def sample_ions(spec, n=None, seed=None) -> pd.DataFrame:
     phi = np.radians(drawn["azimuth_deg"])
     frame = pd.DataFrame(
         {
-            "ion": np.arange(1, n + 1),
+            "ion_number": np.arange(1, n + 1),
             **drawn,
             "energy_eV": drawn["energy_keV"] * 1000.0,
             "depth_A": drawn["depth_nm"] * 10.0,
@@ -167,7 +167,7 @@ def write_trim_dat(ions: pd.DataFrame, path, *, atomic_number: int, description:
     data = []
     energies = []
     for row in ions.itertuples(index=False):
-        ion = row.ion
+        ion = row.ion_number
         energy = f"{row.energy_eV:.7g}"
         cos_x, cos_y, cos_z = (f"{c:.7f}" for c in (row.cos_x, row.cos_y, row.cos_z))
         parsed = [float(cos_x), float(cos_y), float(cos_z)]
@@ -210,7 +210,7 @@ def read_trim_dat(path) -> pd.DataFrame:
 
     Returns a frame with the columns of :func:`sample_ions`; the parameter columns are derived
     back from the file: ``angle_deg = degrees(arccos cos_x)`` and
-    ``azimuth_deg = atan2(cos_z, cos_y) mod 360``. ``ion`` is the line order, 1..n.
+    ``azimuth_deg = atan2(cos_z, cos_y) mod 360``. ``ion_number`` is the line order, 1..n.
     """
     raw = Path(path).read_bytes()
     if raw.endswith(b"\x1a"):
@@ -230,7 +230,7 @@ def trim_dat_frame(table) -> pd.DataFrame:
     energy_eV, depth_A, y_A, z_A, cos_x, cos_y, cos_z = np.asarray(table, dtype=float).T
     frame = pd.DataFrame(
         {
-            "ion": np.arange(1, len(energy_eV) + 1),
+            "ion_number": np.arange(1, len(energy_eV) + 1),
             "energy_keV": energy_eV / 1000.0,
             "angle_deg": np.degrees(np.arccos(np.clip(cos_x, -1.0, 1.0))),
             "azimuth_deg": np.mod(np.degrees(np.arctan2(cos_z, cos_y)), 360.0),

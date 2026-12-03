@@ -13,11 +13,11 @@ def plot_damage_energy(results, ax, folder=None):
     folder : :obj:`str`, optional
         label for the line; defaults to ``"Damage energy"``
     """
-    phon = results.phonons
+    phon = results.phonon
     dx = max(phon.depth) / 100.0  # to units of Angstroms
     energy_damage = (phon.ions + phon.recoils) * dx
     label = folder if folder is not None else "Damage energy"
-    ax.plot(phon.depth, energy_damage / phon.num_ions, label=label)
+    ax.plot(phon.depth, energy_damage / phon.n_ions, label=label)
     return sum(energy_damage)
 
 

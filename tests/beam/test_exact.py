@@ -69,7 +69,7 @@ def test_sample_reproducible():
 def test_directions():
     spec = RunSpec.from_dict(distributed(energy_keV=20.0, angle_deg=60.0, azimuth_deg=0.0))
     ions = sample_ions(spec, n=5)
-    assert list(ions.ion) == [1, 2, 3, 4, 5]
+    assert list(ions.ion_number) == [1, 2, 3, 4, 5]
     # cos(60 deg) is 0.5000000000000001 in floating point: compare with a tolerance
     np.testing.assert_allclose(ions.cos_x, 0.5, rtol=0, atol=1e-12)
     np.testing.assert_allclose(ions.cos_y, np.sqrt(3) / 2, rtol=0, atol=1e-12)

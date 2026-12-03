@@ -18,15 +18,15 @@ def test_parse_fixture():
     r = Range3D(os.path.join(D, "1"))
     df = r.df
     assert isinstance(df, pd.DataFrame)
-    assert list(df.columns) == ["ion", "depth_A", "y_A", "z_A"]
-    assert len(df) == N_ROWS == r.num_ions
-    assert df["ion"].dtype.kind == "i"
-    assert list(df["ion"][:3]) == [1, 2, 3]
-    assert df["ion"].iloc[-1] == N_ROWS
+    assert list(df.columns) == ["ion_number", "depth_A", "y_A", "z_A"]
+    assert len(df) == N_ROWS == r.n_ions
+    assert df["ion_number"].dtype.kind == "i"
+    assert list(df["ion_number"][:3]) == [1, 2, 3]
+    assert df["ion_number"].iloc[-1] == N_ROWS
     assert df.iloc[0].tolist() == [1, 14281.0, -3640.8, 1405.5]
-    assert r.metadata["ion"] == "Ni"
+    assert r.metadata["ion_symbol"] == "Ni"
     assert r.metadata["energy_eV"] == pytest.approx(5_000_000.0)
-    assert r.metadata["num_ions"] == N_ROWS
+    assert r.metadata["n_ions"] == N_ROWS
     assert r.metadata["source"].endswith("RANGE_3D.txt")
     np.testing.assert_array_equal(df["depth_A"].to_numpy(), r.depth)
 
@@ -40,7 +40,7 @@ def test_comma_decimal_matches_dot():
 def test_implant_summary_hand_computation():
     df = pd.DataFrame(
         {
-            "ion": [1, 2, 3],
+            "ion_number": [1, 2, 3],
             "depth_A": [100.0, 200.0, 300.0],
             "y_A": [3.0, 0.0, -6.0],
             "z_A": [4.0, 2.0, 8.0],
@@ -115,9 +115,9 @@ def test_zero_byte_file_gives_empty_frame_and_warning(tmp_path):
     df = r.df
     assert list(df.columns) == list(Range3D(os.path.join(D, "1")).df.columns)
     assert len(df) == 0
-    assert df["ion"].dtype.kind == "i"
-    assert r.metadata["ion"] is None and r.metadata["num_ions"] == 0
-    assert r.num_ions == 0
+    assert df["ion_number"].dtype.kind == "i"
+    assert r.metadata["ion_symbol"] is None and r.metadata["n_ions"] == 0
+    assert r.n_ions == 0
 
 
 def test_results_range3d_found_in_srim_outputs_subfolder(tmp_path):
@@ -141,7 +141,7 @@ def test_corrupted_middle_line_warns(tmp_path):
     (tmp_path / "RANGE_3D.txt").write_bytes(corrupted)
     with pytest.warns(UserWarning, match="could not be parsed"):
         r = Range3D(str(tmp_path))
-    assert r.num_ions == N_ROWS - 1
+    assert r.n_ions == N_ROWS - 1
 
 
 def test_truncated_last_line_does_not_warn(recwarn):
@@ -158,7 +158,7 @@ def test_truncated_mantissa_last_line_does_not_warn(tmp_path, recwarn):
 
 
 def test_implant_summary_empty_frame_is_nan_without_warnings(recwarn):
-    df = pd.DataFrame({"ion": [], "depth_A": [], "y_A": [], "z_A": []})
+    df = pd.DataFrame({"ion_number": [], "depth_A": [], "y_A": [], "z_A": []})
     s = implant_summary(df)
     assert s["n_ions"] == 0
     assert all(np.isnan(v) for k, v in s.items() if k != "n_ions")

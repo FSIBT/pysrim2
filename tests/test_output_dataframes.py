@@ -12,7 +12,7 @@ IONIZ = ["depth_A", "ions_eV_per_A_per_ion", "recoils_eV_per_A_per_ion"]
 PHONON = ["depth_A", "ions_phonons_per_A_per_ion", "recoils_phonons_per_A_per_ion"]
 NOVAC = ["depth_A", "replacements_per_A_per_ion"]
 
-# directory -> (ion, energy_eV, num_ions, target elements in column order)
+# directory -> (ion, energy_eV, n_ions, target elements in column order)
 CASES = {
     "1": ("Ni", 5_000_000.0, None, ["Ni"]),
     "comma": ("Ni", 5_000_000.0, None, ["Ni"]),
@@ -77,15 +77,15 @@ def test_comma_equals_dot(cls):
 
 @pytest.mark.parametrize("directory", list(CASES))
 def test_metadata(directory):
-    ion, energy, num_ions, _ = CASES[directory]
+    ion, energy, n_ions, _ = CASES[directory]
     obj = Ioniz(os.path.join(D, directory))
     md = obj.metadata
-    assert set(md) - {"ions_calculated"} == {"ion", "energy_eV", "num_ions", "source"}
-    assert md["ion"] == ion
+    assert set(md) - {"ions_calculated"} == {"ion_symbol", "energy_eV", "n_ions", "source"}
+    assert md["ion_symbol"] == ion
     assert md["energy_eV"] == pytest.approx(energy)
-    assert md["num_ions"] == obj.num_ions
-    if num_ions is not None:
-        assert md["num_ions"] == num_ions
+    assert md["n_ions"] == obj.n_ions
+    if n_ions is not None:
+        assert md["n_ions"] == n_ions
     assert md["source"] == os.path.join(D, directory, "IONIZ.txt")
 
 
@@ -159,7 +159,7 @@ def test_kinchin_pease_multi_element_target_keeps_numbered_columns():
 
 # SRIM writes the ions of a calculation as an effective number ("Total Ions calculated")
 @pytest.mark.parametrize(
-    "folder, num_ions, calculated",
+    "folder, n_ions, calculated",
     [
         ("1", 1000, 1000.0),
         ("SiC-C", 999, 999.40),
@@ -167,8 +167,8 @@ def test_kinchin_pease_multi_element_target_keeps_numbered_columns():
         ("outputs-0.8/exyz", 10, 9.52),  # run with 10 ions
     ],
 )
-def test_num_ions_is_rounded_and_raw_value_kept(folder, num_ions, calculated):
+def test_n_ions_is_rounded_and_raw_value_kept(folder, n_ions, calculated):
     range_ = Range(os.path.join(D, folder))
-    assert range_.num_ions == num_ions
-    assert range_.metadata["num_ions"] == num_ions
+    assert range_.n_ions == n_ions
+    assert range_.metadata["n_ions"] == n_ions
     assert range_.metadata["ions_calculated"] == pytest.approx(calculated)

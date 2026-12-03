@@ -159,7 +159,7 @@ def test_stopping_map_data_is_in_nm_with_lateral_distance():
     results = Results(str(FIXTURES / "1"))
     assert missing_reason(BY_KEY["stopping_map"], results) is None
     df = plot_data(BY_KEY["stopping_map"], results)
-    assert len(df) == results.range3d.num_ions
+    assert len(df) == results.range3d.n_ions
     np.testing.assert_allclose(df["depth_nm"], results.range3d.depth / 10.0)
     np.testing.assert_allclose(df["lateral_nm"], np.hypot(df["y_A"], df["z_A"]) / 10.0)
     assert "capped" not in df.attrs
@@ -173,7 +173,7 @@ def test_range3d_stream_is_capped_and_marked(monkeypatch):
 
 
 def test_a_stream_of_exactly_the_cap_is_not_capped(monkeypatch):
-    count = Results(str(FIXTURES / "1")).range3d.num_ions  # SRIM leaves out a few ions
+    count = Results(str(FIXTURES / "1")).range3d.n_ions  # SRIM leaves out a few ions
     monkeypatch.setattr(plots, "PLOT_ROW_CAP", count)
     df = plot_data(BY_KEY["stopping_map"], Results(str(FIXTURES / "1")))
     assert len(df) == count
@@ -192,7 +192,7 @@ def test_the_per_ion_plots_read_through_the_parser_with_the_cap(monkeypatch):
     monkeypatch.setattr(Range3D, "__init__", record)
     df = plot_data(BY_KEY["stopping_map"], Results(str(FIXTURES / "1")))
     assert asked == [PLOT_ROW_CAP]
-    assert len(df) == Results(str(FIXTURES / "1")).range3d.num_ions
+    assert len(df) == Results(str(FIXTURES / "1")).range3d.n_ions
 
 
 @SIC_C_WARNING
@@ -221,7 +221,7 @@ def test_event_plots_read_their_fixture(key, folder):
     assert missing_reason(BY_KEY[key], results) is None
     df = plot_data(BY_KEY[key], results)
     assert len(df) > 0
-    assert {"energy_eV", "atomic_number", "ion"} <= set(df.columns)
+    assert {"energy_eV", "atomic_number", "ion_number"} <= set(df.columns)
 
 
 @SIC_C_WARNING
@@ -312,7 +312,7 @@ def test_beam_data_is_capped_at_the_row_cap(tmp_path, monkeypatch):
     df = plot_data(BY_KEY["beam_energy"], results)
     assert len(df) == 50
     assert df.attrs["capped"] is True
-    assert list(df["ion"]) == list(range(1, 51))
+    assert list(df["ion_number"]) == list(range(1, 51))
 
 
 def test_beam_energy_draws_the_sampled_beam_and_the_density(tmp_path, ax):

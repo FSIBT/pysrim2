@@ -200,16 +200,16 @@ def _vacancies(results) -> pd.DataFrame:
 
 def _damage_energy(results) -> pd.DataFrame:
     """The damage energy by depth, with the scaling of :func:`srim.plot.plot_damage_energy`."""
-    phonons = results.phonons
+    phonons = results.phonon
     df = phonons.df
     depth = df["depth_A"].to_numpy(dtype=float)
     ions = df["ions_phonons_per_A_per_ion"].to_numpy(dtype=float)
     recoils = df["recoils_phonons_per_A_per_ion"].to_numpy(dtype=float)
-    num_ions = getattr(phonons, "num_ions", None)  # merged tables have none: the run's count
-    if num_ions is None:
-        num_ions = results.n_ions
+    n_ions = getattr(phonons, "n_ions", None)  # merged tables have none: the run's count
+    if n_ions is None:
+        n_ions = results.n_ions
     energy = (ions + recoils) * (depth.max() / 100.0)
-    frame = pd.DataFrame({"depth_A": depth, "damage_energy_per_ion": energy / num_ions})
+    frame = pd.DataFrame({"depth_A": depth, "damage_energy_per_ion": energy / n_ions})
     return _with_depth_nm(frame)
 
 
@@ -394,7 +394,7 @@ CATALOGUE: tuple[PlotDef, ...] = (
         "Depth profiles",
         "Phonons",
         "needs PHONON.txt",
-        _profile("phonons"),
+        _profile("phonon"),
         _draw_profile,
     ),  # fmt: skip
     _plot(
@@ -402,7 +402,7 @@ CATALOGUE: tuple[PlotDef, ...] = (
         "Depth profiles",
         "Energy to recoils",
         "needs E2RECOIL.txt",
-        _profile("etorecoils"),
+        _profile("e2recoil"),
         _draw_profile,
     ),  # fmt: skip
     _plot(
@@ -483,15 +483,15 @@ CATALOGUE: tuple[PlotDef, ...] = (
 _AVAILABLE: dict[str, Callable[[Any], bool]] = {
     "ionization": _has_table("ioniz"),
     "vacancies": _has_table("vacancy"),
-    "phonons": _has_table("phonons"),
-    "recoil_energy": _has_table("etorecoils"),
+    "phonons": _has_table("phonon"),
+    "recoil_energy": _has_table("e2recoil"),
     "range_profile": _has_table("range"),
     "stopping_map": _has_file(_RANGE3D_FILE),
     "backscattered": _has_file("BACKSCAT.txt"),
     "transmitted": _has_file("TRANSMIT.txt"),
     "sputtered": _has_file("SPUTTER.txt"),
     "collision_map": _has_file("COLLISON.txt"),
-    "damage_energy": _has_table("phonons"),
+    "damage_energy": _has_table("phonon"),
     "beam_energy": lambda results: _beam_available("energy_keV", results),
     "beam_angle": lambda results: _beam_available("angle_deg", results),
 }

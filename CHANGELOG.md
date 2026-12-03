@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `TRIM`, `SR`, `TRIMSettings` and `SRSettings` raise `TypeError` for an unknown keyword (listing the valid ones) instead of ignoring it; a misspelled `seed=` or `number_ion=` used to do nothing.
 - The spec dataclasses `RunSpec`, `IonSpec`, `LayerSpec`, `ElementSpec`, `Precision`, `PositionSpec` and `BeamOptions` are keyword-only. `RunSpec(version=)` is gone (`to_dict()` still writes `"version": 1` first). The private `_prefix` argument of `RunSpec.from_dict` and the `prefix=` of `Precision.from_dict` are gone, `RunSpec.from_dict(data, *, base_dir=None)` and `shape_from_dict(value, *, base_dir=None)` take `base_dir` by keyword, and `Shape.clip(low, high)` no longer takes a key. `MergedResults(folder)` opens a finished batched point folder, the same as `srim.beam.open_results`; the old constructor is now the private `MergedResults._from_batches`.
+- One name per thing in the results. The per-ion column `ion` is `ion_number` (the `range3d`, `exyz`, `backscat`, `transmit`, `sputter` and `collision` tables, the merged tables and `sampled_ions`). In every `.metadata`, `ion` is `ion_symbol` and `num_ions` is `n_ions`; the `.num_ions` property of the tables is `.n_ions`. `Results` attributes now equal the `to_dataframes` keys: `e2recoil` and `phonon`.
 
 ### Deprecated
 
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Element entries of `Material`/`Layer` use the `run.yaml` names: `displacement_eV`, `lattice_eV` and `surface_eV` replace `E_d`, `lattice` and `surface` (in the input mapping and when reading `layer.elements[el][...]`); the old keys and the list form `[stoich, E_d, lattice, surface]` warn with `Pysrim2DeprecationWarning` and are removed in 1.0.
 - Positional options are deprecated (one warning, then they work until 1.0): `TRIM.run(write_spec)`, and the options after the path of `to_parquet`, `to_hdf5`, `to_csv` and `to_dataframes` on `Results`, `Collision` and `MergedResults`, and `ScanResult.to_hdf5(key)`. Pass them by keyword.
 - `run_batches(parallel=)` and `run_batches(pool=)` are deprecated for `workers=`.
+- `Results.etorecoils` and `Results.phonons` (and the same on `MergedResults`) are deprecated for `Results.e2recoil` and `Results.phonon`.
 
 ### Added
 

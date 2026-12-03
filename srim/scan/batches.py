@@ -27,6 +27,8 @@ import numpy as np
 import pandas as pd
 
 from .._deprecation import keyword_only, warn_renamed
+from ..output._names import RENAMED_ATTRIBUTES
+from ..output._names import TABLES as _TABLES
 
 #: largest seed handed to SRIM (a signed 32-bit integer; pysrim2 itself accepts any
 #: non-negative integer, but SRIM's own limit is undocumented, so this stays conservative)
@@ -47,8 +49,6 @@ LIVE_FILES = (RUN_LIVE_FILE, UNITS_LIVE_FILE, BINS_LIVE_FILE)
 
 _PER_ION = ("range3d", "exyz", "backscat", "transmit", "sputter")
 _PROFILES = ("ioniz", "vacancy", "novac", "e2recoil", "phonon", "range")
-#: merged table name -> attribute of :class:`srim.output.Results`
-_RESULT_ATTRIBUTE = {"e2recoil": "etorecoils", "phonon": "phonons"}
 
 
 def derive_seed(base_seed, batch_index):
@@ -189,10 +189,10 @@ def _split(frame, chunk_rows):
 
 
 def _as_merged(frame, info, offset):
-    """A batch's rows as part of the merged table: ``ion`` numbered from ``offset``, the
+    """A batch's rows as part of the merged table: ``ion_number`` numbered from ``offset``, the
     ``batch`` index and the batch's columns (bins) after it. Copies ``frame``."""
     frame = frame.copy()
-    frame["ion"] = frame["ion"] + offset
+    frame["ion_number"] = frame["ion_number"] + offset
     frame.insert(1, "batch", info.index)
     for position, (name, value) in enumerate((info.columns or {}).items(), start=2):
         frame.insert(position, name, value)
@@ -277,17 +277,17 @@ class _MergedTable:
 
     @property
     def metadata(self):
-        """Metadata of the first batch with the total ``num_ions``, all ``seeds`` and
+        """Metadata of the first batch with the total ``n_ions``, all ``seeds`` and
         the ``source`` of every batch"""
         parts = self._parts()
         meta = dict(parts[0].metadata)
-        meta["num_ions"] = self._merged.n_ions
+        meta["n_ions"] = self._merged.n_ions
         meta["seeds"] = self._merged.seeds
         meta["source"] = [p.metadata.get("source") for p in parts]
         return meta
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         return self._merged.n_ions
 
 
@@ -298,13 +298,13 @@ class _MergedCollision:
         self._merged = merged
 
     def iter_events(self):
-        """Events of every batch in order; ``ion`` is the global ion number and
+        """Events of every batch in order; ``ion_number`` is the global ion number and
         ``batch`` the batch index."""
         offset = 0
         for info, part in zip(self._merged.batches, self._merged._parts, strict=True):
             for event in part.collision.iter_events():
                 event = dict(event)
-                event["ion"] += offset
+                event["ion_number"] += offset
                 event["batch"] = info.index
                 event.update(info.columns or {})
                 yield event
@@ -320,7 +320,7 @@ class _MergedCollision:
         return {
             "source": [p.collision.metadata.get("source") for p in self._merged._parts],
             "seeds": self._merged.seeds,
-            "num_ions": self._merged.n_ions,
+            "n_ions": self._merged.n_ions,
         }
 
 
@@ -330,10 +330,10 @@ class MergedResults:
     Attributes ``ioniz``, ``vacancy``, ``novac``, ``e2recoil``, ``phonon``, ``range``
     (depth profiles: ion-count-weighted means of the batches, which must have identical
     depth bins) and ``range3d``, ``exyz``, ``backscat``, ``transmit``, ``sputter``
-    (per-ion tables: concatenated; ``ion`` is the global ion number, ``batch`` the batch
+    (per-ion tables: concatenated; ``ion_number`` is the global ion number, ``batch`` the batch
     index) each have ``.df`` and ``.metadata``; an output that is absent is ``None``.
     ``collision`` is streamed over the batches (``collision.iter_events()``).
-    ``etorecoils`` and ``phonons`` are aliases of ``e2recoil`` and ``phonon``.
+    ``etorecoils`` and ``phonons`` are deprecated aliases of ``e2recoil`` and ``phonon``.
 
     ``batches`` lists the :class:`BatchInfo`, ``seeds`` the seeds, ``spec`` the run spec
     (dict) with the total ion count and the base seed. Use ``close()`` or ``with`` to
@@ -392,7 +392,7 @@ class MergedResults:
         for name in _PROFILES + _PER_ION:
             if name in _PER_ION and not keep_per_ion:
                 continue
-            attribute = _RESULT_ATTRIBUTE.get(name, name)
+            attribute = _TABLES[name]
             if all(getattr(p, attribute, None) is not None for p in self._parts):
                 kind = "profile" if name in _PROFILES else "per_ion"
                 self._tables[name] = _MergedTable(self, attribute, kind)
@@ -402,8 +402,9 @@ class MergedResults:
     def __getattr__(self, name):
         tables = self.__dict__.get("_tables")
         if tables is not None:
-            if name in _RESULT_ATTRIBUTE.values():
-                name = next(k for k, v in _RESULT_ATTRIBUTE.items() if v == name)
+            if name in RENAMED_ATTRIBUTES:
+                warn_renamed(name, RENAMED_ATTRIBUTES[name])
+                name = RENAMED_ATTRIBUTES[name]
             if name in tables:
                 return tables[name]
             if name in _PROFILES + _PER_ION + ("collision",):
@@ -612,7 +613,7 @@ def run_batches(
     Returns
     -------
     :class:`MergedResults`
-        its tables' ``metadata["num_ions"]`` is the *requested* total, whereas the tables'
+        its tables' ``metadata["n_ions"]`` is the *requested* total, whereas the tables'
         own unique-ion counts can differ slightly (SRIM may omit a few ions).
 
     Raises

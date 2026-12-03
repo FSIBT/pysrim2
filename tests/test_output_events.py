@@ -11,7 +11,7 @@ from srim.output._common import SRIMOutputParseError
 D = os.path.join("test_files", "outputs-0.8")
 
 EVENT_COLUMNS = [
-    "ion",
+    "ion_number",
     "atomic_number",
     "energy_eV",
     "depth_A",
@@ -38,7 +38,7 @@ def test_exyz_fixture():
     e = EXYZ(_dir("exyz"))
     df = e.df
     assert list(df.columns) == [
-        "ion",
+        "ion_number",
         "energy_keV",
         "depth_A",
         "y_A",
@@ -47,23 +47,23 @@ def test_exyz_fixture():
         "last_recoil_energy_eV",
     ]
     assert len(df) == 137
-    assert df["ion"].dtype.kind == "i"
+    assert df["ion_number"].dtype.kind == "i"
     assert df.iloc[0].tolist() == pytest.approx([1, 50.0, 0.0, 0.0, 0.0, 13.852, 0.0])
     assert df.iloc[1].tolist() == pytest.approx(
         [1, 48.769, 250.19, -0.90007, 3.0944, 13.642, 4.3448]
     )
-    assert sorted(df["ion"].unique()) == list(range(1, 11))
-    assert e.metadata["ion"] == "He"
+    assert sorted(df["ion_number"].unique()) == list(range(1, 11))
+    assert e.metadata["ion_symbol"] == "He"
     assert e.metadata["energy_eV"] == pytest.approx(50_000.0)
     assert e.metadata["energy_interval_eV"] == 1000.0
-    assert e.metadata["num_ions"] == 10
+    assert e.metadata["n_ions"] == 10
     assert e.metadata["source"].endswith("EXYZ.txt")
     np.testing.assert_array_equal(df["energy_keV"].to_numpy(), e.energy)
     np.testing.assert_array_equal(df["depth_A"].to_numpy(), e.depth)
     np.testing.assert_array_equal(df["last_recoil_energy_eV"].to_numpy(), e.recoil_energy_loss)
     np.testing.assert_array_equal(df["electronic_stopping_eV_per_A"].to_numpy(), e.electronic_stop)
     # energy never rises along a path
-    for _, ion in df.groupby("ion"):
+    for _, ion in df.groupby("ion_number"):
         assert (np.diff(ion["energy_keV"]) <= 0).all()
 
 
@@ -73,7 +73,7 @@ def test_event_columns_and_rows(cls, folder, name, rows):
     df = o.df
     assert list(df.columns) == EVENT_COLUMNS
     assert len(df) == rows == o.num_events
-    assert df["ion"].dtype.kind == "i"
+    assert df["ion_number"].dtype.kind == "i"
     assert df["atomic_number"].dtype.kind == "i"
     for col in EVENT_COLUMNS[2:]:
         assert df[col].dtype.kind == "f"
@@ -87,7 +87,7 @@ def test_event_columns_and_rows(cls, folder, name, rows):
 
 def test_backscat_values():
     o = Backscat(_dir("thin"))
-    assert o.metadata["ion"] == "H"
+    assert o.metadata["ion_symbol"] == "H"
     assert o.metadata["energy_eV"] == pytest.approx(15_000.0)
     # depth: minus sign separated from the digits in the file ("-  6202433E-06")
     assert o.df.iloc[0].tolist() == pytest.approx(
@@ -111,7 +111,7 @@ def test_transmit_values():
 
 def test_sputter_values():
     o = Sputter(_dir("sputter"))
-    assert o.metadata["ion"] == "Ar"
+    assert o.metadata["ion_symbol"] == "Ar"
     assert o.metadata["energy_eV"] == pytest.approx(2000.0)
     assert o.df.iloc[0].tolist() == pytest.approx(
         [1, 29, 6.257294, 0.0, 6.889, -8.758, -0.7026575, -0.3020339, -0.6442422]
@@ -119,7 +119,7 @@ def test_sputter_values():
     assert (o.atomic_number == 29).all()  # copper
     assert (o.depth == 0.0).all()
     assert (o.cos_x < 0).all()  # leaving the surface
-    assert o.num_ions <= 20
+    assert o.n_ions <= 20
 
 
 @pytest.mark.parametrize(
@@ -254,7 +254,7 @@ def test_zero_byte_file_gives_empty_frame_and_warning(cls, name, key, tmp_path):
     expected = EXYZ(_dir("exyz")).df.columns if cls is EXYZ else Backscat(_dir("thin")).df.columns
     assert list(o.df.columns) == list(expected)
     assert len(o.df) == 0
-    assert o.metadata["ion"] is None
+    assert o.metadata["ion_symbol"] is None
 
 
 @pytest.mark.parametrize(("cls", "name", "key"), FILE_PARSERS)

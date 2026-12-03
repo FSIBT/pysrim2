@@ -240,7 +240,7 @@ def test_large_collision_export_is_chunked(tmp_path):
     ions = synthetic_collision(tmp_path / "COLLISON.txt", 20e6)
     collision = Collision(tmp_path)
     events = list(collision.iter_events())
-    assert events[-1]["ion"] == ions
+    assert events[-1]["ion_number"] == ions
     expected = len(events)
     del events
     out = tmp_path / "events.parquet"

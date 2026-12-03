@@ -212,14 +212,14 @@ def _incident_ions(results):
 
     From the run spec (``number_ions``, set by ``TRIM.run`` and by merged results), else
     from the ``TRIM.IN`` in the results folder, else the ion count of RANGE.txt rounded to
-    the nearest integer (``num_ions``).
+    the nearest integer (``n_ions``).
     """
     spec = _spec_dict(getattr(results, "spec", None)) or {}
     count = spec.get("number_ions")
     if count is None and getattr(results, "directory", None) is not None:
         count = _trim_in_ions(results.directory)
     if count is None:
-        count = results.range.metadata["num_ions"]
+        count = results.range.metadata["n_ions"]
     count = float(count)
     if not count > 0:
         raise ValueError(f"no incident ions recorded in the results (number_ions={count:g})")
@@ -478,7 +478,7 @@ def energy_to_recoils(results, point=None) -> dict[str, float]:
     dict
         ``energy_to_recoils_eV_per_ion`` (eV per incident ion)
     """
-    df = results.etorecoils.df
+    df = results.e2recoil.df
     _, _, widths = _bin_geometry(df["depth_A"].to_numpy(dtype=float))
     values = df["ions_eV_per_A_per_ion"].to_numpy(dtype=float)
     return {"energy_to_recoils_eV_per_ion": float(np.sum(values * widths))}

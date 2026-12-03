@@ -283,7 +283,7 @@ def sampled_ions(results) -> pd.DataFrame:
     offset = 0
     for info in results.batches:
         frame = _trim_dat_ions(info.directory)
-        frame["ion"] = frame["ion"] + offset
+        frame["ion_number"] = frame["ion_number"] + offset
         frame.insert(1, "batch", info.index)
         offset += len(frame)
         frames.append(frame)

@@ -83,8 +83,8 @@ def test_results_init_full(directory):
     assert isinstance(results.ioniz, Ioniz)
     assert isinstance(results.vacancy, Vacancy)
     assert isinstance(results.novac, NoVacancy)
-    assert isinstance(results.etorecoils, EnergyToRecoils)
-    assert isinstance(results.phonons, Phonons)
+    assert isinstance(results.e2recoil, EnergyToRecoils)
+    assert isinstance(results.phonon, Phonons)
     assert isinstance(results.range, Range)
 
 
@@ -93,8 +93,8 @@ def test_resuls_init_kp_calculation():
     assert isinstance(results.ioniz, Ioniz)
     assert isinstance(results.vacancy, Vacancy)
     assert results.novac == None
-    assert isinstance(results.etorecoils, EnergyToRecoils)
-    assert isinstance(results.phonons, Phonons)
+    assert isinstance(results.e2recoil, EnergyToRecoils)
+    assert isinstance(results.phonon, Phonons)
     assert isinstance(results.range, Range)
 
 
@@ -163,7 +163,7 @@ def test_comma_decimal_tables_match_dot_decimal(cls, names):
 def test_comma_decimal_range_total_ions_and_ion():
     dot = Range(os.path.join(TESTDATA_DIRECTORY, "1"))
     comma = Range(os.path.join(TESTDATA_DIRECTORY, "comma"))
-    assert comma.num_ions == dot.num_ions == 1000
+    assert comma.n_ions == dot.n_ions == 1000
     assert comma.ion.energy_keV == dot.ion.energy_keV
 
 

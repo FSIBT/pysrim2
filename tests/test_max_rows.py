@@ -23,30 +23,30 @@ EVENT_FILES = [
 
 def test_range3d_default_reads_every_row_and_is_not_truncated():
     r = Range3D(os.path.join(D, "1"))
-    assert r.num_ions == RANGE_ROWS
+    assert r.n_ions == RANGE_ROWS
     assert r.truncated is False
 
 
 def test_range3d_capped_has_the_first_rows_and_says_so():
     full = Range3D(os.path.join(D, "1")).df
     capped = Range3D(os.path.join(D, "1"), max_rows=10)
-    assert capped.num_ions == 10
+    assert capped.n_ions == 10
     assert capped.truncated is True
     pd.testing.assert_frame_equal(capped.df, full.iloc[:10].reset_index(drop=True))
 
 
 def test_range3d_cap_equal_to_the_rows_is_not_truncated():
     r = Range3D(os.path.join(D, "1"), max_rows=RANGE_ROWS)
-    assert r.num_ions == RANGE_ROWS
+    assert r.n_ions == RANGE_ROWS
     assert r.truncated is False
 
 
 def test_range3d_cap_of_zero_gives_no_rows_and_is_truncated():
     r = Range3D(os.path.join(D, "1"), max_rows=0)
-    assert r.num_ions == 0
+    assert r.n_ions == 0
     assert r.truncated is True
-    assert list(r.df.columns) == ["ion", "depth_A", "y_A", "z_A"]
-    assert r.metadata["ion"] == "Ni"  # the header is still read
+    assert list(r.df.columns) == ["ion_number", "depth_A", "y_A", "z_A"]
+    assert r.metadata["ion_symbol"] == "Ni"  # the header is still read
 
 
 def test_range3d_header_only_file_with_cap_zero_is_empty_not_an_error(tmp_path):
@@ -54,7 +54,7 @@ def test_range3d_header_only_file_with_cap_zero_is_empty_not_an_error(tmp_path):
     head = source[: source.index(b"0000001")]  # the header, no ion row
     (tmp_path / "RANGE_3D.txt").write_bytes(head)
     r = Range3D(str(tmp_path), max_rows=0)
-    assert r.num_ions == 0
+    assert r.n_ions == 0
     assert r.truncated is False
 
 
@@ -86,7 +86,7 @@ def test_event_files_cap_of_zero_is_empty(cls, folder, rows):
     parser = cls(folder, max_rows=0)
     assert len(parser.df) == 0
     assert parser.truncated is True
-    assert parser.metadata["ion"] is not None  # the header is still read
+    assert parser.metadata["ion_symbol"] is not None  # the header is still read
 
 
 def test_exyz_caps_its_rows():

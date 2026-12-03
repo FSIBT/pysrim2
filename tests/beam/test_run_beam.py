@@ -137,7 +137,7 @@ def test_sampled_ions_of_one_exact_run_matches_the_sampled_beam(spec_dir):
     reference = sample_ions(spec)
     assert len(frame) == 500
     assert list(frame.columns) == list(reference.columns)
-    assert (frame["ion"] == np.arange(1, 501)).all()
+    assert (frame["ion_number"] == np.arange(1, 501)).all()
     np.testing.assert_allclose(frame["energy_keV"], reference["energy_keV"], rtol=1e-6)
 
 
@@ -145,7 +145,7 @@ def test_sampled_ions_of_exact_units_has_batch_and_global_ion(spec_dir, tmp_path
     with run_beam(exact_spec(150_000), runner=dat_runner, output_dir=tmp_path / "o") as results:
         frame = sampled_ions(results)
     assert len(frame) == 150_000
-    assert (frame["ion"] == np.arange(1, 150_001)).all()
+    assert (frame["ion_number"] == np.arange(1, 150_001)).all()
     assert (frame["batch"].iloc[:99_999] == frame["batch"].iloc[0]).all()
     assert (frame["batch"].iloc[99_999:] != frame["batch"].iloc[0]).all()
 

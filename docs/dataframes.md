@@ -11,7 +11,7 @@ from srim.output import Results
 
 results = Results("test_files/1")  # a folder with SRIM output files
 results.ioniz.df.head()
-results.ioniz.metadata  # {'ion': 'Ni', 'energy_eV': 5000000.0, 'num_ions': 1000, 'source': ...}
+results.ioniz.metadata  # {'ion_symbol': 'Ni', 'energy_eV': 5000000.0, 'n_ions': 1000, 'source': ...}
 dfs = results.to_dataframes()  # dict: table name -> DataFrame, only the outputs that exist
 ```
 
@@ -40,7 +40,7 @@ the file is absent.
 
 TRIM normally writes these six files (`novac` is absent for Kinchin-Pease runs). All have `depth_A` as first column
 (upper edge of the depth bin, Angstrom; the first bin starts at 0) and one row per depth bin. `.metadata`
-holds `ion` (symbol), `energy_eV`, `num_ions` and `source` (the file read). `num_ions`
+holds `ion_symbol`, `energy_eV`, `n_ions` and `source` (the file read). `n_ions`
 is SRIM's ion count rounded to the nearest integer; the raw value SRIM writes (e.g.
 `59.93` for a run of 60 ions) is `ions_calculated` when the file has it.
 Values are normalised per ion, so they do not depend on the number of ions.
@@ -50,6 +50,16 @@ The element columns are named after the elements of the target (`Ni`, `Si`,
 names come from the table header; if they cannot be read, pysrim2 warns and
 falls back to `1`, `2`, ... . The tables below show a single-element target
 (Ni); `<el>` stands for an element symbol.
+
+### How the column names are built
+
+Wide-format column names are `<quantity>_<unit>`, with the element where there is one
+(`vacancies_Ni_per_A_per_ion`, `absorbed_Si_eV_per_A_per_ion`, `Ni_atoms_per_cm3_per_atoms_per_cm2`).
+The element is the symbol from the SRIM table header, in file order. An element that
+is repeated in the table header keeps its first
+name and the later ones get a suffix: `Si`, `Si_2`, `Si_3`, ... . Per-ion columns end in the
+unit (`depth_A`, `energy_eV`), the ion's number is `ion_number` and the table's own ion symbol
+is `ion_symbol` in the metadata.
 
 ### `ioniz` (IONIZ.txt)
 
@@ -125,11 +135,11 @@ Multiply by the fluence in atoms/cm2 to get a concentration in atoms/cm3.
 
 Final position of every ion. Written when `ranges=1` in the settings (`TRIM(..., ranges=1)`, or `settings: {ranges: 1}` in `run.yaml`; the default is 0).
 The file is also found in the `SRIM Outputs` subfolder. `.metadata`: as above
-with `num_ions` the number of rows (SRIM can leave out a few ions).
+with `n_ions` the number of rows (SRIM can leave out a few ions).
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `ion` | | ion number |
+| `ion_number` | | ion number |
 | `depth_A` | A | final depth (x, along the beam) |
 | `y_A` | A | final lateral position y |
 | `z_A` | A | final lateral position z |
@@ -140,13 +150,13 @@ Pass `max_rows=n` to read only the first `n` rows (for example `Range3D(folder, 
 
 Energy, position and stopping of each ion along its path, sampled every time
 the ion has lost another `exyz` eV (the setting is the energy increment in eV;
-0 switches the file off). `.metadata` has `ion`, `energy_eV`,
-`energy_interval_eV`, `num_ions` and `source`. The parser is based on work by
+0 switches the file off). `.metadata` has `ion_symbol`, `energy_eV`,
+`energy_interval_eV`, `n_ions` and `source`. The parser is based on work by
 philis-johan.
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `ion` | | ion number |
+| `ion_number` | | ion number |
 | `energy_keV` | keV | ion energy at this point |
 | `depth_A` | A | depth |
 | `y_A`, `z_A` | A | lateral position |
@@ -158,13 +168,13 @@ philis-johan.
 One row per atom leaving the target: backscattered ions (`backscattered=1`),
 transmitted ions (`transmit=1`) and sputtered target atoms (`sputtered=1`;
 sputtering needs a full cascade, `calculation=2`, to be meaningful). All three
-have the same columns. `.metadata` has `ion`, `energy_eV`, `num_events` and
+have the same columns. `.metadata` has `ion_symbol`, `energy_eV`, `num_events` and
 `source`. A file with only headers gives an empty frame; a zero-byte file gives
 an empty frame and a warning.
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `ion` | | number of the ion that caused the event |
+| `ion_number` | | number of the ion that caused the event |
 | `atomic_number` | | atomic number of the atom that left |
 | `energy_eV` | eV | energy when leaving |
 | `depth_A` | A | depth (see the note) |
@@ -199,7 +209,7 @@ apply to a kind are `None` in the dicts and `NaN` in the DataFrame.
 
 | Column | Unit | `ion` events | `recoil` events |
 |---|---|---|---|
-| `ion` | | ion number | ion number |
+| `ion_number` | | ion number | ion number |
 | `kind` | | `"ion"` | `"recoil"` |
 | `energy_keV` | keV | ion energy | none |
 | `depth_A` | A | depth of the collision | depth of the recoil |
@@ -278,7 +288,7 @@ These tables exist for distributed runs (see {doc}`beam`).
 
 A result of several units (a batched exact beam, or a binned beam) is a `MergedResults`.
 Its per-ion tables (`range3d`, `exyz`, `backscat`, `transmit`, `sputter`) are concatenated.
-`ion` is the global ion number, and these columns come after it:
+`ion_number` is the global ion number, and these columns come after it:
 
 | Column | Present | Meaning |
 |---|---|---|
@@ -310,8 +320,8 @@ file, one row per ion. The values are read back from the file (7 significant dig
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `ion` | | ion number (the global number for a merged result) |
-| `batch` | | unit index; only for a merged result (it comes after `ion`) |
+| `ion_number` | | ion number (the global number for a merged result) |
+| `batch` | | unit index; only for a merged result (it comes after `ion_number`) |
 | `energy_keV` | keV | ion energy |
 | `angle_deg` | deg | angle of incidence, `arccos(cos_x)` |
 | `azimuth_deg` | deg | direction around the axis, in `[0, 360)` |

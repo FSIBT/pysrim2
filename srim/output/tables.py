@@ -3,7 +3,7 @@
 import os
 import re
 
-from .._deprecation import keyword_only
+from .._deprecation import deprecated_alias, keyword_only
 from ..rundir import OwnsRunDir, warn_if_stale_install
 from ._common import (
     SRIM_Output,
@@ -82,8 +82,8 @@ class Results(OwnsRunDir):
         except ValueError:
             self.novac = None
 
-        self.etorecoils = EnergyToRecoils(directory)
-        self.phonons = Phonons(directory)
+        self.e2recoil = EnergyToRecoils(directory)
+        self.phonon = Phonons(directory)
         self.range = Range(directory)
         #: run spec (a dict, no provenance) of the run that made these results, set by
         #: :meth:`srim.srim.TRIM.run`; the default ``spec`` of the ``to_*`` exports
@@ -103,6 +103,9 @@ class Results(OwnsRunDir):
         if parsed is None and folder is not None:
             parsed = entry[3] = parser(folder, filename)
         return parsed
+
+    etorecoils = deprecated_alias("e2recoil", "Results.etorecoils")
+    phonons = deprecated_alias("phonon", "Results.phonons")
 
     @property
     def range3d(self):
@@ -250,19 +253,19 @@ class Ioniz(SRIM_Output):
           - ``ions_eV_per_A_per_ion``: ionization by ions [eV/(Angstrom-Ion)]
           - ``recoils_eV_per_A_per_ion``: ionization by recoils [eV/(Angstrom-Ion)]
     metadata : :obj:`dict`
-        ``ion``, ``energy_eV``, ``num_ions``, ``source``
+        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="IONIZ.txt"):
         with open(os.path.join(directory, filename), "rb") as f:
             output = f.read()
             ion = self._read_ion(output)
-            num_ions = self._read_num_ions(output)
+            n_ions = self._read_n_ions(output)
             data = self._read_table(output)
 
         self._source = os.path.join(directory, filename)
         self._ion = ion
-        self._num_ions = num_ions
+        self._n_ions = n_ions
         self._depth = data[:, 0]
         self._ions = data[:, 1]
         self._recoils = data[:, 2]
@@ -276,9 +279,9 @@ class Ioniz(SRIM_Output):
         return self._ion
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of Ions in SRIM simulation"""
-        return self._num_ions
+        return self._n_ions
 
     @property
     def depth(self):
@@ -325,20 +328,20 @@ class Vacancy(SRIM_Output):
           - ``vacancies_<element>_per_A_per_ion``: vacancies of each target element,
             in file order (a repeated element becomes ``Si``, ``Si_2``, ...)
     metadata : :obj:`dict`
-        ``ion``, ``energy_eV``, ``num_ions``, ``source``
+        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="VACANCY.txt"):
         with open(os.path.join(directory, filename), "rb") as f:
             output = f.read()
             ion = self._read_ion(output)
-            num_ions = self._read_num_ions(output)
+            n_ions = self._read_n_ions(output)
             data = self._read_table(output)
             symbols = _header_symbols(output, rb"^\s*DEPTH((?:\s+[A-Z][a-z]?)+)\s*$")
 
         self._source = os.path.join(directory, filename)
         self._ion = ion
-        self._num_ions = num_ions
+        self._n_ions = n_ions
         self._depth = data[:, 0]
         self._ion_knock_ons = data[:, 1]
         self._vacancies = data[:, 2:]
@@ -353,9 +356,9 @@ class Vacancy(SRIM_Output):
         return self._ion
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of Ions in SRIM simulation"""
-        return self._num_ions
+        return self._n_ions
 
     @property
     def depth(self):
@@ -397,7 +400,7 @@ class NoVacancy(SRIM_Output):
           - ``depth_A``: depth of bin [Ang]
           - ``replacements_per_A_per_ion``: replacement collisions [Number/(Angstrom-Ion)]
     metadata : :obj:`dict`
-        ``ion``, ``energy_eV``, ``num_ions``, ``source``
+        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="NOVAC.txt"):
@@ -409,12 +412,12 @@ class NoVacancy(SRIM_Output):
                 raise ValueError("NOVAC has no data for KP calculations")
 
             ion = self._read_ion(output)
-            num_ions = self._read_num_ions(output)
+            n_ions = self._read_n_ions(output)
             data = self._read_table(output)
 
         self._source = os.path.join(directory, filename)
         self._ion = ion
-        self._num_ions = num_ions
+        self._n_ions = n_ions
         self._depth = data[:, 0]
         self._number = data[:, 1]
 
@@ -427,9 +430,9 @@ class NoVacancy(SRIM_Output):
         return self._ion
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of Ions in SRIM simulation"""
-        return self._num_ions
+        return self._n_ions
 
     @property
     def depth(self):
@@ -467,14 +470,14 @@ class EnergyToRecoils(SRIM_Output):
           - ``absorbed_<element>_eV_per_A_per_ion``: energy absorbed by each target
             element [eV/(Angstrom-Ion)]
     metadata : :obj:`dict`
-        ``ion``, ``energy_eV``, ``num_ions``, ``source``
+        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="E2RECOIL.txt"):
         with open(os.path.join(directory, filename), "rb") as f:
             output = f.read()
             ion = self._read_ion(output)
-            num_ions = self._read_num_ions(output)
+            n_ions = self._read_n_ions(output)
             data = self._read_table(output)
             symbols = _header_symbols(
                 output, rb"^\s*\(Ang\.\)\s+IONS((?:\s+by\s+[A-Z][a-z]?)+)\s*$"
@@ -482,7 +485,7 @@ class EnergyToRecoils(SRIM_Output):
 
         self._source = os.path.join(directory, filename)
         self._ion = ion
-        self._num_ions = num_ions
+        self._n_ions = n_ions
         self._depth = data[:, 0]
         self._ions = data[:, 1]
         self._recoils = data[:, 2:]
@@ -497,9 +500,9 @@ class EnergyToRecoils(SRIM_Output):
         return self._ion
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of Ions in SRIM simulation"""
-        return self._num_ions
+        return self._n_ions
 
     @property
     def depth(self):
@@ -545,19 +548,19 @@ class Phonons(SRIM_Output):
           - ``ions_phonons_per_A_per_ion``: phonons from ions [Phonons/(Angstrom-Ion)]
           - ``recoils_phonons_per_A_per_ion``: phonons from recoils [Phonons/(Angstrom-Ion)]
     metadata : :obj:`dict`
-        ``ion``, ``energy_eV``, ``num_ions``, ``source``
+        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="PHONON.txt"):
         with open(os.path.join(directory, filename), "rb") as f:
             output = f.read()
             ion = self._read_ion(output)
-            num_ions = self._read_num_ions(output)
+            n_ions = self._read_n_ions(output)
             data = self._read_table(output)
 
         self._source = os.path.join(directory, filename)
         self._ion = ion
-        self._num_ions = num_ions
+        self._n_ions = n_ions
         self._depth = data[:, 0]
         self._ions = data[:, 1]
         self._recoils = data[:, 2]
@@ -571,9 +574,9 @@ class Phonons(SRIM_Output):
         return self._ion
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of Ions in SRIM simulation"""
-        return self._num_ions
+        return self._n_ions
 
     @property
     def depth(self):
@@ -619,20 +622,20 @@ class Range(SRIM_Output):
           - ``<element>_atoms_per_cm3_per_atoms_per_cm2``: target atoms of each
             element, in file order [(Atoms/cm3)/(Atoms/cm2)]
     metadata : :obj:`dict`
-        ``ion``, ``energy_eV``, ``num_ions``, ``source``
+        ``ion_symbol``, ``energy_eV``, ``n_ions``, ``source``
     """
 
     def __init__(self, directory, filename="RANGE.txt"):
         with open(os.path.join(directory, filename), "rb") as f:
             output = f.read()
             ion = self._read_ion(output)
-            num_ions = self._read_num_ions(output)
+            n_ions = self._read_n_ions(output)
             data = self._read_table(output)
             symbols = _header_symbols(output, rb"^\s*DEPTH((?:\s+[A-Z][a-z]?)+)\s*$")
 
         self._source = os.path.join(directory, filename)
         self._ion = ion
-        self._num_ions = num_ions
+        self._n_ions = n_ions
         self._depth = data[:, 0]
         self._ions = data[:, 1]
         self._elements = data[:, 2:]
@@ -683,9 +686,9 @@ class Range(SRIM_Output):
         return self._ion
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of Ions in SRIM simulation"""
-        return self._num_ions
+        return self._n_ions
 
     @property
     def depth(self):

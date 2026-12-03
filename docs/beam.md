@@ -55,7 +55,7 @@ spec = RunSpec.from_dict(data)
 if __name__ == "__main__":  # required for binned beams (worker processes import this file)
     with run_beam(spec, output_dir="beam-exact") as results:
         print(implant_summary(results.range3d.df)["mean_depth_A"])
-        print(sampled_ions(results)[["ion", "energy_keV", "depth_nm"]].head())
+        print(sampled_ions(results)[["ion_number", "energy_keV", "depth_nm"]].head())
 ```
 
 The same beam in YAML. `beam:` is optional here: exact is the default.
@@ -332,7 +332,7 @@ SRIM ran.
 Batched runs (an exact beam above 99 999 ions, a binned beam, or a precision target): a
 `srim.scan.MergedResults`, with the surface of `Results`:
 
-- per-ion tables are concatenated. `ion` is the global ion number, and a `batch` column
+- per-ion tables are concatenated. `ion_number` is the global ion number, and a `batch` column
   gives the unit (batch) each ion came from.
 - a binned beam adds `beam_batch`, `bin`, `bin_energy_keV` and `bin_angle_deg` after `batch`.
 - `results.beam_bins` is the table of the bins of a binned run (one row per bin, with the
@@ -362,7 +362,7 @@ Binned results raise an error, because a binned run has no sampled ions (it has 
 ```python
 with run_beam(spec, output_dir="beam-exact") as results:
     ions = sampled_ions(results)
-    print(ions[["ion", "energy_keV", "angle_deg", "azimuth_deg", "depth_nm"]].head())
+    print(ions[["ion_number", "energy_keV", "angle_deg", "azimuth_deg", "depth_nm"]].head())
 ```
 
 The values come from the file, which stores 7 significant digits, so they can differ from

@@ -79,7 +79,7 @@ class EXYZ(_StreamedTable):
     ----------
     df : :class:`pandas.DataFrame`
         One row per sampled point of an ion path. Columns:
-          - ``ion``: ion number (int)
+          - ``ion_number``: ion number (int)
           - ``energy_keV``: ion energy [keV]
           - ``depth_A``: depth X into the target [Ang]
           - ``y_A``, ``z_A``: lateral position [Ang]
@@ -130,7 +130,7 @@ class EXYZ(_StreamedTable):
         return self._ion
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of different ions in the file"""
         return self._distinct
 
@@ -141,12 +141,13 @@ class EXYZ(_StreamedTable):
 
     @property
     def metadata(self):
-        """:obj:`dict`: ``ion``, ``energy_eV``, ``energy_interval_eV``, ``num_ions``, ``source``"""
+        """:obj:`dict`: ``ion_symbol``, ``energy_eV``, ``energy_interval_eV``,
+        ``n_ions``, ``source``"""
         return {
-            "ion": self._ion.symbol if self._ion is not None else None,
+            "ion_symbol": self._ion.symbol if self._ion is not None else None,
             "energy_eV": keV_to_eV(self._ion.energy_keV) if self._ion is not None else None,
             "energy_interval_eV": self._interval,
-            "num_ions": self.num_ions,
+            "n_ions": self.n_ions,
             "source": self._source,
         }
 
@@ -187,7 +188,7 @@ class EXYZ(_StreamedTable):
 
     def _table_columns(self, arrays):
         return [
-            ("ion", arrays[0]),
+            ("ion_number", arrays[0]),
             ("energy_keV", arrays[1]),
             ("depth_A", arrays[2]),
             ("y_A", arrays[3]),
@@ -241,16 +242,16 @@ class _EventFile(_StreamedTable):
         return self._num_rows
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of different ions that produced an event"""
         return self._distinct
 
     @property
     def metadata(self):
-        """:obj:`dict` with ``ion``, ``energy_eV``, ``num_events`` (lines in the file),
+        """:obj:`dict` with ``ion_symbol``, ``energy_eV``, ``num_events`` (lines in the file),
         ``source``"""
         return {
-            "ion": self.ion.symbol if self.ion is not None else None,
+            "ion_symbol": self.ion.symbol if self.ion is not None else None,
             "energy_eV": keV_to_eV(self.ion.energy_keV) if self.ion is not None else None,
             "num_events": self.num_events,
             "source": self._source,
@@ -303,7 +304,7 @@ class _EventFile(_StreamedTable):
 
     def _table_columns(self, arrays):
         return [
-            ("ion", arrays[0]),
+            ("ion_number", arrays[0]),
             ("atomic_number", arrays[1]),
             ("energy_eV", arrays[2]),
             ("depth_A", arrays[3]),
@@ -329,7 +330,7 @@ _EVENT_DOC = """
     ----------
     df : :class:`pandas.DataFrame`
         One row per atom (empty if there were none). Columns:
-          - ``ion``: number of the ion that caused the event (int)
+          - ``ion_number``: number of the ion that caused the event (int)
           - ``atomic_number``: Z of the atom ({who}) (int)
           - ``energy_eV``: energy of the atom [eV]
           - ``depth_A``: last depth X [Ang]

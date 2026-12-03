@@ -41,7 +41,7 @@ class Range3D(_StreamedTable):
     ----------
     df : :class:`pandas.DataFrame`
         One row per ion. Columns:
-          - ``ion``: ion number (int)
+          - ``ion_number``: ion number (int)
           - ``depth_A``: final depth along the surface normal [Ang]
           - ``y_A``: lateral position Y [Ang]
           - ``z_A``: lateral position Z [Ang]
@@ -88,12 +88,12 @@ class Range3D(_StreamedTable):
 
     @property
     def metadata(self):
-        """:obj:`dict` with ``ion`` (``None`` for an empty file), ``energy_eV``, ``num_ions``
+        """:obj:`dict` with ``ion_symbol`` (``None`` for an empty file), ``energy_eV``, ``n_ions``
         and ``source`` (file path)"""
         return {
-            "ion": self._ion.symbol if self._ion is not None else None,
+            "ion_symbol": self._ion.symbol if self._ion is not None else None,
             "energy_eV": keV_to_eV(self._ion.energy_keV) if self._ion is not None else None,
-            "num_ions": self.num_ions,
+            "n_ions": self.n_ions,
             "source": self._source,
         }
 
@@ -106,7 +106,7 @@ class Range3D(_StreamedTable):
         return self._ion
 
     @property
-    def num_ions(self):
+    def n_ions(self):
         """Number of ion positions in the file"""
         return self._num_rows
 
@@ -127,7 +127,7 @@ class Range3D(_StreamedTable):
 
     def _table_columns(self, arrays):
         return [
-            ("ion", arrays[0]),
+            ("ion_number", arrays[0]),
             ("depth_A", arrays[1]),
             ("y_A", arrays[2]),
             ("z_A", arrays[3]),

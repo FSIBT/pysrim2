@@ -93,7 +93,7 @@ def test_iter_events_is_a_streaming_generator(collision):
     assert iter(events) is events
     first, prime, second = next(events), next(events), next(events)
     assert first == {
-        "ion": 1,
+        "ion_number": 1,
         "kind": "ion",
         "energy_keV": 4002.0,
         "depth_A": 2717.9,
@@ -142,12 +142,12 @@ def test_df(collision):
     df = collision.df
     assert len(df) == 8934 + 50755 - STRAY
     assert list(df.columns) == [
-        "ion", "kind", "energy_keV", "depth_A", "y_A", "z_A", "atom", "recoil_energy_eV",
+        "ion_number", "kind", "energy_keV", "depth_A", "y_A", "z_A", "atom", "recoil_energy_eV",
         "target_displacements", "target_vacancies", "target_replacements",
         "target_interstitials", "atomic_number", "electronic_stopping_eV_per_A", "vacancy",
         "replacement",
     ]  # fmt: skip
-    assert df["ion"].iloc[-1] == 1000
+    assert df["ion_number"].iloc[-1] == 1000
     assert df.loc[df.kind == "ion", "energy_keV"].notna().all()
     assert df.loc[df.kind == "recoil", "energy_keV"].isna().all()
     assert df.iloc[0]["energy_keV"] == 4002.0

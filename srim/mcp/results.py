@@ -21,6 +21,7 @@ from srim.app.plots import CATALOGUE, PlotDef, missing_reason, plot_data
 from srim.mcp.backend import BackendError
 from srim.notebook import load_run
 from srim.output._common import _find_output
+from srim.output._names import TABLES as _TABLES
 from srim.spec import RunSpec
 
 #: the folder of a run folder that holds the plots the agent asked for
@@ -50,21 +51,6 @@ SPEC_FILE = "run.yaml"
 FIGSIZE = (8, 5)
 DPI = 100
 
-#: table name (as :func:`srim.export.TABLE_ATTRIBUTES`) -> attribute of the results
-_TABLE_NAMES = {
-    "ioniz": "ioniz",
-    "vacancy": "vacancy",
-    "novac": "novac",
-    "e2recoil": "etorecoils",
-    "phonon": "phonons",
-    "range": "range",
-    "range3d": "range3d",
-    "exyz": "exyz",
-    "backscat": "backscat",
-    "transmit": "transmit",
-    "sputter": "sputter",
-    "collision": "collision",
-}
 
 #: the per-ion tables, and their files: :class:`~srim.output.Results` parses one on its first
 #: access, so its presence is checked on disk instead (the same names as its lazy registry)
@@ -188,7 +174,7 @@ def _present(results, name: str) -> bool:
     tables on first access, so asking for one parses nothing; the other tables are read when
     the results are opened.
     """
-    attribute = _TABLE_NAMES[name]
+    attribute = _TABLES[name]
     filename = _PER_ION_FILES.get(name)
     if filename is None or hasattr(results, "batches"):
         return getattr(results, attribute, None) is not None
@@ -344,7 +330,7 @@ def _exported_names(results, include_collision: bool) -> list[str]:
     only when they are asked for (the same tables :func:`export` writes, found without parsing)."""
     return [
         name
-        for name in _TABLE_NAMES
+        for name in _TABLES
         if (include_collision or name != "collision") and _present(results, name)
     ]
 

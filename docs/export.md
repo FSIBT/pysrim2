@@ -36,7 +36,7 @@ Every table carries the same kind of record:
 | `pysrim2_version` | pysrim2 version that wrote the file |
 | `exported_utc` | export time, ISO 8601, UTC |
 | `table` | table name (`ioniz`, ...) |
-| `metadata` | the output's `.metadata` (`ion`, `energy_eV`, `num_ions`, `source`, ...) |
+| `metadata` | the output's `.metadata` (`ion_symbol`, `energy_eV`, `n_ions`, `source`, ...) |
 | `spec` | the run spec (as in {doc}`run-spec`), or `null` |
 
 `spec` defaults to `results.spec`, which `TRIM.run()` fills in; for `Results`
@@ -104,7 +104,7 @@ whole-table export writes:
 The depth profiles (`ioniz`, `range` ...) are small and are written whole.
 
 A batched result (`MergedResults`) streams its per-ion tables the same way, batch
-after batch, with the global `ion` numbers. The one exception: batches whose bin
+after batch, with the global `ion_number` numbers. The one exception: batches whose bin
 columns differ (no scan makes such batches) are merged whole, as `.df` merges them.
 
 ## Reading back

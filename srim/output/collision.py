@@ -21,7 +21,7 @@ _SYMBOL = re.compile(r"[A-Z][a-z]?")
 _NUMBER = re.compile(double_regex)
 
 EVENT_COLUMNS = [
-    "ion",
+    "ion_number",
     "kind",
     "energy_keV",
     "depth_A",
@@ -281,8 +281,8 @@ class Collision:
         cascade (``kind="recoil"``), in file order. Keys, and the part of the file they
         come from:
 
-        ====================================  =============================================
-        ``ion``                               ion number (int) of the collision line
+        ``ion_number``                        ion number (int) of the collision line
+        ``ion_number``                           ion number (int) of the collision line
         ``kind``                              ``"ion"`` for a line of the collision table,
                                               ``"recoil"`` for a line of a cascade block
         ``energy_keV``                        ion: ion energy [keV]; recoil: ``None``
@@ -321,7 +321,7 @@ class Collision:
                 values = (c["summary"] or []) + [None] * 4
                 targets = values[:4]
             yield {
-                "ion": c["ion_number"],
+                "ion_number": c["ion_number"],
                 "kind": "ion",
                 "energy_keV": c["kinetic_energy"],
                 "depth_A": c["depth"],
@@ -340,7 +340,7 @@ class Collision:
             }
             for r in recoils:
                 yield {
-                    "ion": c["ion_number"],
+                    "ion_number": c["ion_number"],
                     "kind": "recoil",
                     "energy_keV": None,
                     "depth_A": float(r["position"][0]),
@@ -379,7 +379,7 @@ class Collision:
 
         Needs ``pip install pysrim2[parquet]``. Events are written ``chunk_rows`` at a
         time (one row group each), so memory does not grow with the file. The schema is
-        fixed: ``ion`` int64, ``kind`` and ``atom`` strings, all other columns float64;
+        fixed: ``ion_number`` int64, ``kind`` and ``atom`` strings, all other columns float64;
         fields that do not apply to an event are null. The pysrim2 metadata is stored
         under the schema key ``pysrim2`` (see :mod:`srim.export`).
 

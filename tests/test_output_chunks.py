@@ -106,9 +106,9 @@ def test_construction_metadata_and_chunks_never_read_the_whole_table(case, monke
     assert len(reference) == rows
 
 
-def test_num_ions_counts_distinct_ions_of_event_files():
+def test_n_ions_counts_distinct_ions_of_event_files():
     exyz = EXYZ(os.path.join(EVENTS, "exyz"))
-    assert exyz.num_ions == 10
-    assert exyz.metadata["num_ions"] == len(set(exyz.df["ion"]))
+    assert exyz.n_ions == 10
+    assert exyz.metadata["n_ions"] == len(set(exyz.df["ion_number"]))
     sputter = Sputter(os.path.join(EVENTS, "sputter"))
-    assert sputter.num_ions == len(set(sputter.df["ion"]))
+    assert sputter.n_ions == len(set(sputter.df["ion_number"]))

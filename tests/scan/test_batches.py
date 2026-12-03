@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from srim._deprecation import Pysrim2DeprecationWarning
 from srim.output import Results
 from srim.scan import derive_seed, run_batches
 from srim.scan.batches import MAX_SEED
@@ -31,13 +32,13 @@ SPEC = RunSpec.from_dict(
 )
 
 
-def table(df, num_ions):
+def table(df, n_ions):
     def iter_chunks(chunk_rows=50_000):  # as Range3D.iter_chunks
         for start in range(0, max(len(df), 1), chunk_rows):
             yield df.iloc[start : start + chunk_rows]
 
     return SimpleNamespace(
-        df=df, metadata={"num_ions": num_ions, "source": "x"}, iter_chunks=iter_chunks
+        df=df, metadata={"n_ions": n_ions, "source": "x"}, iter_chunks=iter_chunks
     )
 
 
@@ -52,7 +53,7 @@ class FakeResults:
             real = Results("test_files/1")
         self.spec = spec.to_dict()
         n = spec.number_ions
-        for name in ("ioniz", "vacancy", "novac", "etorecoils", "phonons", "range"):
+        for name in ("ioniz", "vacancy", "novac", "e2recoil", "phonon", "range"):
             df = getattr(real, name).df
             scaled = df.copy()
             scaled[scaled.columns[1:]] = df[df.columns[1:]] * factor
@@ -60,7 +61,7 @@ class FakeResults:
         r3 = real.range3d.df
         # ion numbers 1..n of this batch
         r3 = r3.iloc[:n].copy()
-        r3["ion"] = np.arange(1, len(r3) + 1)
+        r3["ion_number"] = np.arange(1, len(r3) + 1)
         r3["depth_A"] = r3["depth_A"] * factor
         self.range3d = table(r3, n)
         self.exyz = self.backscat = self.transmit = self.sputter = self.collision = None
@@ -125,18 +126,19 @@ def test_depth_profile_is_weighted_mean():
     cols = expected.columns[1:]
     expected[cols] = one.ioniz.df[cols] * (w1 * f1 + w2 * f2)
     pd.testing.assert_frame_equal(merged.ioniz.df, expected)
-    assert merged.ioniz.metadata["num_ions"] == 15
+    assert merged.ioniz.metadata["n_ions"] == 15
     assert list(merged.to_dataframes(include=["ioniz", "range"])) == ["ioniz", "range"]
-    assert merged.e2recoil is merged.etorecoils
+    with pytest.warns(Pysrim2DeprecationWarning, match="e2recoil"):
+        assert merged.e2recoil is merged.etorecoils
 
 
 def test_range3d_concat_has_global_ion_numbers():
     merged = run_batches(SPEC, 15, 10, seed=1, runner=Runner())
     df = merged.range3d.df
-    assert list(df.columns)[:3] == ["ion", "batch", "depth_A"]
+    assert list(df.columns)[:3] == ["ion_number", "batch", "depth_A"]
     first, second = df[df.batch == 0], df[df.batch == 1]
-    assert first.ion.min() == 1 and second.ion.min() == 11
-    assert df.ion.is_unique
+    assert first.ion_number.min() == 1 and second.ion_number.min() == 11
+    assert df.ion_number.is_unique
     assert merged.range3d.metadata["seeds"] == merged.seeds
     assert merged.batches[0].summary["n_ions"] == len(first)
 
@@ -187,7 +189,7 @@ def test_failed_batch_closes_earlier_results():
 
 def test_collision_is_streamed_across_batches():
     def events(offset_n):
-        return [{"ion": i, "kind": "ion"} for i in range(1, offset_n + 1)]
+        return [{"ion_number": i, "kind": "ion"} for i in range(1, offset_n + 1)]
 
     def runner(spec):
         r = FakeResults(spec, 1.0)
@@ -198,7 +200,7 @@ def test_collision_is_streamed_across_batches():
 
     merged = run_batches(SPEC, 15, 10, seed=1, runner=runner)
     got = list(merged.collision.iter_events())
-    assert [e["ion"] for e in got] == list(range(1, 16))
+    assert [e["ion_number"] for e in got] == list(range(1, 16))
     assert [e["batch"] for e in got] == [0] * 10 + [1] * 5
     assert hasattr(merged.collision.iter_events(), "__next__")
 
@@ -241,7 +243,7 @@ def test_process_pool_with_picklable_runner(tmp_path):
     assert merged.seeds == [derive_seed(3, i) for i in range(2)]
     assert merged.batches[0].n_ions == 10
     assert len(merged.range3d.df) > 0
-    assert merged.ioniz.metadata["num_ions"] == 20
+    assert merged.ioniz.metadata["n_ions"] == 20
     merged.close()
 
 
@@ -260,7 +262,7 @@ def test_bin_columns_follow_the_batch_column_in_per_ion_tables():
     )
     df = merged.range3d.df
     assert list(df.columns)[:6] == [
-        "ion",
+        "ion_number",
         "batch",
         "beam_batch",
         "bin",
@@ -274,7 +276,7 @@ def test_bin_columns_follow_the_batch_column_in_per_ion_tables():
     plain = MergedResults._from_batches(
         [FakeResults(SPEC, 1.0)], [BatchInfo(0, 1, 10)], spec=SPEC.to_dict()
     )
-    assert list(plain.range3d.df.columns)[:3] == ["ion", "batch", "depth_A"]
+    assert list(plain.range3d.df.columns)[:3] == ["ion_number", "batch", "depth_A"]
     assert plain.beam_bins is None
 
 

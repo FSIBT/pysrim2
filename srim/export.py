@@ -20,7 +20,7 @@ Every table is written in chunks, so that no export holds a whole big output in 
 
 - ``collision`` (opt-in: ``include=["collision"]``) streams its events from
   :meth:`srim.output.Collision.iter_events`. Its columns are fixed (the same in every chunk
-  and file): integer ``ion``, strings ``kind`` and ``atom``, and 64-bit floats for everything
+  and file): integer ``ion_number``, strings ``kind`` and ``atom``, and 64-bit floats for everything
   else; fields that do not apply to an event kind are ``NaN`` (floats) and, in Parquet, null.
 - the per-ion tables (:data:`PER_ION_TABLES`: ``range3d``, ``exyz``, ``backscat``,
   ``transmit``, ``sputter``) stream their file through ``iter_chunks``; the chunks are the
@@ -41,23 +41,9 @@ import pandas as pd
 import yaml
 
 from .output._chunks import concat_chunks, iter_row_chunks
+from .output._names import TABLES as _TABLES
 from .output.collision import _EVENT_DTYPES, EVENT_COLUMNS
 
-#: table name -> attribute of :class:`srim.output.Results`
-TABLE_ATTRIBUTES = {
-    "ioniz": "ioniz",
-    "vacancy": "vacancy",
-    "novac": "novac",
-    "e2recoil": "etorecoils",
-    "phonon": "phonons",
-    "range": "range",
-    "range3d": "range3d",
-    "exyz": "exyz",
-    "backscat": "backscat",
-    "transmit": "transmit",
-    "sputter": "sputter",
-    "collision": "collision",
-}
 #: tables that are only exported if named in ``include`` (they can be huge)
 OPT_IN = ("collision",)
 #: the per-ion tables: their files are read in chunks (``iter_chunks``) by every export
@@ -136,18 +122,18 @@ def _now():
 def _select(results, include):
     """Return ``{name: output object}`` for the tables to export, in table order"""
     if include is None:
-        names = [n for n in TABLE_ATTRIBUTES if n not in OPT_IN]
+        names = [n for n in _TABLES if n not in OPT_IN]
         explicit = False
     else:
         names = [include] if isinstance(include, str) else list(include)
-        unknown = [n for n in names if n not in TABLE_ATTRIBUTES]
+        unknown = [n for n in names if n not in _TABLES]
         if unknown:
-            raise ValueError(f"unknown table(s) {unknown}; choose from {list(TABLE_ATTRIBUTES)}")
-        names = [n for n in TABLE_ATTRIBUTES if n in names]
+            raise ValueError(f"unknown table(s) {unknown}; choose from {list(_TABLES)}")
+        names = [n for n in _TABLES if n in names]
         explicit = True
     selected = {}
     for name in names:
-        output = getattr(results, TABLE_ATTRIBUTES[name])
+        output = getattr(results, _TABLES[name])
         if output is not None:
             selected[name] = output
         elif explicit:

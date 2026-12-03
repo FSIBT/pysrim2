@@ -248,15 +248,15 @@ class SRIM_Output:
 
     @property
     def metadata(self):
-        """:obj:`dict` with ``ion`` (symbol), ``energy_eV``, ``num_ions`` and ``source`` (file path).
+        """:obj:`dict` with ``ion_symbol`` (symbol), ``energy_eV``, ``n_ions`` and ``source`` (file path).
 
         ``ions_calculated`` (the raw ion count of SRIM, a float) is included when the file
-        has it; ``num_ions`` is that count rounded to the nearest integer.
+        has it; ``n_ions`` is that count rounded to the nearest integer.
         """
         meta = {
-            "ion": self.ion.symbol,
+            "ion_symbol": self.ion.symbol,
             "energy_eV": keV_to_eV(self.ion.energy_keV),
-            "num_ions": self.num_ions,
+            "n_ions": self.n_ions,
             "source": self._source,
         }
         if getattr(self, "_ions_calculated", None) is not None:
@@ -298,7 +298,7 @@ class SRIM_Output:
 
         raise SRIMOutputParseError("unable to extract total target from file")
 
-    def _read_num_ions(self, output):
+    def _read_n_ions(self, output):
         """Number of ions, rounded to the nearest integer.
 
         SRIM writes "Total Ions calculated" as an effective number, e.g. ``59.93`` for a run
