@@ -57,7 +57,9 @@ EXIT_INTERRUPTED = 130
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="pysrim2", description="pysrim2 setup tools")
+    parser = argparse.ArgumentParser(
+        prog="pysrim2", description="run SRIM and scans, and set SRIM up"
+    )
     parser.add_argument("--version", action="version", version=f"pysrim2 {srim.__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 

@@ -1,6 +1,6 @@
 # Command line
 
-The `pysrim2` command sets up and checks SRIM. It is installed with the
+The `pysrim2` command runs SRIM and scans, and sets SRIM up. It is installed with the
 package (also available as `python -m srim`).
 
 ```shell
@@ -9,13 +9,15 @@ pysrim2 install [COMPONENT ...] [--dry-run] [--yes] [--agent claude|all] [--scop
 pysrim2 doctor [--json]
 pysrim2 app
 pysrim2 mcp [--print-config claude|codex|gemini|cursor|vscode|generic]
-pysrim2 run run.yaml [--set KEY=VALUE ...] [--output DIR]
+pysrim2 run run.yaml [--set KEY=VALUE ...] [-o/--output DIR]
 pysrim2 run-job DIR
-pysrim2 import TRIM.IN [-o run.yaml]
+pysrim2 import TRIM.IN [-o/--output run.yaml]
 pysrim2 clean runs [--older-than DAYS] [--dry-run]
-pysrim2 scan run scan.yaml [--set KEY=VALUE ...] [--workers N] [--backend local|container]
-               [--ui plot|dashboard|web|plain|json] [--output DIR] [--cache DIR | --no-cache]
-pysrim2 scan prepare scan.yaml -o DIR [--jobs N] [--set KEY=VALUE ...]
+pysrim2 scan run scan.yaml [--set KEY=VALUE ...] [--workers N] [--retries N]
+               [--backend local|container] [--image REF]
+               [--ui plot|dashboard|web|plain|json] [--no-wait] [--host HOST] [--port PORT]
+               [--plot X,Y[,HUE]] [-o/--output DIR] [--cache DIR | --no-cache]
+pysrim2 scan prepare scan.yaml -o/--output DIR [--jobs N] [--set KEY=VALUE ...]
 pysrim2 scan collect DIR [--cache DIR | --no-cache]
 pysrim2 scan clean [DIR] [--cache DIR] [--all] [--dry-run]
 ```
