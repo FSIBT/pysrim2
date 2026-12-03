@@ -30,18 +30,18 @@ The boron reference case (100 nm of gold on silicon, 200 ions):
 from srim import TRIM, Ion, Layer, Target
 from srim.analysis import implant_summary
 
-au = Layer.from_formula("Au", 19.3, 1000.0)
-si = Layer.from_formula("Si", 2.33, 10000)
+au = Layer.from_formula("Au", density=19.3, thickness_nm=100)
+si = Layer.from_formula("Si", density=2.33, thickness_nm=1000)
 results = TRIM(
     Target([au, si]),
-    Ion("B", energy=20e3),
+    Ion("B", energy_keV=20),
     number_ions=200,
-    angle_ions=7.0,
+    angle_deg=7.0,
     ranges=1,
     random_seed=12345,
 ).run()
 depth = implant_summary(results.range3d.df)
-print(depth["mean_depth_A"])  # about 282
+print(depth["mean_depth_nm"])  # about 28.2 nm
 ```
 
 ```{button-ref} first-simulation
@@ -66,7 +66,7 @@ Then give the agent a task, for example:
 
 > Simulate a 100 nm gold layer on a silicon wafer, implant 200 boron ions at 7 degrees and 20 keV, and give me a pandas DataFrame of implantation depth and xy straggle.
 
-The agent writes and runs the script and reports a mean depth of about 282 Å.
+The agent writes and runs the script and reports a mean depth of about 28.2 nm.
 
 ```{button-ref} agents
 :ref-type: doc
@@ -169,6 +169,7 @@ concurrency
 
 cli
 api/index
+compatibility
 citing
 changes-from-pysrim
 changelog
