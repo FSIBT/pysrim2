@@ -53,15 +53,45 @@ def test_every_tool_publishes_an_output_schema(tmp_path):
         assert tool.output_schema.get("properties"), tool.name
 
 
-def test_the_contract_table_has_every_tool_parameter_and_result_key(tmp_path):
+def parse_params(text):
+    """``{name: required}`` from the table's parameter cell: ```name: type```, with `` = default``
+    after the type of an optional parameter; ``(none)`` is no parameters."""
+    if text == "(none)":
+        return {}
+    params = {}
+    for token in re.findall(r"`([^`]*)`", text):
+        match = re.fullmatch(r"(\w+): (.+?)( = .+)?", token)
+        assert match, f"cannot read the parameter {token!r}"
+        assert match.group(1) not in params, f"{match.group(1)} is listed twice"
+        params[match.group(1)] = match.group(3) is None
+    return params
+
+
+def parse_keys(text):
+    keys = re.findall(r"`(\w+)`", text)
+    assert len(keys) == len(set(keys)), f"a result key is listed twice in {text!r}"
+    return set(keys)
+
+
+def test_the_contract_table_matches_every_tool_exactly(tmp_path):
     rows = contract_rows()
     for tool in listed_tools(tmp_path):
-        assert tool.name in rows, f"{tool.name} is not in the contract table"
         params, results = rows[tool.name]
-        for name in tool.input_schema.get("properties", {}):
-            assert re.search(rf"`{name}\b", params), f"{tool.name}: parameter {name}"
-        for key in tool.output_schema["properties"]:
-            assert re.search(rf"`{key}`", results), f"{tool.name}: result key {key}"
+        listed = parse_params(params)
+        schema = tool.input_schema.get("properties", {})
+        assert set(listed) == set(schema), f"{tool.name}: parameters"
+        required = set(tool.input_schema.get("required", []))
+        assert {n for n, req in listed.items() if req} == required, f"{tool.name}: required"
+        assert parse_keys(results) == set(tool.output_schema["properties"]), (
+            f"{tool.name}: result keys"
+        )
+
+
+def test_the_table_parser_is_exact():
+    assert parse_params("`point: int = None`, `key: str`") == {"point": False, "key": True}
+    assert parse_params("(none)") == {}
+    assert parse_keys("`mode`, `points`") == {"mode", "points"}
+    assert "point" not in parse_keys("`mode`, `points`")
 
 
 def test_the_contract_table_names_no_tool_that_does_not_exist(tmp_path):

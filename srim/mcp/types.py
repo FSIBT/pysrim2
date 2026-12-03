@@ -2,8 +2,8 @@
 
 ``srim.mcp.server`` annotates each tool with its type here, so the SDK publishes it as the tool's
 output schema, and ``docs/agents.md`` has the same contract as a table
-(``tests/mcp/test_contract.py`` checks that they agree). Every result also has ``mode`` ("app" or "headless"); ``note`` is added
-when the backend changed since the last call.
+(``tests/mcp/test_contract.py`` checks that they agree). Every result also has ``mode`` ("app" or
+"headless"); ``note`` is added when the backend changed since the last call.
 
 Minor releases may add result keys: a client must ignore the keys it does not know. A key that
 is not declared here is not delivered as structured content, so a new key is added here first.
@@ -258,5 +258,6 @@ class InstallStepResult(TypedDict):
     commands: list[str]
     failed: str | None
     interrupted: bool
-    log: str
+    #: the child's output, one non-blank line each
+    log: list[str]
     note: NotRequired[str]
