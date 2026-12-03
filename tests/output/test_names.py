@@ -1,13 +1,12 @@
 """One name per thing in the results: attributes equal the ``to_dataframes`` keys, the per-ion
 column is ``ion_number``, the metadata keys are ``ion_symbol`` and ``n_ions``."""
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from srim._deprecation import Pysrim2DeprecationWarning
-from srim.output import EXYZ, Results
+from srim.output import EXYZ, Range3D, Results
 
 ROOT = Path(__file__).resolve().parents[2]
 SIC = str(ROOT / "test_files" / "SiC-C")
@@ -57,10 +56,24 @@ def test_profile_metadata(results):
 
 
 def test_source_has_no_num_ions():
-    out = subprocess.run(
-        ["/usr/bin/grep", "-rn", "--include=*.py", "num_ions", "srim", "--exclude=_deprecation.py"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
-    assert out.stdout == ""
+    """Only the lines that declare the deprecated alias (and _deprecation.py) say num_ions."""
+    found = []
+    for path in sorted((ROOT / "srim").rglob("*.py")):
+        if path.name == "_deprecation.py":
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if "num_ions" in line and "deprecated_alias(" not in line:
+                found.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
+    assert found == []
+
+
+def test_num_ions_property_is_a_deprecated_alias():
+    meta_cls = Results(SIC).range
+    with pytest.warns(Pysrim2DeprecationWarning, match="num_ions"):
+        assert meta_cls.num_ions == meta_cls.n_ions == 999
+    exyz = EXYZ(EXYZ_DIR)
+    with pytest.warns(Pysrim2DeprecationWarning, match="num_ions"):
+        assert exyz.num_ions == exyz.n_ions
+    r3 = Range3D(str(ROOT / "test_files" / "1"))
+    with pytest.warns(Pysrim2DeprecationWarning, match="num_ions"):
+        assert r3.num_ions == r3.n_ions

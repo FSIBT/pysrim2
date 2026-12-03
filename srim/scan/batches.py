@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .._deprecation import keyword_only, warn_renamed
+from .._deprecation import deprecated_alias, keyword_only, warn_renamed
 from ..output._names import RENAMED_ATTRIBUTES
 from ..output._names import TABLES as _TABLES
 
@@ -289,6 +289,8 @@ class _MergedTable:
     @property
     def n_ions(self):
         return self._merged.n_ions
+
+    num_ions = deprecated_alias("n_ions", "num_ions")
 
 
 class _MergedCollision:

@@ -225,7 +225,7 @@ def trim_dat_frame(table) -> pd.DataFrame:
     """The :func:`read_trim_dat` frame of a table of TRIM.DAT fields, one row per ion.
 
     ``table`` has one row per ion and the seven fields after the name and Z: energy (eV), depth
-    X, Y, Z (Angstrom) and the direction cosines. ``ion`` is the row order, 1..n.
+    X, Y, Z (Angstrom) and the direction cosines. ``ion_number`` is the row order, 1..n.
     """
     energy_eV, depth_A, y_A, z_A, cos_x, cos_y, cos_z = np.asarray(table, dtype=float).T
     frame = pd.DataFrame(

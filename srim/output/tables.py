@@ -283,6 +283,8 @@ class Ioniz(SRIM_Output):
         """Number of Ions in SRIM simulation"""
         return self._n_ions
 
+    num_ions = deprecated_alias("n_ions", "num_ions")
+
     @property
     def depth(self):
         """Depth [Ang] of bins in SRIM Calculation"""
@@ -360,6 +362,8 @@ class Vacancy(SRIM_Output):
         """Number of Ions in SRIM simulation"""
         return self._n_ions
 
+    num_ions = deprecated_alias("n_ions", "num_ions")
+
     @property
     def depth(self):
         """Depth [Ang] of bins in SRIM Calculation"""
@@ -434,6 +438,8 @@ class NoVacancy(SRIM_Output):
         """Number of Ions in SRIM simulation"""
         return self._n_ions
 
+    num_ions = deprecated_alias("n_ions", "num_ions")
+
     @property
     def depth(self):
         """Depth [Ang] of bins in SRIM Calculation"""
@@ -503,6 +509,8 @@ class EnergyToRecoils(SRIM_Output):
     def n_ions(self):
         """Number of Ions in SRIM simulation"""
         return self._n_ions
+
+    num_ions = deprecated_alias("n_ions", "num_ions")
 
     @property
     def depth(self):
@@ -577,6 +585,8 @@ class Phonons(SRIM_Output):
     def n_ions(self):
         """Number of Ions in SRIM simulation"""
         return self._n_ions
+
+    num_ions = deprecated_alias("n_ions", "num_ions")
 
     @property
     def depth(self):
@@ -689,6 +699,8 @@ class Range(SRIM_Output):
     def n_ions(self):
         """Number of Ions in SRIM simulation"""
         return self._n_ions
+
+    num_ions = deprecated_alias("n_ions", "num_ions")
 
     @property
     def depth(self):

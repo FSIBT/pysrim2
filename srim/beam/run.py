@@ -265,9 +265,9 @@ def _trim_dat_ions(directory) -> pd.DataFrame:
 def sampled_ions(results) -> pd.DataFrame:
     """The ions an exact run ran, one row each, read from its TRIM.DAT file(s).
 
-    The columns of :func:`srim.beam.exact.sample_ions` (``ion``, the parameters in SRIM's
+    The columns of :func:`srim.beam.exact.sample_ions` (``ion_number``, the parameters in SRIM's
     units and the direction cosines). For results of several exact units (a split run,
-    :class:`srim.scan.MergedResults`) the units are concatenated: ``ion`` is the global ion
+    :class:`srim.scan.MergedResults`) the units are concatenated: ``ion_number`` is the global ion
     number and ``batch`` the unit's index.
 
     Raises

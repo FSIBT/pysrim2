@@ -4,6 +4,7 @@ import os
 import re
 import warnings
 
+from .._deprecation import deprecated_alias
 from ..core.ion import Ion
 from ..spec import eV_to_keV, keV_to_eV
 from ._common import (
@@ -134,6 +135,8 @@ class EXYZ(_StreamedTable):
         """Number of different ions in the file"""
         return self._distinct
 
+    num_ions = deprecated_alias("n_ions", "num_ions")
+
     @property
     def energy_interval(self):
         """Energy increment [eV] between lines (the ``exyz`` setting)"""
@@ -245,6 +248,8 @@ class _EventFile(_StreamedTable):
     def n_ions(self):
         """Number of different ions that produced an event"""
         return self._distinct
+
+    num_ions = deprecated_alias("n_ions", "num_ions")
 
     @property
     def metadata(self):

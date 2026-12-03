@@ -4,6 +4,7 @@ import os
 import re
 import warnings
 
+from .._deprecation import deprecated_alias
 from ..core.ion import Ion
 from ..spec import keV_to_eV
 from ._common import (
@@ -109,6 +110,8 @@ class Range3D(_StreamedTable):
     def n_ions(self):
         """Number of ion positions in the file"""
         return self._num_rows
+
+    num_ions = deprecated_alias("n_ions", "num_ions")
 
     @property
     def depth(self):
