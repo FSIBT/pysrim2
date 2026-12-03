@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     folder = Path(args.folder)
     try:
-        scan = Scan.from_yaml(folder / "scan.yaml")
+        scan = Scan._read_yaml(folder / "scan.yaml", translate=True)
         check_plot(scan.param_names, args.plot)
     except (OSError, SpecError, ValueError) as exc:
         print(f"{folder}: not a scan folder ({exc})", file=sys.stderr)

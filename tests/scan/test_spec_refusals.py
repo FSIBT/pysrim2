@@ -20,10 +20,6 @@ BASE = {
 }
 
 
-def never(spec):
-    raise AssertionError("the scan must be refused before anything runs")
-
-
 def test_precision_target_old_name_refused():
     base = RunSpec.from_dict(BASE)
     with pytest.raises(

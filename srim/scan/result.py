@@ -106,7 +106,7 @@ def read_scan_result(folder) -> "ScanResult":
     for path in (scan_file, csv_file):
         if not path.is_file():
             raise FileNotFoundError(f"{path}: no such file (is this a finished scan folder?)")
-    scan = Scan.from_yaml(scan_file)
+    scan = Scan._read_yaml(scan_file, translate=True)
     table = pd.read_csv(csv_file, dtype={"id": str, "seeds": str, "status": str, "path": str})
     return ScanResult(scan, translate_scan_table(table))
 

@@ -55,7 +55,7 @@ def read_run_folder(folder) -> tuple[ScanResult, bool]:
     folder = Path(folder)
     if (folder / "result" / "scan.csv").is_file():
         return read_scan_result(folder), True
-    scan = Scan.from_yaml(folder / "scan.yaml")
+    scan = Scan._read_yaml(folder / "scan.yaml", translate=True)
     rows = []
     for point in scan.points():
         rel = f"points/{point.id[:16]}"
@@ -69,7 +69,7 @@ def read_run_folder(folder) -> tuple[ScanResult, bool]:
 def _read_scan(folder: Path) -> Scan | None:
     """The scan of a run folder (its ``scan.yaml``), or None when it cannot be read."""
     try:
-        return Scan.from_yaml(folder / "scan.yaml")
+        return Scan._read_yaml(folder / "scan.yaml", translate=True)
     except Exception:  # a missing, broken or unreadable scan.yaml counts no points
         return None
 

@@ -191,6 +191,39 @@ def _check_not_renamed(name, where: str) -> None:
     raise SpecError(f"{where}: {name!r} was renamed to {new!r} in 0.15{note}")
 
 
+def _translate_section(section: Mapping) -> dict:
+    """A copy of a ``scan:`` section written before 0.15 with its column names in the new
+    names: the ``precision.target`` (an ``abs`` goal of a length is divided by 10) and the
+    names of ``extract`` entries."""
+    out = dict(section)
+    precision = out.get("precision")
+    if isinstance(precision, Mapping) and isinstance(precision.get("target"), str):
+        precision = dict(precision)
+        found = rename_column(precision["target"])
+        if found is not None:
+            new, factor = found
+            precision["target"] = new
+            if "abs" in precision and isinstance(precision["abs"], (int, float)):
+                precision["abs"] = (
+                    precision["abs"] / round(1 / factor)
+                    if factor < 1
+                    else (precision["abs"] * factor)
+                )
+        out["precision"] = precision
+    entries = out.get("extract")
+    if isinstance(entries, list):
+
+        def renamed(name):
+            found = rename_column(name) if isinstance(name, str) else None
+            return found[0] if found else name
+
+        out["extract"] = [
+            {renamed(k): v for k, v in e.items()} if isinstance(e, Mapping) else renamed(e)
+            for e in entries
+        ]
+    return out
+
+
 def _extract(entries) -> list:
     if entries is None:
         return list(DEFAULT_EXTRACT)
@@ -481,6 +514,13 @@ class Scan:
         Extractors written as ``python:<module>:<qualname>`` are imported, which runs that
         module's top-level code: only load scan files you trust.
         """
+        return cls._read_yaml(path, translate=False)
+
+    @classmethod
+    def _read_yaml(cls, path, *, translate):
+        """:meth:`from_yaml`; with ``translate`` the old column names of a definition written
+        before 0.15 are translated (see :func:`_translate_section`), for reading a finished
+        folder. A definition that is run is read with ``translate=False`` and refused."""
         base = RunSpec.from_yaml(path)  # validates the spec, the version and the keys
         document = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         section = document.get("scan")
@@ -493,6 +533,8 @@ class Scan:
                 raise SpecError(f"unknown key 'scan.{key}' (allowed: {', '.join(_SECTION_KEYS)})")
         if "ions" in section and "precision" in section:
             raise SpecError("scan: give either ions or precision, not both")
+        if translate:
+            section = _translate_section(section)
         ions = section.get("ions")
         if "precision" in section:
             ions = Precision._from_dict(section["precision"], "scan.precision.")

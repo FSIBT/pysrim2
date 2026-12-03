@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from test_beam_scan import FIXTURE, SPEC_DIR_VAR, beam_base, plain_runner
@@ -344,3 +345,26 @@ def test_open_results_live_reads_the_spec_after_the_units(tmp_path, monkeypatch)
     monkeypatch.setattr(pd, "read_csv", writer_moves_on)
     with open_results(point, live=True) as merged:
         assert merged.spec["number_ions"] == 30
+
+
+def test_open_results_translates_the_stored_tables_of_an_old_point(tmp_path):
+    from srim.beam import open_results
+
+    bins = pd.DataFrame({"bin": [0, 1], "energy_keV": [10.0, 12.0], "angle_deg": [7.0, 7.0]})
+    point = _live_point(tmp_path, units=[0, 1], bins=bins)
+    # a point of 0.14 or earlier: the old names (and units) in units.csv and beam_bins.csv
+    units = pd.read_csv(point / "units.live.csv").rename(columns={"n_ions": "num_ions"})
+    units.to_csv(point / "units.live.csv", index=False)
+    old_bins = pd.DataFrame(
+        {
+            "bin": [0, 1],
+            "energy_keV": [10.0, 12.0],
+            "angle_deg": [7.0, 7.0],
+            "width_A": [50.0, 60.0],
+        }
+    )
+    old_bins.to_csv(point / "beam_bins.live.csv", index=False)
+    with open_results(point, live=True) as merged:
+        assert merged.n_ions == 20
+        assert list(merged.beam_bins["width_nm"]) == [5.0, 6.0]
+        assert "width_A" not in merged.beam_bins.columns
