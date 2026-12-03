@@ -88,10 +88,10 @@ def describe(value: Any, optional: bool) -> Shown:
     if isinstance(value, Mapping) and len(value) == 1:
         ((kind, body),) = value.items()
         if kind in PARAMETERS and kind != "value" and isinstance(body, Mapping):
-            allowed = set(PARAMETERS[kind]) | {"range"}
+            allowed = set(PARAMETERS[kind]) | {"bounds", "range"}
             if set(body) <= allowed:
                 try:
-                    limit = _limit(body.get("range"))
+                    limit = _limit(body.get("bounds", body.get("range")))
                 except ValueError:
                     return Shown(OTHER, {}, None, False)
                 params = {name: body.get(name) for name in PARAMETERS[kind]}
@@ -107,7 +107,7 @@ def build(kind: str, params: dict, limit: tuple | None) -> Any:
         return params.get("value")
     body = {name: params.get(name) for name in PARAMETERS[kind]}
     if limit is not None:
-        body["range"] = [limit[0], limit[1]]
+        body["bounds"] = [limit[0], limit[1]]
     return {kind: body}
 
 

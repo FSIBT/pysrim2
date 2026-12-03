@@ -53,7 +53,7 @@ def with_ion(**kw):
 
 
 def test_schema_constant():
-    assert SCHEMA == (1, 1)
+    assert SCHEMA == (1, 2)
 
 
 @pytest.mark.parametrize("value, want", [(1, (1, 0)), ("1", (1, 0)), ("1.1", (1, 1))])
@@ -74,8 +74,8 @@ def test_parse_bad(value):
 
 def test_parse_newer_minor():
     with pytest.raises(SpecError) as info:
-        parse_schema("1.2")
-    for text in ("needs schema 1.2", "reads up to 1.1", "upgrade pysrim2"):
+        parse_schema("1.3")
+    for text in ("needs schema 1.3", "reads up to 1.2", "upgrade pysrim2"):
         assert text in str(info.value)
 
 
@@ -203,27 +203,34 @@ ACCEPTED_KEYS = {
     "settings.sputtered",
     "settings.transmit",
     "settings.version",
+    "shape.fixed.bounds",
     "shape.fixed.range",
     "shape.fixed.value",
+    "shape.function.bounds",
     "shape.function.range",
     "shape.function.ref",
     "shape.gaussian.mean",
+    "shape.gaussian.bounds",
     "shape.gaussian.range",
     "shape.gaussian.sigma",
     "shape.histogram.centres",
     "shape.histogram.counts",
     "shape.histogram.edges",
     "shape.histogram.file",
+    "shape.histogram.bounds",
     "shape.histogram.range",
     "shape.lognormal.mu",
+    "shape.lognormal.bounds",
     "shape.lognormal.range",
     "shape.lognormal.sigma",
     "shape.triangular.high",
     "shape.triangular.low",
     "shape.triangular.mode",
+    "shape.triangular.bounds",
     "shape.triangular.range",
     "shape.uniform.high",
     "shape.uniform.low",
+    "shape.uniform.bounds",
     "shape.uniform.range",
     "target",
     "target.density_g_cm3",
@@ -286,3 +293,66 @@ def test_scan_file_is_schema_1_1(tmp_path):
     scan.to_yaml(path)
     assert yaml.safe_load(path.read_text(encoding="utf-8"))["version"] == "1.1"
     Scan.from_yaml(path)
+
+
+# --- schema 1.2: bounds on a distribution ------------------------------------------
+
+
+def _gaussian(key):
+    return {"gaussian": {"mean": 20, "sigma": 1, key: [15, 25]}}
+
+
+def test_schema_stamp(tmp_path):
+    spec = RunSpec.from_dict(with_ion(energy_keV=_gaussian("bounds")))
+    path = tmp_path / "run.yaml"
+    spec.to_yaml(path)
+    assert yaml.safe_load(path.read_text())["version"] == "1.2"
+    plain_path = tmp_path / "plain.yaml"
+    RunSpec.from_dict(plain()).to_yaml(plain_path)
+    assert yaml.safe_load(plain_path.read_text())["version"] == 1
+    unbounded = {"gaussian": {"mean": 20, "sigma": 1}}
+    RunSpec.from_dict(with_ion(energy_keV=unbounded)).to_yaml(plain_path)
+    assert yaml.safe_load(plain_path.read_text())["version"] == "1.1"
+
+
+def test_schema_stamp_of_a_scan_with_bounds(tmp_path):
+    from srim.scan import Scan
+
+    base = RunSpec.from_dict(with_ion(energy_keV=_gaussian("bounds")))
+    path = tmp_path / "run.yaml"
+    Scan(base, grid={"ion.angle_deg": [1.0, 2.0]}).to_yaml(path)
+    assert yaml.safe_load(path.read_text())["version"] == "1.2"
+
+
+def test_bounds_detector_looks_in_the_scan_section():
+    needed = required_schema({"ion": {}}, scan={"grid": {"k": [_gaussian("bounds")]}})
+    assert needed == (1, 2)
+    assert required_schema({"ion": {}}, scan={"grid": {"k": [1.0]}}) == (1, 1)
+
+
+def test_reading_range_warns_and_both_is_error():
+    from srim._deprecation import Pysrim2DeprecationWarning
+
+    with pytest.warns(Pysrim2DeprecationWarning, match="bounds"):
+        RunSpec.from_dict(with_ion(energy_keV=_gaussian("range")))
+    both = {"gaussian": {"mean": 20, "sigma": 1, "range": [15, 25], "bounds": [15, 25]}}
+    with pytest.raises(SpecError, match="not both"):
+        RunSpec.from_dict(with_ion(energy_keV=both))
+
+
+def test_hash_unchanged_by_bounds():
+    from srim._deprecation import Pysrim2DeprecationWarning
+
+    with pytest.warns(Pysrim2DeprecationWarning):
+        old = RunSpec.from_dict(with_ion(energy_keV=_gaussian("range")))
+    new = RunSpec.from_dict(with_ion(energy_keV=_gaussian("bounds")))
+    assert spec_hash(old) == spec_hash(new)
+
+
+def test_hash_form_renames_bounds_in_distributions_only():
+    from srim.scan.spec import _hash_form
+
+    data = {"ion": {"energy_keV": _gaussian("bounds"), "x": {"bounds": 1}}}
+    out = _hash_form(data)
+    assert out["ion"]["energy_keV"] == {"gaussian": {"mean": 20, "sigma": 1, "range": [15, 25]}}
+    assert data["ion"]["energy_keV"]["gaussian"]["bounds"] == [15, 25]

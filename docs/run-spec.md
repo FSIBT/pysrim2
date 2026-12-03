@@ -45,15 +45,19 @@ pysrim2 writes the lowest version that holds what the file uses.
 |---|---|
 | `1` (1.0) | the baseline of pysrim2 0.8: `ion`, `target`, `number_ions`, `calculation`, `seed`, `settings` |
 | `"1.1"` | `ion.azimuth_deg`, `ion.position`, `beam`, a distribution (a shaped quantity written as a mapping), and a `scan:` section |
+| `"1.2"` | `bounds` on a distribution (the 0.15 name of `range`) |
 
 A file that uses none of the 1.1 features is written as `version: 1`. A file
-that uses any of them is written as `version: '1.1'`. A file marked `version: 1`
-that uses 1.1 features still loads.
+that uses any of them is written as `version: '1.1'`, and one that uses `bounds` as
+`version: '1.2'`. A file marked with an older version that uses newer features still loads.
+A distribution may still give `range` (it warns and means `bounds`); giving both is an
+error. `spec_hash` and `cache_key` treat `bounds` as `range`, so ids and cache keys of
+runs made before 0.15 stay valid.
 
 A file from a newer schema is refused:
 
 ```
-version: this file needs schema 1.2; this pysrim2 (0.14.0) reads up to 1.1 — upgrade pysrim2
+version: this file needs schema 1.3; this pysrim2 (0.15.0) reads up to 1.2 — upgrade pysrim2
 ```
 
 pysrim2 0.9 to 0.13 cannot read a `"1.1"` file, even though they understand its
@@ -66,7 +70,7 @@ Every pysrim2 from 0.14.0 on reads all older 1.x files. A 2.0 would be converted
 Contributors: adding a key to the schema needs a new minor version (see
 `test_accepted_keys_snapshot` in `tests/test_spec_schema.py`).
 
-## Schema (version 1.1)
+## Schema (version 1.2)
 
 Units are part of the key names. Unknown keys are rejected.
 
@@ -102,14 +106,14 @@ beam, as before.
 A distribution is a one-key mapping, such as `{gaussian: {mean: 20.0, sigma: 1.0}}`. The
 kinds are `fixed`, `gaussian`, `uniform`, `triangular`, `lognormal`, `histogram` (a `file`,
 or `edges` with `counts`, or `centres` with `counts`) and `function` (`ref:
-python:<module>:<name>` with a `range`). Each takes an optional `range: [low, high]`. The
+python:<module>:<name>` with `bounds`). Each takes an optional `bounds: [low, high]` (`range` is the deprecated name: it still reads, with a warning). The
 physical limits (energy above 0, angle in `[0, 90)`, depth inside the target) are applied
 before sampling; see [Beam distributions](beam.md).
 
 ```yaml
 ion:
   symbol: B
-  energy_keV: {gaussian: {mean: 20.0, sigma: 1.0, range: [17.0, 23.0]}}
+  energy_keV: {gaussian: {mean: 20.0, sigma: 1.0, bounds: [17.0, 23.0]}}
   angle_deg: {uniform: {low: 0.0, high: 5.0}}
   position:
     depth_nm: 0.0

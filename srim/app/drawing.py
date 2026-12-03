@@ -124,7 +124,7 @@ def beam_angle(value: Any, base_dir: str | Path | None = None) -> float:
     """
     try:
         quantity = quantity_from_value(value, "angle_deg", base_dir)
-        angle = float(quantity.mean() if isinstance(quantity, Shape) else quantity)
+        angle = float(quantity.mean_value() if isinstance(quantity, Shape) else quantity)
     except Exception:  # any value the library cannot read draws the beam straight on
         return 0.0
     return angle if math.isfinite(angle) else 0.0

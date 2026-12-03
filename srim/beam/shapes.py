@@ -7,7 +7,8 @@ same numbers. Shapes with piecewise-constant densities (``Uniform``, ``Histogram
 own edges as nodes and are exact.
 
 A YAML distribution is a one-key mapping, ``{gaussian: {mean: 100, sigma: 5}}``; see
-:func:`shape_from_dict`. Every shape also takes an optional ``range`` (truncation).
+:func:`shape_from_dict`. Every shape also takes an optional ``bounds`` (truncation; ``range``
+is the deprecated name).
 """
 
 import copy
@@ -20,6 +21,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from .._deprecation import deprecated_alias, warn_renamed
 from ..scan.extract import PYTHON_PREFIX, _import_reference, reference
 from ..spec import SpecError
 from .histfile import edges_from_centres, read_histogram
@@ -60,16 +62,26 @@ def _number(value: Any, name: str) -> float:
     return value
 
 
-def _range_arg(value: Any) -> tuple[float, float] | None:
+def _bounds_arg(value: Any) -> tuple[float, float] | None:
     if value is None:
         return None
     if isinstance(value, (str, bytes)) or not isinstance(value, (list, tuple)) or len(value) != 2:
-        raise SpecError(f"range must be [low, high], got {value!r}")
-    lo = _bound(value[0], "range low")
-    hi = _bound(value[1], "range high")
+        raise SpecError(f"bounds must be [low, high], got {value!r}")
+    lo = _bound(value[0], "bounds low")
+    hi = _bound(value[1], "bounds high")
     if hi < lo:
-        raise SpecError(f"range must have low <= high, got [{lo}, {hi}]")
+        raise SpecError(f"bounds must have low <= high, got [{lo}, {hi}]")
     return lo, hi
+
+
+def _one_of_bounds(bounds: Any, range: Any, stacklevel: int) -> Any:
+    """``bounds``, or the deprecated ``range`` (warns); both is a :class:`TypeError`."""
+    if range is None:
+        return bounds
+    if bounds is not None:
+        raise TypeError("give bounds or range, not both")
+    warn_renamed("range=", "bounds=", stacklevel=stacklevel)
+    return range
 
 
 def _array(values: Any, name: str) -> np.ndarray:
@@ -96,19 +108,26 @@ class Shape:
     ----------
     kind : :obj:`str`
         the YAML key of the shape
-    range : tuple of float, or None
+    bounds : tuple of float, or None
         user truncation ``(low, high)``; the support is the default support intersected with it
     """
 
     kind: ClassVar[str] = ""
-    #: YAML parameters of the shape (``range`` is always accepted as well)
+    #: YAML parameters of the shape (``bounds`` is always accepted as well)
     _fields: ClassVar[tuple[str, ...]] = ()
     #: parameters that must be given in YAML
     _required: ClassVar[tuple[str, ...]] = ()
+    #: written by ``to_dict(inline=True)``; accepted on read and ignored there
+    _written_only: ClassVar[tuple[str, ...]] = ()
 
-    def __init__(self, range: Any = None):
-        self.range = _range_arg(range)
+    def __init__(self, bounds: Any = None, *, range: Any = None):
+        # stacklevel 5: warn_renamed, _one_of_bounds, this method, the subclass __init__, the caller
+        bounds = _one_of_bounds(bounds, range, 5)
+        self.bounds = _bounds_arg(bounds)
         self._nodes_cache: tuple[np.ndarray, np.ndarray] | None = None
+
+    #: deprecated name of :attr:`bounds`
+    range = deprecated_alias("bounds", "Shape.range")
 
     # --- hooks for subclasses -------------------------------------------------------------
 
@@ -135,7 +154,7 @@ class Shape:
     # --- support and nodes ----------------------------------------------------------------
 
     def support(self) -> tuple[float, float]:
-        """The finite support ``(low, high)``: the default support intersected with ``range``.
+        """The finite support ``(low, high)``: the default support intersected with ``bounds``.
 
         Raises
         ------
@@ -144,12 +163,12 @@ class Shape:
         """
         dlo, dhi = self._default_support()
         lo, hi = dlo, dhi
-        if self.range is not None:
-            lo = max(lo, self.range[0])
-            hi = min(hi, self.range[1])
+        if self.bounds is not None:
+            lo = max(lo, self.bounds[0])
+            hi = min(hi, self.bounds[1])
         if hi < lo:
             raise SpecError(
-                f"no probability in [{self.range[0]}, {self.range[1]}] "
+                f"no probability in [{self.bounds[0]}, {self.bounds[1]}] "
                 f"(the distribution covers [{dlo}, {dhi}])"
             )
         return float(lo), float(hi)
@@ -269,10 +288,15 @@ class Shape:
             raise ValueError(f"no probability in [{low}, {high}]")
         return float(np.sum(mass * (a + b) / 2.0) / total)
 
-    def mean(self) -> float:
+    def mean_value(self) -> float:
         """Mean of the (truncated) distribution."""
         lo, hi = self.support()
         return lo if lo == hi else self.interval_mean(lo, hi)
+
+    def mean(self) -> float:
+        """Deprecated: use :meth:`mean_value`. (:class:`Gaussian` has a ``mean`` parameter.)"""
+        warn_renamed("Shape.mean()", "Shape.mean_value()", stacklevel=3)
+        return self.mean_value()
 
     def equal_probability_edges(self, n: int) -> np.ndarray:
         """``n + 1`` edges that cut the distribution into ``n`` bins of equal probability."""
@@ -305,9 +329,9 @@ class Shape:
         message = f"{key}: no probability in [{low}, {high}]"
         if high < low:
             raise SpecError(message)
-        cur_lo, cur_hi = self.range if self.range is not None else (-math.inf, math.inf)
+        cur_lo, cur_hi = self.bounds if self.bounds is not None else (-math.inf, math.inf)
         new = copy.copy(self)
-        new.range = (max(cur_lo, low), min(cur_hi, high))
+        new.bounds = (max(cur_lo, low), min(cur_hi, high))
         new._nodes_cache = None
         try:
             new.support()
@@ -318,12 +342,12 @@ class Shape:
     # --- serialisation --------------------------------------------------------------------
 
     def to_dict(self, inline: bool = False) -> dict[str, Any]:
-        """``{kind: {params..., "range": [lo, hi]}}``; ``inline`` adds content that is not
+        """``{kind: {params..., "bounds": [lo, hi]}}``; ``inline`` adds content that is not
         otherwise in the dict (histogram data, function source) for hashing.
         """
         params = dict(self._params_dict(inline))
-        if self.range is not None:
-            params["range"] = [float(self.range[0]), float(self.range[1])]
+        if self.bounds is not None:
+            params["bounds"] = [float(self.bounds[0]), float(self.bounds[1])]
         return {self.kind: params}
 
     @classmethod
@@ -338,15 +362,20 @@ class Fixed(Shape):
     _fields: ClassVar[tuple[str, ...]] = ("value",)
     _required: ClassVar[tuple[str, ...]] = ("value",)
 
-    def __init__(self, value: Any, range: Any = None):
-        self.value = _number(value, "value")
-        super().__init__(range)
+    def __init__(self, value: Any, bounds: Any = None, *, range: Any = None):
+        self._value = _number(value, "value")
+        super().__init__(bounds, range=range)
+
+    @property
+    def value(self) -> float:
+        """The value."""
+        return self._value
 
     def _default_support(self):
-        return self.value, self.value
+        return self._value, self._value
 
     def _params_dict(self, inline):
-        return {"value": self.value}
+        return {"value": self._value}
 
 
 class Gaussian(Shape):
@@ -356,13 +385,22 @@ class Gaussian(Shape):
     _fields: ClassVar[tuple[str, ...]] = ("mean", "sigma")
     _required: ClassVar[tuple[str, ...]] = ("mean", "sigma")
 
-    def __init__(self, mean: Any, sigma: Any, range: Any = None):
-        # not "self.mean": that name is the mean() method
+    def __init__(self, mean: Any, sigma: Any, bounds: Any = None, *, range: Any = None):
         self._centre = _number(mean, "mean")
         self._width = _number(sigma, "sigma")
         if self._width < 0:
             raise SpecError(f"sigma must not be negative, got {self._width}")
-        super().__init__(range)
+        super().__init__(bounds, range=range)
+
+    @property
+    def mean(self) -> float:
+        """The mean parameter (the mean of the truncated distribution is :meth:`mean_value`)."""
+        return self._centre
+
+    @property
+    def sigma(self) -> float:
+        """The standard deviation parameter."""
+        return self._width
 
     def _default_support(self):
         return self._centre - SIGMA_SPAN * self._width, self._centre + SIGMA_SPAN * self._width
@@ -382,21 +420,31 @@ class Uniform(Shape):
     _fields: ClassVar[tuple[str, ...]] = ("low", "high")
     _required: ClassVar[tuple[str, ...]] = ("low", "high")
 
-    def __init__(self, low: Any, high: Any, range: Any = None):
-        self.low = _number(low, "low")
-        self.high = _number(high, "high")
-        if self.high < self.low:
-            raise SpecError(f"high must not be below low, got [{self.low}, {self.high}]")
-        super().__init__(range)
+    def __init__(self, low: Any, high: Any, bounds: Any = None, *, range: Any = None):
+        self._low = _number(low, "low")
+        self._high = _number(high, "high")
+        if self._high < self._low:
+            raise SpecError(f"high must not be below low, got [{self._low}, {self._high}]")
+        super().__init__(bounds, range=range)
+
+    @property
+    def low(self) -> float:
+        """The lower end."""
+        return self._low
+
+    @property
+    def high(self) -> float:
+        """The upper end."""
+        return self._high
 
     def _default_support(self):
-        return self.low, self.high
+        return self._low, self._high
 
     def _exact_pieces(self):
-        return np.array([self.low, self.high]), np.array([1.0])
+        return np.array([self._low, self._high]), np.array([1.0])
 
     def _params_dict(self, inline):
-        return {"low": self.low, "high": self.high}
+        return {"low": self._low, "high": self._high}
 
 
 class Triangular(Shape):
@@ -406,19 +454,36 @@ class Triangular(Shape):
     _fields: ClassVar[tuple[str, ...]] = ("low", "mode", "high")
     _required: ClassVar[tuple[str, ...]] = ("low", "mode", "high")
 
-    def __init__(self, low: Any, mode: Any, high: Any, range: Any = None):
-        self.low = _number(low, "low")
-        self.mode = _number(mode, "mode")
-        self.high = _number(high, "high")
-        if not self.low <= self.mode <= self.high:
-            raise SpecError(f"need low <= mode <= high, got {self.low}, {self.mode}, {self.high}")
-        super().__init__(range)
+    def __init__(self, low: Any, mode: Any, high: Any, bounds: Any = None, *, range: Any = None):
+        self._low = _number(low, "low")
+        self._mode = _number(mode, "mode")
+        self._high = _number(high, "high")
+        if not self._low <= self._mode <= self._high:
+            raise SpecError(
+                f"need low <= mode <= high, got {self._low}, {self._mode}, {self._high}"
+            )
+        super().__init__(bounds, range=range)
+
+    @property
+    def low(self) -> float:
+        """The lower end."""
+        return self._low
+
+    @property
+    def mode(self) -> float:
+        """The peak."""
+        return self._mode
+
+    @property
+    def high(self) -> float:
+        """The upper end."""
+        return self._high
 
     def _default_support(self):
-        return self.low, self.high
+        return self._low, self._high
 
     def _raw_pdf(self, x):
-        a, b, c = self.low, self.mode, self.high
+        a, b, c = self._low, self._mode, self._high
         p = np.zeros_like(x, dtype=float)
         if b > a:
             m = (x >= a) & (x <= b)
@@ -429,7 +494,7 @@ class Triangular(Shape):
         return p
 
     def _params_dict(self, inline):
-        return {"low": self.low, "mode": self.mode, "high": self.high}
+        return {"low": self._low, "mode": self._mode, "high": self._high}
 
 
 class LogNormal(Shape):
@@ -442,32 +507,42 @@ class LogNormal(Shape):
     _fields: ClassVar[tuple[str, ...]] = ("mu", "sigma")
     _required: ClassVar[tuple[str, ...]] = ("mu", "sigma")
 
-    def __init__(self, mu: Any, sigma: Any, range: Any = None):
-        self.mu = _number(mu, "mu")
-        self.sigma = _number(sigma, "sigma")
-        if self.sigma < 0:
-            raise SpecError(f"sigma must not be negative, got {self.sigma}")
-        super().__init__(range)
+    def __init__(self, mu: Any, sigma: Any, bounds: Any = None, *, range: Any = None):
+        self._mu = _number(mu, "mu")
+        self._sigma = _number(sigma, "sigma")
+        if self._sigma < 0:
+            raise SpecError(f"sigma must not be negative, got {self._sigma}")
+        super().__init__(bounds, range=range)
+
+    @property
+    def mu(self) -> float:
+        """The mean of ``ln x``."""
+        return self._mu
+
+    @property
+    def sigma(self) -> float:
+        """The standard deviation of ``ln x``."""
+        return self._sigma
 
     def _default_support(self):
         with np.errstate(over="ignore"):
             lo, hi = (
-                np.exp(self.mu - SIGMA_SPAN * self.sigma),
-                np.exp(self.mu + SIGMA_SPAN * self.sigma),
+                np.exp(self._mu - SIGMA_SPAN * self._sigma),
+                np.exp(self._mu + SIGMA_SPAN * self._sigma),
             )
         if not (np.isfinite(lo) and np.isfinite(hi)):
-            raise SpecError(f"lognormal mu {self.mu} with sigma {self.sigma} overflows")
+            raise SpecError(f"lognormal mu {self._mu} with sigma {self._sigma} overflows")
         return float(lo), float(hi)
 
     def _grid(self, lo, hi):
         return np.geomspace(lo, hi, GRID_POINTS)
 
     def _raw_pdf(self, x):
-        z = (np.log(x) - self.mu) / self.sigma
+        z = (np.log(x) - self._mu) / self._sigma
         return np.exp(-0.5 * z * z) / x
 
     def _params_dict(self, inline):
-        return {"mu": self.mu, "sigma": self.sigma}
+        return {"mu": self._mu, "sigma": self._sigma}
 
 
 class Histogram(Shape):
@@ -485,7 +560,9 @@ class Histogram(Shape):
     _fields: ClassVar[tuple[str, ...]] = ("file", "edges", "counts", "centres")
     _required: ClassVar[tuple[str, ...]] = ()
 
-    def __init__(self, edges: Any, counts: Any, file: Any = None, range: Any = None):
+    def __init__(
+        self, edges: Any, counts: Any, file: Any = None, bounds: Any = None, *, range: Any = None
+    ):
         e = _array(edges, "edges")
         c = _array(counts, "counts")
         if len(e) < 2:
@@ -502,8 +579,13 @@ class Histogram(Shape):
         self._masses = c / c.sum()
         self._edges.flags.writeable = False
         self._masses.flags.writeable = False
-        self.file = file
-        super().__init__(range)
+        self._file = file
+        super().__init__(bounds, range=range)
+
+    @property
+    def file(self) -> Any:
+        """The file the histogram was read from, or None."""
+        return self._file
 
     @property
     def edges(self) -> list[float]:
@@ -516,7 +598,7 @@ class Histogram(Shape):
         return list(self._count_list)
 
     @classmethod
-    def from_centres(cls, centres: Any, counts: Any, file: Any = None, range: Any = None):
+    def from_centres(cls, centres: Any, counts: Any, file: Any = None, bounds: Any = None):
         """A histogram from bin centres: inner edges at the midpoints, outer edges half a
         neighbouring width beyond the first and last centre.
         """
@@ -525,10 +607,10 @@ class Histogram(Shape):
             raise SpecError("a histogram from centres needs at least two centres")
         if np.any(np.diff(c) <= 0):
             raise SpecError("histogram centres must be strictly increasing")
-        return cls(edges_from_centres(c), counts, file=file, range=range)
+        return cls(edges_from_centres(c), counts, file=file, bounds=bounds)
 
     @classmethod
-    def from_file(cls, path: Any, base_dir: Any = None, range: Any = None) -> "Histogram":
+    def from_file(cls, path: Any, base_dir: Any = None, bounds: Any = None) -> "Histogram":
         """A histogram read from a text file (see :mod:`srim.beam.histfile` for the layout).
 
         A relative ``path`` is taken from ``base_dir`` (the working directory when None). The
@@ -546,24 +628,24 @@ class Histogram(Shape):
             resolved = Path(base_dir) / resolved
         resolved = resolved.resolve()
         edges, counts = read_histogram(resolved)
-        return cls(edges, counts, file=str(resolved), range=range)
+        return cls(edges, counts, file=str(resolved), bounds=bounds)
 
     @classmethod
     def _from_params(cls, params, base_dir=None):
-        rng = params.get("range")
+        rng = params.get("bounds")
         given = [name for name in cls._fields if name in params]
         if "file" in params:
             if given != ["file"]:
                 raise SpecError(_histogram_forms(given))
-            return cls.from_file(params["file"], base_dir=base_dir, range=rng)
+            return cls.from_file(params["file"], base_dir=base_dir, bounds=rng)
         if "edges" in params and "centres" not in params:
             if "counts" not in params:
                 raise SpecError(_histogram_forms(given))
-            return cls(params["edges"], params["counts"], range=rng)
+            return cls(params["edges"], params["counts"], bounds=rng)
         if "centres" in params and "edges" not in params:
             if "counts" not in params:
                 raise SpecError(_histogram_forms(given))
-            return cls.from_centres(params["centres"], params["counts"], range=rng)
+            return cls.from_centres(params["centres"], params["counts"], bounds=rng)
         raise SpecError(_histogram_forms(given))
 
     def _default_support(self):
@@ -573,8 +655,8 @@ class Histogram(Shape):
         return self._edges, self._masses
 
     def _params_dict(self, inline):
-        if self.file is not None and not inline:
-            return {"file": str(self.file)}
+        if self._file is not None and not inline:
+            return {"file": str(self._file)}
         return {"edges": self.edges, "counts": self.counts}
 
 
@@ -588,24 +670,24 @@ def _histogram_forms(given: list[str]) -> str:
 class Function(Shape):
     """A density given by a Python function ``f(x)`` (vectorised over numpy arrays).
 
-    ``range`` is required and is the support. The density is tabulated on :data:`GRID_POINTS`
+    ``bounds`` is required and is the support. The density is tabulated on :data:`GRID_POINTS`
     points; it must be finite and not negative. ``fn_or_ref`` is either a module-level function
     (stored as ``python:<module>:<name>``) or such a reference string, imported when first used.
     """
 
     kind: ClassVar[str] = "function"
     _fields: ClassVar[tuple[str, ...]] = ("ref",)
-    _required: ClassVar[tuple[str, ...]] = ("ref", "range")
+    _required: ClassVar[tuple[str, ...]] = ("ref", "bounds")
     #: written by ``to_dict(inline=True)`` (the source, for hashing); accepted on read, and
     #: ignored there: the function is always the one ``ref`` names
     _written_only: ClassVar[tuple[str, ...]] = ("source",)
 
-    def __init__(self, fn_or_ref: Any, range: Any = None):
-        if range is None:
-            raise SpecError("a function distribution needs a range (its support)")
-        super().__init__(range)
-        if self.range is None or not all(math.isfinite(v) for v in self.range):
-            raise SpecError("the range of a function distribution must be finite")
+    def __init__(self, fn_or_ref: Any, bounds: Any = None, *, range: Any = None):
+        if bounds is None and range is None:
+            raise TypeError("Function() needs bounds (its support)")
+        super().__init__(bounds, range=range)
+        if self.bounds is None or not all(math.isfinite(v) for v in self.bounds):
+            raise SpecError("the bounds of a function distribution must be finite")
         self._fn: Callable | None = None
         if isinstance(fn_or_ref, str):
             if not fn_or_ref.startswith(PYTHON_PREFIX):
@@ -613,33 +695,38 @@ class Function(Shape):
                     f"a function distribution is a python:<module>:<name> reference, "
                     f"got {fn_or_ref!r}"
                 )
-            self.ref = fn_or_ref
+            self._ref = fn_or_ref
         elif callable(fn_or_ref):
             try:
-                self.ref = reference(fn_or_ref)
+                self._ref = reference(fn_or_ref)
             except ValueError as exc:
                 raise SpecError(str(exc)) from None
             self._fn = fn_or_ref
         else:
             raise SpecError("a function distribution needs a callable or a reference string")
 
+    @property
+    def ref(self) -> str:
+        """The ``python:<module>:<name>`` reference of the density function."""
+        return self._ref
+
     @classmethod
     def _from_params(cls, params, base_dir=None):
-        return cls(params["ref"], params["range"])
+        return cls(params["ref"], params["bounds"])
 
     def _label(self):
-        return self.ref
+        return self._ref
 
     def _resolve(self) -> Callable:
         if self._fn is None:
             try:
-                self._fn = _import_reference(self.ref)
+                self._fn = _import_reference(self._ref)
             except ValueError as exc:
                 raise SpecError(str(exc)) from None
         return self._fn
 
     def _default_support(self):
-        return self.range
+        return self.bounds
 
     def _raw_pdf(self, x):
         fn = self._resolve()
@@ -648,11 +735,11 @@ class Function(Shape):
             return np.array(np.broadcast_to(np.asarray(values, dtype=float), x.shape))
         except (TypeError, ValueError) as exc:
             raise SpecError(
-                f"{self.ref}: the density must accept a numpy array of the same shape ({exc})"
+                f"{self._ref}: the density must accept a numpy array of the same shape ({exc})"
             ) from None
 
     def _params_dict(self, inline):
-        params: dict[str, Any] = {"ref": self.ref}
+        params: dict[str, Any] = {"ref": self._ref}
         if inline:
             params["source"] = _source_of(self._resolve())
         return params
@@ -701,12 +788,17 @@ def _shape_from_dict(value: Any, key: str, base_dir: Any) -> float | Shape:
         params = {}
     if not isinstance(params, Mapping):
         raise SpecError(f"{key}.{kind}: expected a mapping of parameters, got {params!r}")
-    allowed = cls._fields + ("range",)
+    allowed = cls._fields + ("bounds",)
     for name in params:
-        if name not in allowed and name not in cls._written_only:
+        if name not in allowed and name != "range" and name not in cls._written_only:
             raise SpecError(
                 f"{key}.{kind}: unknown parameter {name!r}; allowed: {', '.join(allowed)}"
             )
+    if "range" in params:
+        if "bounds" in params:
+            raise SpecError(f"{key}: give bounds or range, not both")
+        warn_renamed("range", "bounds", stacklevel=4)
+        params = {("bounds" if name == "range" else name): v for name, v in params.items()}
     for name in cls._required:
         if name not in params:
             raise SpecError(f"{key}.{kind}: missing {name!r} (needs {', '.join(cls._required)})")

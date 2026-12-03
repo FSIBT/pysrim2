@@ -400,7 +400,7 @@ def _with_beam_files(spec, directory):
         with open(os.path.join(folder, name), "wb") as f:
             f.write(content)
         copied = copy.copy(value)
-        copied.file = f"{BEAM_FOLDER}/{name}"
+        copied._file = f"{BEAM_FOLDER}/{name}"
         return copied
 
     ion = spec.ion
@@ -723,7 +723,7 @@ class TRIM:
         ions = sample_ions(spec)
         max_eV = max_energy_eV(ions)
         tilt = effective(spec)["angle_deg"]
-        angle = tilt.mean() if isinstance(tilt, Shape) else tilt
+        angle = tilt.mean_value() if isinstance(tilt, Shape) else tilt
         layers = []
         for layer_spec in spec.target:
             elements = {}

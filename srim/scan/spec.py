@@ -25,6 +25,7 @@ Every point has a stable id, :func:`spec_hash`: the SHA-256 of the canonical YAM
 run spec without ``seed`` and ``number_ions`` (those are run choices, see :class:`Scan`).
 """
 
+import copy
 import hashlib
 import itertools
 import re
@@ -66,6 +67,26 @@ def normalise_key(key) -> str:
     return re.sub(r"\.{2,}", ".", text).strip(".")
 
 
+def _hash_form(data: dict) -> dict:
+    """A deep copy of ``data`` with every distribution mapping's ``bounds`` key renamed to
+    ``range``, the name 0.14 hashed, so ids and cache keys of existing runs stay valid."""
+    from ..spec import _SHAPE_PARAMS
+
+    def walk(value):
+        if isinstance(value, dict):
+            out = {k: walk(v) for k, v in value.items()}
+            if len(out) == 1:
+                ((kind, params),) = out.items()
+                if kind in _SHAPE_PARAMS and isinstance(params, dict) and "bounds" in params:
+                    out[kind] = {("range" if k == "bounds" else k): v for k, v in params.items()}
+            return out
+        if isinstance(value, (list, tuple)):
+            return [walk(v) for v in value]
+        return copy.deepcopy(value)
+
+    return walk(data)
+
+
 def spec_hash(spec: RunSpec) -> str:
     """SHA-256 hex digest of the canonical YAML of ``spec``, without ``seed`` and ``number_ions``.
 
@@ -75,7 +96,7 @@ def spec_hash(spec: RunSpec) -> str:
     """
     from ..beam.spec import fingerprint  # lazy: srim.beam imports srim.scan.extract
 
-    data = spec.to_dict(inline=True)
+    data = _hash_form(spec.to_dict(inline=True))
     for key in RESERVED_KEYS:
         data.pop(key, None)
     digest = fingerprint(spec)
@@ -499,7 +520,7 @@ class Scan:
         spec = self.base.to_dict()
         spec.pop("version")
         document = {
-            "version": schema_text(required_schema(spec, scan=True)),
+            "version": schema_text(required_schema(spec, scan=self.to_dict() or True)),
             "spec": spec,
             "provenance": dict(provenance or {}),
             "scan": self.to_dict(),

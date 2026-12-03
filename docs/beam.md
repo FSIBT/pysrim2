@@ -101,11 +101,18 @@ sigma: 1.0}}`. In Python, the classes in `srim.beam` give the same mapping with
 | triangular | `{triangular: {low: 15.0, mode: 20.0, high: 25.0}}` | `Triangular(15.0, 20.0, 25.0)` | peak at `mode` |
 | log-normal | `{lognormal: {mu: 3.0, sigma: 0.1}}` | `LogNormal(3.0, 0.1)` | `ln x` is normal with `mu` and `sigma` |
 | histogram | see [histogram files](#histograms) | `Histogram.from_file(...)`, `Histogram(edges, counts)`, `Histogram.from_centres(...)` | piecewise constant |
-| Python function | see [Python functions](#python-functions) | `Function("python:mod:name", range=(a, b))` | your density |
+| Python function | see [Python functions](#python-functions) | `Function("python:mod:name", bounds=(a, b))` | your density |
 
-Any shape can take `range: [low, high]` to cut its tails (truncation). Without it,
+Any shape can take `bounds: [low, high]` to cut its tails (truncation). (`range` is the
+deprecated name; it still reads, with a warning.) Without it,
 a Gaussian or a log-normal runs from mean ± 5 sigma (for a log-normal, `exp(mu ± 5 sigma)`).
 The density is renormalised after the cut.
+
+Every shape exposes its parameters as read-only properties named as in `run.yaml`
+(`Gaussian.mean`, `.sigma`, `Uniform.low`, `.high`, `Triangular.mode`, `LogNormal.mu`,
+`Histogram.edges`, `.counts`, `.file`, `Function.ref`, `Fixed.value`) and `.bounds`. The mean
+of the (truncated) distribution is `shape.mean_value()`; `Shape.mean()` is deprecated, and
+on a `Gaussian` `.mean` is the parameter, not a method.
 
 A zero-width shape (`sigma: 0`, or a uniform with `low == high`) is a fixed value.
 `beam.bins` for a fixed parameter is an error, because there is nothing to bin.
@@ -119,7 +126,7 @@ Python:
 ```python
 from srim.beam import Fixed, Gaussian, LogNormal, Triangular, Uniform
 
-energy = Gaussian(20.0, 1.0, range=(17.0, 23.0))  # truncated at 17 and 23 keV
+energy = Gaussian(20.0, 1.0, bounds=(17.0, 23.0))  # truncated at 17 and 23 keV
 angle = Uniform(0.0, 5.0).to_dict()  # the mapping, for a run spec dict
 ```
 
@@ -127,7 +134,7 @@ YAML, with a truncation:
 
 ```yaml
 ion:
-  energy_keV: {gaussian: {mean: 20.0, sigma: 1.0, range: [17.0, 23.0]}}
+  energy_keV: {gaussian: {mean: 20.0, sigma: 1.0, bounds: [17.0, 23.0]}}
   angle_deg: {uniform: {low: 0.0, high: 5.0}}
 ```
 
@@ -272,7 +279,7 @@ Use it in YAML:
 
 ```yaml
 ion:
-  energy_keV: {function: {ref: "python:my_beams:ramp", range: [5.0, 40.0]}}
+  energy_keV: {function: {ref: "python:my_beams:ramp", bounds: [5.0, 40.0]}}
 ```
 
 or in Python, where the function object is accepted too (it must be importable):
@@ -281,8 +288,8 @@ or in Python, where the function object is accepted too (it must be importable):
 from srim.beam import Function
 from my_beams import ramp
 
-energy = Function("python:my_beams:ramp", range=(5.0, 40.0))
-same = Function(ramp, range=(5.0, 40.0))  # stored as the same python: reference
+energy = Function("python:my_beams:ramp", bounds=(5.0, 40.0))
+same = Function(ramp, bounds=(5.0, 40.0))  # stored as the same python: reference
 ```
 
 The source text of the function is part of the cache key. Changing the function (or the

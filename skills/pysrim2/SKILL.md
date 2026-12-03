@@ -229,8 +229,8 @@ then `pysrim2 run run.yaml` (add `--set beam.mode=binned` to switch modes).
 
 - **Shapes**: a number (fixed), `gaussian` (mean, sigma), `uniform` (low, high), `triangular`
   (low, mode, high), `lognormal` (mu, sigma), `histogram` (`file`, or `edges` with `counts`, or
-  `centres` with `counts`), `function` (`ref: python:<module>:<name>` and a `range`). Any shape
-  takes `range: [low, high]` to truncate.
+  `centres` with `counts`), `function` (`ref: python:<module>:<name>` and `bounds`). Any shape
+  takes `bounds: [low, high]` to truncate (`range` is the deprecated name).
 - **What can be a distribution**: `ion.energy_keV`, `ion.angle_deg`, `ion.azimuth_deg`, and
   `ion.position` (`y_nm`, `z_nm`, `depth_nm`). Each is drawn on its own (no correlations).
 - **Which mode**: `exact` (the default) samples every ion and runs SRIM on exactly those ions

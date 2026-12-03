@@ -52,10 +52,11 @@ if TYPE_CHECKING:  # srim.beam imports this module, so its types are only named 
 SCHEMA_VERSION = 1  # major version written as "version" by RunSpec.to_dict; part of spec_hash
 
 #: newest run.yaml schema (major, minor) this pysrim2 reads and writes
-SCHEMA: tuple[int, int] = (1, 1)
+SCHEMA: tuple[int, int] = (1, 2)
 #: schema minor versions after 1.0 -> the features each one added
 SCHEMA_FEATURES: dict[tuple[int, int], tuple[str, ...]] = {
     (1, 1): ("ion.azimuth_deg", "ion.position", "beam", "distributions", "scan"),
+    (1, 2): ("bounds on a distribution",),
 }
 _SCHEMA_RE = re.compile(r"^(\d+)(?:\.(\d+))?$")
 
@@ -91,19 +92,38 @@ def _has_distribution(spec, scan):
     return any(isinstance(spec.get("ion", {}).get(name), dict) for name in _SHAPED)
 
 
+def _has_bounds(spec, scan):
+    """True when any distribution mapping in ``spec`` or in the ``scan`` section has ``bounds``."""
+
+    def walk(value):
+        if isinstance(value, dict):
+            if len(value) == 1:
+                ((kind, params),) = value.items()
+                if kind in _SHAPE_PARAMS and isinstance(params, dict) and "bounds" in params:
+                    return True
+            return any(walk(v) for v in value.values())
+        if isinstance(value, (list, tuple)):
+            return any(walk(v) for v in value)
+        return False
+
+    return walk(spec) or (isinstance(scan, dict) and walk(scan))
+
+
 _FEATURE_DETECTORS = {
     "ion.azimuth_deg": lambda spec, scan: "azimuth_deg" in spec.get("ion", {}),
     "ion.position": lambda spec, scan: "position" in spec.get("ion", {}),
     "beam": lambda spec, scan: "beam" in spec,
     "distributions": _has_distribution,
     "scan": lambda spec, scan: bool(scan),
+    "bounds on a distribution": _has_bounds,
 }
 
 
 def required_schema(spec: dict, scan: bool = False) -> tuple[int, int]:
     """Lowest schema that can express ``spec`` (a :meth:`RunSpec.to_dict` result).
 
-    ``scan`` says a ``scan:`` section goes with it.
+    ``scan`` says a ``scan:`` section goes with it: True, or the section itself (a dict), whose
+    grid and points are searched for ``bounds`` as well.
     """
     needed = (1, 0)
     for version, features in SCHEMA_FEATURES.items():
@@ -195,13 +215,20 @@ _BINS = {"energy_keV": int, "angle_deg": int}
 _POSITION = {"y_nm": float, "z_nm": float, "depth_nm": float}
 #: the parameters of each distribution kind as --set sees them (float, str, or list for YAML only)
 _SHAPE_PARAMS = {
-    "fixed": {"value": float, "range": list},
-    "gaussian": {"mean": float, "sigma": float, "range": list},
-    "uniform": {"low": float, "high": float, "range": list},
-    "triangular": {"low": float, "mode": float, "high": float, "range": list},
-    "lognormal": {"mu": float, "sigma": float, "range": list},
-    "histogram": {"file": str, "edges": list, "counts": list, "centres": list, "range": list},
-    "function": {"ref": str, "range": list},
+    "fixed": {"value": float, "bounds": list, "range": list},
+    "gaussian": {"mean": float, "sigma": float, "bounds": list, "range": list},
+    "uniform": {"low": float, "high": float, "bounds": list, "range": list},
+    "triangular": {"low": float, "mode": float, "high": float, "bounds": list, "range": list},
+    "lognormal": {"mu": float, "sigma": float, "bounds": list, "range": list},
+    "histogram": {
+        "file": str,
+        "edges": list,
+        "counts": list,
+        "centres": list,
+        "bounds": list,
+        "range": list,
+    },
+    "function": {"ref": str, "bounds": list, "range": list},
 }
 #: beam numbers that --set can reach into, by the mapping they live in
 _QUANTITIES = {"ion": _SHAPED, "position": ("y_nm", "z_nm", "depth_nm")}

@@ -32,9 +32,9 @@ def test_gaussian_moments():
 
 
 def test_gaussian_range_truncates():
-    g = Gaussian(100, 5, range=(100, 125))
+    g = Gaussian(100, 5, bounds=(100, 125))
     assert g.cdf(100) == 0
-    assert g.mean() == pytest.approx(103.989, abs=0.01)
+    assert g.mean_value() == pytest.approx(103.989, abs=0.01)
 
 
 def test_uniform_probabilities():
@@ -47,7 +47,7 @@ def test_uniform_probabilities():
 def test_triangular():
     t = Triangular(0, 1, 2)
     assert t.cdf(1) == pytest.approx(0.5, abs=1e-3)
-    assert t.mean() == pytest.approx(1, abs=1e-3)
+    assert t.mean_value() == pytest.approx(1, abs=1e-3)
 
 
 def test_lognormal_median():
@@ -63,9 +63,9 @@ def test_histogram_exact():
 
 
 def test_histogram_range_truncates():
-    h = Histogram([0, 1, 3], [1, 1], range=(0.5, 2))
+    h = Histogram([0, 1, 3], [1, 1], bounds=(0.5, 2))
     assert h.support() == (0.5, 2.0)
-    assert h.mean() == pytest.approx(1.125, abs=1e-12)
+    assert h.mean_value() == pytest.approx(1.125, abs=1e-12)
 
 
 def test_from_centres_needs_two_centres():
@@ -74,18 +74,18 @@ def test_from_centres_needs_two_centres():
 
 
 def test_function_ramp():
-    f = Function("python:beam_funcs:ramp", range=(0, 1))
+    f = Function("python:beam_funcs:ramp", bounds=(0, 1))
     assert f.cdf(0.5) == pytest.approx(0.25, abs=1e-4)
-    assert f.mean() == pytest.approx(2 / 3, abs=1e-4)
+    assert f.mean_value() == pytest.approx(2 / 3, abs=1e-4)
 
 
 def test_function_callable_reference():
-    f = Function(beam_funcs.ramp, range=(0, 1))
-    assert f.to_dict() == {"function": {"ref": "python:beam_funcs:ramp", "range": [0.0, 1.0]}}
+    f = Function(beam_funcs.ramp, bounds=(0, 1))
+    assert f.to_dict() == {"function": {"ref": "python:beam_funcs:ramp", "bounds": [0.0, 1.0]}}
 
 
 def test_function_inline_contains_source():
-    d = Function("python:beam_funcs:ramp", range=(0, 1)).to_dict(inline=True)
+    d = Function("python:beam_funcs:ramp", bounds=(0, 1)).to_dict(inline=True)
     assert "def ramp" in d["function"]["source"]
 
 
@@ -94,13 +94,13 @@ def test_source_of_falls_back_to_reference():
 
 
 def test_function_errors():
+    with pytest.raises(TypeError):
+        Function("python:beam_funcs:ramp", bounds=None)
     with pytest.raises(SpecError):
-        Function("python:beam_funcs:ramp", range=None)
+        shape_from_dict({"function": {"ref": "python:beam_funcs:bad", "bounds": [0, 1]}})
     with pytest.raises(SpecError):
-        shape_from_dict({"function": {"ref": "python:beam_funcs:bad", "range": [0, 1]}})
-    with pytest.raises(SpecError):
-        Function("python:beam_funcs:bad", range=(0, 1)).cdf(0.5)
-    assert Function("python:beam_funcs:flat", range=(1, 1)).degenerate() == 1.0
+        Function("python:beam_funcs:bad", bounds=(0, 1)).cdf(0.5)
+    assert Function("python:beam_funcs:flat", bounds=(1, 1)).degenerate() == 1.0
 
 
 def test_degenerate_becomes_fixed():
@@ -120,13 +120,13 @@ def test_clip():
 def test_round_trip():
     shapes = [
         Gaussian(100, 5),
-        Gaussian(100, 5, range=(100, 125)),
+        Gaussian(100, 5, bounds=(100, 125)),
         Uniform(10, 20),
         Triangular(0, 1, 2),
         LogNormal(0, 0.5),
         Histogram([0, 1, 3], [1, 1]),
         Histogram.from_centres([1, 2, 4], [1, 1, 2]),
-        Function("python:beam_funcs:ramp", range=(0, 1)),
+        Function("python:beam_funcs:ramp", bounds=(0, 1)),
     ]
     for s in shapes:
         assert shape_from_dict(s.to_dict()).to_dict() == s.to_dict()
@@ -145,3 +145,72 @@ def test_same_seed_same_sample():
     a = Gaussian(100, 5).sample(Generator(PCG64(7)), 10)
     b = Gaussian(100, 5).sample(Generator(PCG64(7)), 10)
     assert np.array_equal(a, b)
+
+
+# --- bounds, readable parameters (0.15) ----------------------------------------------
+
+
+def test_bounds_and_range_alias():
+    from srim._deprecation import Pysrim2DeprecationWarning
+
+    g = Gaussian(20, 1, bounds=(15, 25))
+    assert g.bounds == (15, 25) and g.mean == 20 and g.sigma == 1
+    with pytest.warns(Pysrim2DeprecationWarning, match="bounds"):
+        assert Gaussian(20, 1, range=(15, 25)).bounds == (15, 25)
+    with pytest.raises(TypeError):
+        Gaussian(20, 1, bounds=(1, 2), range=(1, 2))
+    with pytest.warns(Pysrim2DeprecationWarning, match="bounds"):
+        assert g.range == (15, 25)
+
+
+def test_mean_value_everywhere():
+    from srim._deprecation import Pysrim2DeprecationWarning
+
+    assert Uniform(0, 10).mean_value() == pytest.approx(5)
+    assert Gaussian(20, 1).mean_value() == pytest.approx(20)
+    with pytest.warns(Pysrim2DeprecationWarning, match="mean_value"):
+        assert Uniform(0, 10).mean() == pytest.approx(5)
+
+
+def test_function_needs_bounds():
+    ref = "python:beam_funcs:flat"
+    with pytest.raises(TypeError):
+        Function(ref)
+    assert Function(ref, (0, 1)).bounds == (0, 1)
+    assert Function(ref, bounds=(0, 1)).ref == ref
+
+
+def test_parameters_are_read_only_properties():
+    cases = [
+        (Fixed(3), {"value": 3}),
+        (Uniform(1, 2), {"low": 1, "high": 2}),
+        (Triangular(1, 2, 3), {"low": 1, "mode": 2, "high": 3}),
+        (LogNormal(1, 0.5), {"mu": 1, "sigma": 0.5}),
+        (Gaussian(1, 2), {"mean": 1, "sigma": 2}),
+        (Histogram([0, 1, 2], [1, 1]), {"edges": [0, 1, 2], "counts": [1, 1], "file": None}),
+        (Function("python:beam_funcs:flat", (0, 1)), {"ref": "python:beam_funcs:flat"}),
+    ]
+    for shape, expected in cases:
+        for name, value in expected.items():
+            assert getattr(shape, name) == value
+        for name in expected:
+            with pytest.raises(AttributeError):
+                setattr(shape, name, 5)
+
+
+def test_to_dict_writes_bounds_and_from_dict_reads_range_with_a_warning():
+    from srim._deprecation import Pysrim2DeprecationWarning
+
+    g = Gaussian(20, 1, bounds=(15, 25))
+    assert g.to_dict() == {"gaussian": {"mean": 20.0, "sigma": 1.0, "bounds": [15.0, 25.0]}}
+    assert shape_from_dict(g.to_dict()).bounds == (15, 25)
+    with pytest.warns(Pysrim2DeprecationWarning, match="bounds"):
+        old = shape_from_dict({"gaussian": {"mean": 20, "sigma": 1, "range": [15, 25]}})
+    assert old.bounds == (15, 25)
+    with pytest.raises(SpecError, match="distribution: give bounds or range, not both"):
+        shape_from_dict({"gaussian": {"mean": 20, "sigma": 1, "range": [1, 2], "bounds": [1, 2]}})
+    with pytest.warns(Pysrim2DeprecationWarning, match="bounds"):
+        f = shape_from_dict({"function": {"ref": "python:beam_funcs:flat", "range": [0, 1]}})
+    assert f.bounds == (0, 1)
+    with pytest.raises(SpecError, match="bounds"):
+        shape_from_dict({"function": {"ref": "python:beam_funcs:flat"}})

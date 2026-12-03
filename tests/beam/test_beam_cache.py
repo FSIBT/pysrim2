@@ -42,7 +42,7 @@ def histogram_spec(path: Path) -> RunSpec:
 
 def function_spec(ref: str = "python:beam_funcs:ramp") -> RunSpec:
     data = base_data()
-    data["ion"]["energy_keV"] = {"function": {"ref": ref, "range": [10.0, 30.0]}}
+    data["ion"]["energy_keV"] = {"function": {"ref": ref, "bounds": [10.0, 30.0]}}
     data["beam"] = {"mode": "exact"}
     return RunSpec.from_dict(data)
 
@@ -84,7 +84,9 @@ def test_function_source_changes_key(monkeypatch):
 
 def test_infinite_range_hashes_stably():
     data = base_data()
-    data["ion"]["energy_keV"] = {"gaussian": {"mean": 20.0, "sigma": 5.0, "range": [0.0, math.inf]}}
+    data["ion"]["energy_keV"] = {
+        "gaussian": {"mean": 20.0, "sigma": 5.0, "bounds": [0.0, math.inf]}
+    }
     data["beam"] = {"mode": "exact"}
     spec = RunSpec.from_dict(data)
     assert keys(spec) == keys(spec)

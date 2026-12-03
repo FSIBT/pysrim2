@@ -532,6 +532,6 @@ def _relative_histograms(spec: RunSpec, folder: Path) -> None:
             continue
         file = Path(value.file).resolve()
         try:
-            value.file = file.relative_to(root).as_posix()
+            value._file = file.relative_to(root).as_posix()
         except ValueError:
             pass  # outside the folder: the absolute path stays

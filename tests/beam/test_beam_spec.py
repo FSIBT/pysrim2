@@ -103,13 +103,13 @@ def test_yaml_round_trip(tmp_path):
 def test_infinite_range_survives_yaml(tmp_path):
     data = distributed()
     data["ion"]["energy_keV"] = {
-        "gaussian": {"mean": 20.0, "sigma": 1.0, "range": [float("-inf"), float("inf")]}
+        "gaussian": {"mean": 20.0, "sigma": 1.0, "bounds": [float("-inf"), float("inf")]}
     }
     spec = RunSpec.from_dict(data)
     spec.to_yaml(tmp_path / "run.yaml")
     again = RunSpec.from_yaml(tmp_path / "run.yaml")
     assert again.to_dict() == spec.to_dict()
-    assert again.ion.energy_keV.range == (float("-inf"), float("inf"))
+    assert again.ion.energy_keV.bounds == (float("-inf"), float("inf"))
 
 
 def test_histogram_file_is_read_relative_to_run_yaml(tmp_path):
@@ -312,7 +312,7 @@ def with_beam(data, **beam):
                 "ion": {
                     **distributed()["ion"],
                     "energy_keV": {
-                        "function": {"ref": "python:__main__:ramp", "range": [1.0, 10.0]}
+                        "function": {"ref": "python:__main__:ramp", "bounds": [1.0, 10.0]}
                     },
                 },
             },
@@ -324,7 +324,7 @@ def with_beam(data, **beam):
                 "ion": {
                     **distributed()["ion"],
                     "energy_keV": {
-                        "function": {"ref": "python:beam_funcs:<lambda>", "range": [1.0, 10.0]}
+                        "function": {"ref": "python:beam_funcs:<lambda>", "bounds": [1.0, 10.0]}
                     },
                 },
             },
@@ -418,7 +418,7 @@ def test_check_beam_direct_call_on_plain_spec_does_nothing():
 
 
 def test_python_function_from_main_says_importable_module():
-    data = distributed(energy_keV={"function": {"ref": "python:__main__:ramp", "range": [1, 10]}})
+    data = distributed(energy_keV={"function": {"ref": "python:__main__:ramp", "bounds": [1, 10]}})
     with pytest.raises(SpecError, match="importable module") as info:
         RunSpec.from_dict(data)
     assert "ion.energy_keV" in str(info.value)
@@ -426,7 +426,7 @@ def test_python_function_from_main_says_importable_module():
 
 def test_python_lambda_reference_is_refused_with_the_key():
     data = distributed(
-        energy_keV={"function": {"ref": "python:beam_funcs:<lambda>", "range": [1, 10]}}
+        energy_keV={"function": {"ref": "python:beam_funcs:<lambda>", "bounds": [1, 10]}}
     )
     with pytest.raises(SpecError, match="ion.energy_keV"):
         RunSpec.from_dict(data)
@@ -459,7 +459,7 @@ def test_trim_from_spec_refuses_a_binned_spec():
 
 def test_python_function_distribution_round_trips_and_inlines_its_source(tmp_path):
     data = distributed(
-        energy_keV={"function": {"ref": "python:beam_funcs:ramp", "range": [1.0, 10.0]}}
+        energy_keV={"function": {"ref": "python:beam_funcs:ramp", "bounds": [1.0, 10.0]}}
     )
     spec = RunSpec.from_dict(data)
     spec.to_yaml(tmp_path / "run.yaml")

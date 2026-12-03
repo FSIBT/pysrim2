@@ -46,6 +46,7 @@ import yaml
 
 from .._lock import FileLock
 from ..spec import RunSpec
+from .spec import _hash_form
 
 log = logging.getLogger(__name__)
 
@@ -99,7 +100,7 @@ def cache_key(spec: RunSpec, seed: int) -> str:
     """
     from ..beam.spec import fingerprint  # lazy: srim.beam imports srim.scan.extract
 
-    data = _canonical(spec.to_dict(inline=True))
+    data = _canonical(_hash_form(spec.to_dict(inline=True)))
     data["seed"] = _canonical(seed)
     digest = fingerprint(spec)
     if digest is not None:  # only with functions, so plain specs keep their keys

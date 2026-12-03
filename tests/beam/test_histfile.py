@@ -207,7 +207,7 @@ def test_file_form_in_shape_from_dict(tmp_path):
 
 def test_file_form_with_range(tmp_path):
     write(tmp_path, "0 4 1\n4 8 1\n")
-    shape = shape_from_dict({"histogram": {"file": "h.txt", "range": [2, 6]}}, base_dir=tmp_path)
+    shape = shape_from_dict({"histogram": {"file": "h.txt", "bounds": [2, 6]}}, base_dir=tmp_path)
     assert shape.support() == (2.0, 6.0)
 
 

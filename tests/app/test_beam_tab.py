@@ -202,7 +202,7 @@ def test_a_limit_to_adds_the_range_inside_the_mapping(tab, document):
     type_into(editor.limit_low, "18")
     type_into(editor.limit_high, "22")
     assert ion(document)["energy_keV"] == {
-        "gaussian": {"mean": 20.0, "sigma": 1.0, "range": [18.0, 22.0]}
+        "gaussian": {"mean": 20.0, "sigma": 1.0, "bounds": [18.0, 22.0]}
     }
 
 
@@ -300,7 +300,7 @@ def test_an_unchanged_field_does_not_rewrite_the_document(tab, document, with_se
 def test_a_loaded_distribution_shows_its_fields_and_emits_nothing(tab, document):
     document.edit(
         lambda doc: doc["ion"].update(
-            energy_keV={"uniform": {"low": 19.0, "high": 21.0, "range": [18.0, 22.0]}}
+            energy_keV={"uniform": {"low": 19.0, "high": 21.0, "bounds": [18.0, 22.0]}}
         )
     )
     editor = tab.editors["energy_keV"]
@@ -353,7 +353,7 @@ def test_the_function_kind_takes_a_reference_and_a_range(tab, document, with_set
     type_into(editor.limit_low, "0")
     type_into(editor.limit_high, "1")
     assert ion(document)["energy_keV"] == {
-        "function": {"ref": "python:mod:fn", "range": [0.0, 1.0]}
+        "function": {"ref": "python:mod:fn", "bounds": [0.0, 1.0]}
     }
 
 

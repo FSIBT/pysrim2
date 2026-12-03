@@ -49,8 +49,8 @@ def boron(energy=20.0):
     }
 
 
-GAUSSIAN = {"gaussian": {"mean": 20, "sigma": 1, "range": [15, 25]}}
-HISTOGRAM = {"histogram": {"edges": [10, 15, 20, 25], "counts": [1, 3, 2], "range": [10, 25]}}
+GAUSSIAN = {"gaussian": {"mean": 20, "sigma": 1, "bounds": [15, 25]}}
+HISTOGRAM = {"histogram": {"edges": [10, 15, 20, 25], "counts": [1, 3, 2], "bounds": [10, 25]}}
 
 
 def pins(energy):
