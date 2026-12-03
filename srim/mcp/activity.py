@@ -41,18 +41,18 @@ def activity_path() -> Path:
 class ActivityEntry:
     """One line of the log (``activity.jsonl``), one per tool call.
 
-    ==========  ==================  ===============================================================
-    Field       Type                Meaning
-    ==========  ==================  ===============================================================
-    ``time``    float               seconds since 1970 (UTC)
-    ``mode``    str                 "app" or "headless": which backend answered
-    ``client``  str                 the MCP client's name and version
-    ``tool``    str                 the tool's name
-    ``summary`` str                 what the call did, in a few words
-    ``ask``     str or None         what the user was asked, when anything was
-    ``answer``  str or None         how it was answered: one of :data:`ANSWERS`
-    ``error``   str or None         the message, when the call failed
-    ==========  ==================  ===============================================================
+    ===========  ==================  ===============================================================
+    Field        Type                Meaning
+    ===========  ==================  ===============================================================
+    ``time``     float               seconds since 1970 (UTC)
+    ``mode``     str                 "app" or "headless": which backend answered
+    ``client``   str                 the MCP client's name and version
+    ``tool``     str                 the tool's name
+    ``summary``  str                 what the call did, in a few words
+    ``ask``      str or None         what the user was asked, when anything was
+    ``answer``   str or None         how it was answered: one of :data:`ANSWERS`
+    ``error``    str or None         the message, when the call failed
+    ===========  ==================  ===============================================================
 
     A field of ``None`` is written as null. The one-time codes are never written.
     """
