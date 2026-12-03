@@ -42,7 +42,18 @@ class _ElementEntry(dict):
         return super().setdefault(self._alias(key), default)
 
     def pop(self, key, *default):
-        return super().pop(self._alias(key), *default)
+        try:
+            return super().pop(self._alias(key), *default)
+        except KeyError:
+            raise KeyError(key) from None
+
+    def update(self, *args, **kwargs):
+        for key, value in dict(*args, **kwargs).items():
+            self[key] = value
+
+    def __ior__(self, other):
+        self.update(other)
+        return self
 
 
 class Material:

@@ -175,6 +175,21 @@ def test_old_keys_warn_on_read_and_write():
     assert "E_d" not in dict.keys(entry)
 
 
+def test_old_keys_alias_update_and_ior():
+    m = Material({"Si": 1.0}, 2.33)
+    entry = m.elements[Element("Si")]
+    with pytest.warns(Pysrim2DeprecationWarning, match="displacement_eV"):
+        entry.update({"E_d": 30})
+    with pytest.warns(Pysrim2DeprecationWarning, match="lattice_eV"):
+        entry |= {"lattice": 2}
+    assert entry["displacement_eV"] == 30
+    assert entry["lattice_eV"] == 2
+    assert set(dict.keys(entry)) == {"stoich", "displacement_eV", "lattice_eV", "surface_eV"}
+    with pytest.warns(Pysrim2DeprecationWarning), pytest.raises(KeyError, match="nope|E_d"):
+        entry.pop("E_d")
+        entry.pop("E_d")
+
+
 def test_list_form_warns():
     with pytest.warns(Pysrim2DeprecationWarning, match="mapping"):
         m = Material({"Si": [1.0, 15, 2, 4]}, 2.33)
