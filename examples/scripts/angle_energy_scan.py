@@ -24,10 +24,10 @@ SEED = 12345  # base seed of the scan: the same numbers on every run of this scr
 
 def base_spec():
     """The run every point starts from: B at 20 keV into 1000 nm of Si (a thick target)."""
-    target = Target([Layer.from_formula("Si", density=2.33, width=10000.0)])  # 1000 nm
+    target = Target([Layer.from_formula("Si", density=2.33, thickness_nm=1000)])  # 1000 nm
     trim = TRIM(
         target,
-        Ion("B", energy=20e3),  # eV; the scan changes it
+        Ion("B", energy_keV=20),  # keV; the scan changes it
         number_ions=IONS,
         calculation=1,  # quick Kinchin-Pease
         ranges=1,  # RANGE_3D.txt: the final position of every ion

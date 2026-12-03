@@ -5,6 +5,7 @@ import re
 import warnings
 
 from ..core.ion import Ion
+from ..spec import eV_to_keV, keV_to_eV
 from ._common import (
     SRIMOutputParseError,
     _prefix_factor,
@@ -114,7 +115,10 @@ class EXYZ(_StreamedTable):
             )
             if not match:
                 raise SRIMOutputParseError("unable to extract ion from file")
-            self._ion = Ion(match.group(1).decode("ascii"), _ion_energy_eV(*match.group(2, 3)))
+            self._ion = Ion(
+                match.group(1).decode("ascii"),
+                energy_keV=eV_to_keV(_ion_energy_eV(*match.group(2, 3))),
+            )
             self._interval = _ion_energy_eV(*match.group(4, 5))
 
     @property
@@ -140,7 +144,7 @@ class EXYZ(_StreamedTable):
         """:obj:`dict`: ``ion``, ``energy_eV``, ``energy_interval_eV``, ``num_ions``, ``source``"""
         return {
             "ion": self._ion.symbol if self._ion is not None else None,
-            "energy_eV": self._ion.energy if self._ion is not None else None,
+            "energy_eV": keV_to_eV(self._ion.energy_keV) if self._ion is not None else None,
             "energy_interval_eV": self._interval,
             "num_ions": self.num_ions,
             "source": self._source,
@@ -218,7 +222,10 @@ class _EventFile(_StreamedTable):
             )
             if not match:
                 raise SRIMOutputParseError(f"unable to extract header from {filename}")
-            self._ion = Ion(match.group(1).decode("ascii"), _ion_energy_eV(*match.group(2, 3)))
+            self._ion = Ion(
+                match.group(1).decode("ascii"),
+                energy_keV=eV_to_keV(_ion_energy_eV(*match.group(2, 3))),
+            )
 
     @property
     def ion(self):
@@ -244,7 +251,7 @@ class _EventFile(_StreamedTable):
         ``source``"""
         return {
             "ion": self.ion.symbol if self.ion is not None else None,
-            "energy_eV": self.ion.energy if self.ion is not None else None,
+            "energy_eV": keV_to_eV(self.ion.energy_keV) if self.ion is not None else None,
             "num_events": self.num_events,
             "source": self._source,
         }

@@ -33,17 +33,17 @@ def run(number_ions: int = 200, outdir=None) -> dict:
     """Run TRIM and return SRIM-style range statistics (angstrom)."""
     target = Target(
         [
-            Layer.from_formula("Au", density=19.3, width=1000.0),  # 100 nm
-            Layer.from_formula("Si", density=2.33, width=10000.0),  # substrate
+            Layer.from_formula("Au", density=19.3, thickness_nm=100),  # 100 nm
+            Layer.from_formula("Si", density=2.33, thickness_nm=1000),  # substrate
         ]
     )
-    ion = Ion("B", energy=20e3)  # eV
+    ion = Ion("B", energy_keV=20)  # keV
     results = TRIM(
         target,
         ion,
         number_ions=number_ions,
         calculation=1,  # quick Kinchin-Pease; 2 = full cascade (much slower)
-        angle_ions=7.0,
+        angle_deg=7.0,
         ranges=1,  # write RANGE_3D.txt
         random_seed=12345,
     ).run()

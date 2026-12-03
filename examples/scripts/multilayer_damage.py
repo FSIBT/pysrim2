@@ -20,9 +20,9 @@ import pandas as pd
 from srim import TRIM, Ion, Layer, Target
 
 LAYERS = [
-    Layer.from_formula("Au", density=19.3, width=500.0),  # 50 nm
-    Layer.from_formula("Si", density=2.33, width=5000.0),  # 500 nm
-    Layer.from_formula("Al", density=2.7, width=20000.0),  # substrate
+    Layer.from_formula("Au", density=19.3, thickness_nm=50),  # 50 nm
+    Layer.from_formula("Si", density=2.33, thickness_nm=500),  # 500 nm
+    Layer.from_formula("Al", density=2.7, thickness_nm=2000),  # substrate
 ]
 
 
@@ -32,7 +32,7 @@ def run(number_ions: int = 20, outdir="output") -> pd.DataFrame:
     outdir.mkdir(parents=True, exist_ok=True)
     results = TRIM(
         Target(LAYERS),
-        Ion("Ni", energy=100e3),  # eV
+        Ion("Ni", energy_keV=100),  # keV
         number_ions=number_ions,
         calculation=2,  # full cascade; 1 = quick Kinchin-Pease
         random_seed=12345,

@@ -2,6 +2,8 @@
 
 import os
 
+from .spec import nm_to_A
+
 
 class AutoTRIM:
     def __init__(self, mode=1, restart_directroy=None):
@@ -57,7 +59,7 @@ class TRIMInput:
                 self._trim.ion.atomic_number,
                 self._trim.ion.mass,
                 self._trim._in_energy_keV(),  # eV -> keV (the largest energy of TRIM.DAT if exact)
-                self._trim.settings.angle_ions,
+                self._trim.settings.angle_deg,
                 self._trim.number_ions,
                 self._trim.settings.bragg_correction,
                 self._trim.settings.autosave,
@@ -128,7 +130,9 @@ class TRIMInput:
 
         element_index = 0
         for layer_index, layer in enumerate(self._trim.target.layers, start=1):
-            layer_str = f'{layer_index} "{layer.name}" {layer.width} {layer.density}'
+            layer_str = (
+                f'{layer_index} "{layer.name}" {nm_to_A(layer.thickness_nm)} {layer.density}'
+            )
             layer_str += " 0.0" * element_index
             for element in layer.elements:
                 layer_str += " {} ".format(layer.elements[element]["stoich"])
@@ -295,7 +299,7 @@ class SRInput:
         return (
             ("---Ion Energy : E-Min(keV), E-Max(keV)")
             + self.newline
-            + f"{self._sr.settings.energy_min / 1.0e3} {max(self._sr.ion.energy / 1.0e3, SR_MIN_EMAX_KEV)}"
+            + f"{self._sr.settings.energy_min_keV} {max(self._sr.ion.energy_keV, SR_MIN_EMAX_KEV)}"
             + self.newline
         )
 

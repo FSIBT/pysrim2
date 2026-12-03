@@ -5,6 +5,7 @@ import re
 import warnings
 
 from ..core.ion import Ion
+from ..spec import keV_to_eV
 from ._common import (
     SRIMOutputParseError,
     _StreamedTable,
@@ -83,7 +84,7 @@ class Range3D(_StreamedTable):
         if not scan.found or (self._num_rows == 0 and max_rows is None):
             raise SRIMOutputParseError("unable to extract ion positions from file")
 
-        self._ion = Ion(match.group(1).decode("ascii"), 1000.0 * _to_float(match.group(2)))
+        self._ion = Ion(match.group(1).decode("ascii"), energy_keV=_to_float(match.group(2)))
 
     @property
     def metadata(self):
@@ -91,7 +92,7 @@ class Range3D(_StreamedTable):
         and ``source`` (file path)"""
         return {
             "ion": self._ion.symbol if self._ion is not None else None,
-            "energy_eV": self._ion.energy if self._ion is not None else None,
+            "energy_eV": keV_to_eV(self._ion.energy_keV) if self._ion is not None else None,
             "num_ions": self.num_ions,
             "source": self._source,
         }

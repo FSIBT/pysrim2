@@ -8,6 +8,7 @@ from io import BytesIO
 import numpy as np
 
 from ..core.ion import Ion
+from ..spec import keV_to_eV
 from ._chunks import iter_lines, iter_row_chunks
 
 # Valid double_regex 4, 4.0, .4, 4.0e100, and comma decimals (4,0 / 4,0E+02)
@@ -254,7 +255,7 @@ class SRIM_Output:
         """
         meta = {
             "ion": self.ion.symbol,
-            "energy_eV": self.ion.energy,
+            "energy_eV": keV_to_eV(self.ion.energy_keV),
             "num_ions": self.num_ions,
             "source": self._source,
         }
@@ -271,7 +272,7 @@ class SRIM_Output:
         if match:
             symbol = str(match.group(1).decode("utf-8"))
             energy = _to_float(match.group(2))  # keV
-            return Ion(symbol, 1000.0 * energy)
+            return Ion(symbol, energy_keV=energy)
         raise SRIMOutputParseError("unable to extract ion from file")
 
     def _read_target(self, output):

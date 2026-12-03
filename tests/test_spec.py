@@ -37,37 +37,39 @@ def trim_in_bytes(trim, tmp_path, name="w"):
 
 
 def reference_trim():
-    au = Layer.from_formula("Au", 19.3, 1000.0)
-    si = Layer.from_formula("Si", 2.33, 10000.0)
+    au = Layer.from_formula("Au", 19.3, thickness_nm=100)
+    si = Layer.from_formula("Si", 2.33, thickness_nm=1000)
     return TRIM(
         Target([au, si]),
-        Ion("B", energy=20e3),
+        Ion("B", energy_keV=20),
         number_ions=200,
         calculation=1,
-        angle_ions=7.0,
+        angle_deg=7.0,
         ranges=1,
         random_seed=12345,
     )
 
 
 def three_layer_trim():
-    w = Layer({"W": {"stoich": 1.0, "E_d": 21.0, "lattice": 2.1, "surface": 3.1}}, 19.3, 1000.0)
+    w = Layer(
+        {"W": {"stoich": 1.0, "E_d": 21.0, "lattice": 2.1, "surface": 3.1}}, 19.3, thickness_nm=100
+    )
     sio2 = Layer(
         {
             "Si": {"stoich": 1, "E_d": 22.0, "lattice": 2.2, "surface": 3.2},
             "O": {"stoich": 2, "E_d": 23.0, "lattice": 2.3, "surface": 3.3},
         },
         2.33,
-        1234.5,
+        thickness_nm=123.45,
         name="SiO2",
     )
-    si = Layer({"Si": [1.0, 35.0, 0.0, 3.0]}, 2.32, 987.6, phase=1, name="Silicon")
+    si = Layer({"Si": [1.0, 35.0, 0.0, 3.0]}, 2.32, thickness_nm=98.76, phase=1, name="Silicon")
     return TRIM(
         Target([w, sio2, si]),
-        Ion("Ni", energy=1.234e6, mass=58.7),
+        Ion("Ni", energy_keV=1234, mass_amu=58.7),
         calculation=2,
         number_ions=77,
-        angle_ions=33.3,
+        angle_deg=33.3,
         plot_mode=1,
         plot_xmax=3000.0,
         autosave=10,
@@ -112,8 +114,8 @@ def test_unit_conversion_is_exact():
 
 
 def test_seed_is_recorded_when_not_given(tmp_path):
-    layer = Layer.from_formula("Si", 2.33, 1000.0)
-    trim = TRIM(Target([layer]), Ion("He", 1e6))
+    layer = Layer.from_formula("Si", 2.33, thickness_nm=100)
+    trim = TRIM(Target([layer]), Ion("He", energy_keV=1000))
     spec = trim.to_spec()
     assert spec.seed == trim.settings.random_seed
     again = TRIM.from_spec(spec)
@@ -518,7 +520,11 @@ def test_backend_is_native_on_windows(fake_srim, monkeypatch):
 def test_unnamed_layers_get_a_default_name_in_spec_and_trim_in(tmp_path):
     from srim import Ion, Layer, Target
 
-    trim = TRIM(Target([Layer.from_formula("SiC", 3.21, 1000.0)]), Ion("Ni", 1e6), number_ions=5)
+    trim = TRIM(
+        Target([Layer.from_formula("SiC", 3.21, thickness_nm=100)]),
+        Ion("Ni", energy_keV=1000),
+        number_ions=5,
+    )
     assert trim.to_spec().target[0].name == "SiC"
     assert b"None" not in trim_in_bytes(trim, tmp_path)
 
@@ -526,9 +532,9 @@ def test_unnamed_layers_get_a_default_name_in_spec_and_trim_in(tmp_path):
 def test_unnamed_layer_name_agrees_between_run_yaml_and_layer(tmp_path):
     from srim import Ion, Layer, Target
 
-    layer = Layer({"Si": [1.0, 25.0, 0.0, 3.0], "C": [1.0, 28.0, 0.0, 3.0]}, 3.21, 1000.0)
+    layer = Layer({"Si": [1.0, 25.0, 0.0, 3.0], "C": [1.0, 28.0, 0.0, 3.0]}, 3.21, thickness_nm=100)
     assert layer.name == "Si+C"
-    trim = TRIM(Target([layer]), Ion("Ni", 1e6), number_ions=5, seed=1)
+    trim = TRIM(Target([layer]), Ion("Ni", energy_keV=1000), number_ions=5, random_seed=1)
     data = trim.to_spec().to_dict()
     del data["target"][0]["name"]
     spec = RunSpec.from_dict(data)

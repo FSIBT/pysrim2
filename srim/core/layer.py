@@ -1,3 +1,5 @@
+from .._deprecation import keyword_only, warn_renamed
+from ..spec import A_to_nm, nm_to_A
 from .material import Material
 from .utils import check_input, is_positive
 
@@ -15,8 +17,10 @@ class Layer(Material):
          - ``surface`` (float, int, optional): Surface binding energies [eV] default 3.0 eV
     density : :obj:`float`
        density [g/cm^3] of material
-    width : :obj:`float`
-       width [Angstroms] of layer
+    width : :obj:`float`, optional
+       Deprecated: width [Angstroms] of layer; use ``thickness_nm``
+    thickness_nm : :obj:`float`
+       thickness [nm] of layer (exactly one of ``thickness_nm`` and ``width`` is required)
     phase : :obj:`int`
        phase of material (solid = 0, gas = 1). Default solid (0).
     name : :obj:`str`, optional
@@ -38,18 +42,33 @@ class Layer(Material):
            'E_d': 20.0, # Displacement Energy [eV]
            'lattice': 0.0,
            'surface': 3.0
-    }, density=3.21, width=10000.0)
+    }, density=3.21, thickness_nm=1000.0)
     """
 
-    def __init__(self, elements, density, width, phase=0, name=None):
-        """Creation of Layer from elements, density, width, phase, and
+    @keyword_only(4, ("phase", "name"))
+    def __init__(self, elements, density, width=None, *, thickness_nm=None, phase=0, name=None):
+        """Creation of Layer from elements, density, thickness, phase, and
         name"""
-        self.width = width
+        self._thickness_nm = self._resolve_thickness(width, thickness_nm)
         self.name = name
         super().__init__(elements, density, phase)
 
+    @staticmethod
+    def _resolve_thickness(width, thickness_nm):
+        if width is not None and thickness_nm is not None:
+            raise TypeError("Layer() takes thickness_nm or width, not both")
+        if width is None and thickness_nm is None:
+            raise TypeError("Layer() needs thickness_nm")
+        if width is not None:
+            warn_renamed("Layer(width=...) in Angstrom", "thickness_nm=", stacklevel=5)
+            thickness_nm = A_to_nm(width)
+        return check_input(float, is_positive, thickness_nm)
+
     @classmethod
-    def from_formula(cls, chemical_formula, density, width, phase=0, name=None):
+    @keyword_only(4, ("phase", "name"))
+    def from_formula(
+        cls, chemical_formula, density, width=None, *, thickness_nm=None, phase=0, name=None
+    ):
         """Creation Layer from chemical formula string, density, width, phase, and name
 
         Parameters
@@ -59,8 +78,10 @@ class Layer(Material):
             allowed formulas. Quite flexible.
         density : :obj:`float`
             density [g/cm^3] of material
-        width : :obj:`float`
-            width [Angstroms] of layer
+        width : :obj:`float`, optional
+            Deprecated: width [Angstroms] of layer; use ``thickness_nm``
+        thickness_nm : :obj:`float`
+            thickness [nm] of layer
         phase : :obj:`int`
             phase of material (solid = 0, gas = 1). Default solid (0).
         name : :obj:`str`, optional
@@ -73,16 +94,30 @@ class Layer(Material):
             easy way to set the displacement energy.
         """
         elements = cls._formula_to_elements(chemical_formula)
-        return Layer(elements, density, width, phase, name or chemical_formula)
+        thickness_nm = cls._resolve_thickness(width, thickness_nm)
+        return Layer(
+            elements, density, thickness_nm=thickness_nm, phase=phase, name=name or chemical_formula
+        )
+
+    @property
+    def thickness_nm(self):
+        """Layer's thickness [nm]"""
+        return self._thickness_nm
+
+    @thickness_nm.setter
+    def thickness_nm(self, value):
+        self._thickness_nm = check_input(float, is_positive, value)
 
     @property
     def width(self):
-        """Layer's width"""
-        return self._width
+        """Deprecated: layer's width [Angstroms]; use ``thickness_nm``"""
+        warn_renamed("Layer.width", "Layer.thickness_nm")
+        return nm_to_A(self._thickness_nm)
 
     @width.setter
     def width(self, value):
-        self._width = check_input(float, is_positive, value)
+        warn_renamed("Layer.width", "Layer.thickness_nm")
+        self._thickness_nm = check_input(float, is_positive, A_to_nm(value))
 
     @property
     def name(self):
@@ -96,4 +131,4 @@ class Layer(Material):
         self._name = "" if value is None else str(value)
 
     def __repr__(self):
-        return f"<Layer material:{self.chemical_formula} width:{self.width}>"
+        return f"<Layer material:{self.chemical_formula} thickness_nm:{self.thickness_nm}>"

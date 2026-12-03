@@ -39,8 +39,8 @@ def test_launch_command_never_uses_xvfb_run(monkeypatch):
 
 @pytest.mark.parametrize("ranges,sputtered", [(0, 0), (0, 1), (1, 0), (1, 1)])
 def test_trim_sputtered_output_independent_of_ranges(tmp_path, monkeypatch, ranges, sputtered):
-    ion = Ion("Ni", 1.0e6)
-    target = Target([Layer.from_formula("Ni", 8.9, 1000.0)])
+    ion = Ion("Ni", energy_keV=1000)
+    target = Target([Layer.from_formula("Ni", 8.9, thickness_nm=100)])
     trim = TRIM(target, ion, ranges=ranges, sputtered=sputtered)
 
     assert trim.settings.ranges == ranges
@@ -64,9 +64,9 @@ def test_trim_sputtered_invalid(sputtered):
 
 
 def test_simple_trim_init():
-    ion = Ion("Ni", 1.0e6)
+    ion = Ion("Ni", energy_keV=1000)
 
-    layer = Layer.from_formula("Ni", 8.9, 1000.0)
+    layer = Layer.from_formula("Ni", 8.9, thickness_nm=100)
     target = Target([layer])
 
     trim = TRIM(target, ion)
@@ -85,7 +85,7 @@ def test_trim_settings_autosave_rejects_negative_intervals():
 
 def test_simple_srim_init():
     # Construct a Nickel ion
-    ion = Ion("Xe", energy=1.2e9)
+    ion = Ion("Xe", energy_keV=1200000)
 
     # Construct a layer of nick 20um thick with a displacement energy of 30 eV
     layer = Layer(
@@ -104,7 +104,7 @@ def test_simple_srim_init():
             },
         },
         density=3.21,
-        width=10000.0,
+        thickness_nm=1000,
     )
 
     target = Target([layer])
@@ -132,19 +132,19 @@ def _fake_sr_module(tmp_path, monkeypatch, name="SR_OUTPUT.txt"):
     return calls
 
 
-SIC = Layer.from_formula("SiC", density=3.21, width=10000.0)
+SIC = Layer.from_formula("SiC", density=3.21, thickness_nm=1000)
 
 
-@pytest.mark.parametrize(("energy", "line"), [(20e3, "1.0 33.0"), (1.2e9, "1.0 1200000.0")])
+@pytest.mark.parametrize(("energy", "line"), [(20, "1.0 33.0"), (1.2e6, "1.0 1200000.0")])
 def test_sr_input_asks_for_a_table_up_to_at_least_33_kev(tmp_path, energy, line):
-    SR(SIC, Ion("Xe", energy=energy))._write_input_file(str(tmp_path))
+    SR(SIC, Ion("Xe", energy_keV=energy))._write_input_file(str(tmp_path))
     assert (tmp_path / "SR.IN").read_bytes().decode().splitlines()[-1] == line
 
 
 def test_sr_run_cuts_the_table_at_the_ion_energy(tmp_path, monkeypatch):
     full = SRResults(os.path.join(TESTDATA_DIRECTORY, "SRIM")).data
     _fake_sr_module(tmp_path, monkeypatch)
-    results = SR(SIC, Ion("Xe", energy=100e6), output_type=5).run(srim_directory="srim")
+    results = SR(SIC, Ion("Xe", energy_keV=100000), output_type=5).run(srim_directory="srim")
     assert results.data[0].max() == 100e3
     assert results.data.shape == (6, int((full[0] <= 100e3).sum()))
     assert (results.data == full[:, : results.data.shape[1]]).all()
@@ -152,7 +152,7 @@ def test_sr_run_cuts_the_table_at_the_ion_energy(tmp_path, monkeypatch):
 
 def test_sr_run_reads_the_output_file_it_asked_for(tmp_path, monkeypatch):
     _fake_sr_module(tmp_path, monkeypatch, name="mine.txt")
-    results = SR(SIC, Ion("Xe", energy=1.2e9), output_filename="mine.txt").run(
+    results = SR(SIC, Ion("Xe", energy_keV=1200000), output_filename="mine.txt").run(
         srim_directory="srim"
     )
     assert results.data.shape == (6, 159)
@@ -169,7 +169,7 @@ def test_sr_run_stops_a_hanging_sr_module(tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "check_call", hang)
     with pytest.raises(SRIMRunError, match=r"SRModule.exe did not finish within 300 s"):
-        SR(SIC, Ion("Xe", energy=1.2e9)).run(srim_directory="srim")
+        SR(SIC, Ion("Xe", energy_keV=1200000)).run(srim_directory="srim")
     assert calls[0]["timeout"] == srim_module.SR_TIMEOUT_SECONDS == 300
 
 
@@ -184,9 +184,9 @@ def test_sr_run_reads_results_from_relative_srim_directory(tmp_path, monkeypatch
             "C": {"stoich": 0.5, "E_d": 20.0, "lattice": 0.0, "surface": 3.0},
         },
         density=3.21,
-        width=10000.0,
+        thickness_nm=1000,
     )
-    ion = Ion("Xe", energy=1.2e9)
+    ion = Ion("Xe", energy_keV=1200000)
     sr = SR(layer, ion, output_type=5)
 
     commands = []
@@ -235,9 +235,9 @@ def test_trim_run_reads_results_from_relative_srim_directory(tmp_path, monkeypat
     layer = Layer(
         {"Si": {"stoich": 1.0, "E_d": 35.0, "lattice": 0.0, "surface": 3.0}},
         density=2.32,
-        width=10000.0,
+        thickness_nm=1000,
     )
-    trim = TRIM(Target([layer]), Ion("Ni", energy=1.0e6), number_ions=1)
+    trim = TRIM(Target([layer]), Ion("Ni", energy_keV=1000), number_ions=1)
 
     seen = {}
     monkeypatch.setattr(
@@ -262,8 +262,8 @@ def test_trim_run_reads_results_from_relative_srim_directory(tmp_path, monkeypat
 
 
 def _quick_trim():
-    layer = Layer.from_formula("Ni", 8.9, 1000.0)
-    return TRIM(Target([layer]), Ion("Ni", energy=1.0e6), number_ions=1)
+    layer = Layer.from_formula("Ni", 8.9, thickness_nm=100)
+    return TRIM(Target([layer]), Ion("Ni", energy_keV=1000), number_ions=1)
 
 
 def test_trim_run_removes_stale_output_and_fails_if_none_written(tmp_path, monkeypatch):
@@ -312,8 +312,8 @@ def test_sr_run_removes_stale_output_and_fails_if_none_written(tmp_path, monkeyp
     sr_module.mkdir()
     (sr_module / "SR_OUTPUT.txt").write_text("old")
     monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: None)
-    layer = Layer.from_formula("Si", 2.33, 1000.0)
-    sr = SR(layer, Ion("He", energy=1.0e6))
+    layer = Layer.from_formula("Si", 2.33, thickness_nm=100)
+    sr = SR(layer, Ion("He", energy_keV=1000))
 
     with pytest.raises(SRIMRunError, match="SR_OUTPUT.txt"):
         sr.run(srim_directory=str(tmp_path))
@@ -326,7 +326,11 @@ def test_sr_run_removes_stale_output_and_fails_if_none_written(tmp_path, monkeyp
 )
 def test_sr_output_filename_must_be_plain(name):
     with pytest.raises(ValueError, match="output_filename"):
-        SR(Layer.from_formula("Si", 2.33, 1000.0), Ion("He", energy=1.0e6), output_filename=name)
+        SR(
+            Layer.from_formula("Si", 2.33, thickness_nm=100),
+            Ion("He", energy_keV=1000),
+            output_filename=name,
+        )
 
 
 NOISE = "pci id for fd 15: 10de:2882, driver (null)\n"

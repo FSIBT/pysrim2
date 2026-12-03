@@ -17,24 +17,24 @@ EVENT_FILES = ("EXYZ.txt", "BACKSCAT.txt", "TRANSMIT.txt", "SPUTTER.txt", "RANGE
 RUNS = {
     # He 50 keV into 200 nm Si, EXYZ written every 1000 eV
     "exyz": dict(
-        ion=Ion("He", energy=50e3),
-        layers=[Layer.from_formula("Si", density=2.33, width=2000.0)],
+        ion=Ion("He", energy_keV=50),
+        layers=[Layer.from_formula("Si", density=2.33, thickness_nm=200)],
         number_ions=10,
         calculation=1,
         settings=dict(exyz=1000),
     ),
     # H 15 keV into 100 nm Au: about a third of the ions are transmitted, some are backscattered
     "thin": dict(
-        ion=Ion("H", energy=15e3),
-        layers=[Layer.from_formula("Au", density=19.3, width=1000.0)],
+        ion=Ion("H", energy_keV=15),
+        layers=[Layer.from_formula("Au", density=19.3, thickness_nm=100)],
         number_ions=60,
         calculation=1,
         settings=dict(backscattered=1, transmit=1),
     ),
     # Ar 2 keV into Cu with full cascades: sputtered atoms
     "sputter": dict(
-        ion=Ion("Ar", energy=2e3),
-        layers=[Layer.from_formula("Cu", density=8.92, width=500.0)],
+        ion=Ion("Ar", energy_keV=2),
+        layers=[Layer.from_formula("Cu", density=8.92, thickness_nm=50)],
         number_ions=20,
         calculation=2,
         settings=dict(sputtered=1),

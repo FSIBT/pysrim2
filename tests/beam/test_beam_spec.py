@@ -59,9 +59,9 @@ def test_plain_spec_unchanged():
     from srim.spec import parse_trim_in
 
     specs = [RunSpec.from_yaml(EXAMPLE_RUN), RunSpec.from_dict(base())]
-    au = Layer.from_formula("Au", 19.3, 1000.0)
+    au = Layer.from_formula("Au", 19.3, thickness_nm=100)
     specs.append(
-        TRIM(Target([au]), Ion("B", energy=20e3), number_ions=200, angle_ions=7.0).to_spec()
+        TRIM(Target([au]), Ion("B", energy_keV=20), number_ions=200, angle_deg=7.0).to_spec()
     )
     for path in sorted(TEST_FILES.glob("*/TRIM.IN")):
         specs.append(parse_trim_in(path))

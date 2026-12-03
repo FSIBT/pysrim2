@@ -16,6 +16,7 @@ import warnings
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from ._deprecation import warn_renamed
 from ._lock import FileLock
 from .beam.exact import (
     TRIM_DAT_MARKER,
@@ -54,15 +55,12 @@ from .spec import (
     ALWAYS_SETTINGS,
     SCHEMA_VERSION,
     SETTINGS_SCHEMA,
-    A_to_nm,
     ElementSpec,
     IonSpec,
     LayerSpec,
     RunSpec,
     SpecError,
     eV_to_keV,
-    keV_to_eV,
-    nm_to_A,
 )
 
 
@@ -228,8 +226,8 @@ class TRIMSettings:
        mispell collisions. Default (0) False
     exyz : int
        increment in eV to use for ``EXYZ.txt`` file. Default (0)
-    angle_ions : :obj:`float`, optional
-       angle of incidence of the ion with respect to the target
+    angle_deg : :obj:`float`, optional
+       (``angle_ions`` is a deprecated alias) angle of incidence of the ion with respect to the target
        surface. Default (0) perpendicular to the target surface along
        x-axis. Values 0 - 89.9.
     bragg_correction : :obj:`float`, optional
@@ -246,8 +244,19 @@ class TRIMSettings:
         kwargs in :class:`srim.srim.TRIM`
     """
 
+    _KEYWORDS = frozenset(
+        "description reminders autosave plot_mode plot_xmin plot_xmax ranges backscattered "
+        "transmit sputtered collisions exyz angle_deg bragg_correction random_seed version".split()
+    )
+
     def __init__(self, **kwargs):
         """Initialize settings for a TRIM running"""
+        if "angle_ions" in kwargs:
+            warn_renamed("TRIMSettings(angle_ions=...)", "angle_deg=", stacklevel=4)
+            if "angle_deg" in kwargs:
+                raise TypeError("TRIMSettings() takes angle_deg or angle_ions, not both")
+            kwargs["angle_deg"] = kwargs.pop("angle_ions")
+        _check_keywords(kwargs, self._KEYWORDS | {"angle_ions"})
         self._settings = {
             "description": check_input(str, is_quoteless, kwargs.get("description", "pysrim run")),
             "reminders": check_input(int, is_zero_or_one, kwargs.get("reminders", 0)),
@@ -261,7 +270,7 @@ class TRIMSettings:
             "sputtered": check_input(int, is_zero_or_one, kwargs.get("sputtered", 0)),
             "collisions": check_input(int, is_zero_to_two, kwargs.get("collisions", 0)),
             "exyz": check_input(int, is_positive, kwargs.get("exyz", 0)),
-            "angle_ions": check_input(float, is_srim_degrees, kwargs.get("angle_ions", 0.0)),
+            "angle_deg": check_input(float, is_srim_degrees, kwargs.get("angle_deg", 0.0)),
             "bragg_correction": float(
                 kwargs.get("bragg_correction", 1.0)
             ),  # TODO: Not sure what correct values are
@@ -275,7 +284,10 @@ class TRIMSettings:
             raise ValueError("xmin must be <= xmax")
 
     def __getattr__(self, attr):
-        return self._settings[attr]
+        try:
+            return self._settings[attr]
+        except KeyError:
+            raise AttributeError(attr) from None
 
 
 TRIM_OUTPUT_FILES = (
@@ -576,7 +588,7 @@ class TRIM:
         """The ion energy written to TRIM.IN (keV)."""
         if self._energy_keV_in is not None:
             return self._energy_keV_in
-        return self.ion.energy / 1000.0
+        return self.ion.energy_keV
 
     def _write_input_files(self, directory="."):
         """Write necissary TRIM input files for calculation into ``directory``"""
@@ -623,9 +635,9 @@ class TRIM:
                     )
                 )
             layers.append(
-                LayerSpec(layer.name, A_to_nm(layer.width), layer.density, layer.phase, elements)
+                LayerSpec(layer.name, layer.thickness_nm, layer.density, layer.phase, elements)
             )
-        ion = IonSpec(self.ion.symbol, self.ion.mass, eV_to_keV(self.ion.energy), st.angle_ions)
+        ion = IonSpec(self.ion.symbol, self.ion.mass, self.ion.energy_keV, st.angle_deg)
         return RunSpec(
             SCHEMA_VERSION,
             ion,
@@ -661,22 +673,22 @@ class TRIM:
             layer = Layer(
                 elements,
                 layer_spec.density_g_cm3,
-                nm_to_A(layer_spec.thickness_nm),
-                layer_spec.phase,
-                layer_spec.name,
+                thickness_nm=layer_spec.thickness_nm,
+                phase=layer_spec.phase,
+                name=layer_spec.name,
             )
             # Layer normalizes the stoichiometry; keep exactly what the spec says so the
             # TRIM.IN text does not change by a rounding step.
             for element, e in zip(layer.elements, layer_spec.elements, strict=True):
                 layer.elements[element]["stoich"] = e.stoich
             layers.append(layer)
-        ion = Ion(spec.ion.symbol, keV_to_eV(spec.ion.energy_keV), spec.ion.mass_amu)
+        ion = Ion(spec.ion.symbol, energy_keV=spec.ion.energy_keV, mass_amu=spec.ion.mass_amu)
         return cls(
             Target(layers),
             ion,
             calculation=spec.calculation,
             number_ions=spec.number_ions,
-            angle_ions=spec.ion.angle_deg,
+            angle_deg=spec.ion.angle_deg,
             random_seed=spec.seed,
             **spec.settings,
         )
@@ -716,20 +728,20 @@ class TRIM:
             layer = Layer(
                 elements,
                 layer_spec.density_g_cm3,
-                nm_to_A(layer_spec.thickness_nm),
-                layer_spec.phase,
-                layer_spec.name,
+                thickness_nm=layer_spec.thickness_nm,
+                phase=layer_spec.phase,
+                name=layer_spec.name,
             )
             for element, e in zip(layer.elements, layer_spec.elements, strict=True):
                 layer.elements[element]["stoich"] = e.stoich
             layers.append(layer)
-        ion = Ion(spec.ion.symbol, max_eV, spec.ion.mass_amu)
+        ion = Ion(spec.ion.symbol, energy_keV=eV_to_keV(max_eV), mass_amu=spec.ion.mass_amu)
         trim = cls(
             Target(layers),
             ion,
             calculation=4 if spec.calculation == 1 else 5,
             number_ions=len(ions),
-            angle_ions=float(angle),
+            angle_deg=float(angle),
             random_seed=spec.seed,
             **spec.settings,
         )
@@ -957,6 +969,16 @@ def _provenance(srim_directory, started, finished, seed):
     }
 
 
+def _check_keywords(given, valid):
+    """Raise TypeError naming every keyword of ``given`` that is not in ``valid``."""
+    unknown = sorted(k for k in given if k not in valid)
+    if unknown:
+        raise TypeError(
+            f"unknown keyword {', '.join(map(repr, unknown))}; "
+            f"valid keywords: {', '.join(sorted(valid))}"
+        )
+
+
 def _check_output_filename(name):
     """Return ``name`` if it is a plain file name (no directories), else raise ValueError."""
     if not isinstance(name, str) or name in ("", ".", "..") or os.path.basename(name) != name:
@@ -971,8 +993,9 @@ class SRSettings:
 
     Parameters
     ----------
-    energy_min : :obj:`float`, optional
-       lowest energy in [eV] to calculation range
+    energy_min_keV : :obj:`float`, optional
+       lowest energy in [keV] to calculation range (``energy_min``, in eV, is a
+       deprecated alias)
     output_type : :obj:`int`, optional
        specify units for output table
        (1) eV/Angstrom
@@ -996,16 +1019,27 @@ class SRSettings:
         kwargs in :class:`srim.srim.SR`
     """
 
+    _KEYWORDS = frozenset("energy_min_keV output_type output_filename correction".split())
+
     def __init__(self, **args):
+        if "energy_min" in args:
+            warn_renamed("SRSettings(energy_min=...) in eV", "energy_min_keV=", stacklevel=4)
+            if "energy_min_keV" in args:
+                raise TypeError("SRSettings() takes energy_min_keV or energy_min, not both")
+            args["energy_min_keV"] = eV_to_keV(args.pop("energy_min"))
+        _check_keywords(args, self._KEYWORDS | {"energy_min"})
         self._settings = {
-            "energy_min": check_input(float, is_positive, args.get("energy_min", 1.0e3)),
+            "energy_min_keV": check_input(float, is_positive, args.get("energy_min_keV", 1.0)),
             "output_type": check_input(int, is_one_to_eight, args.get("output_type", 1)),
             "output_filename": _check_output_filename(args.get("output_filename", "SR_OUTPUT.txt")),
             "correction": check_input(float, is_positive, args.get("correction", 1.0)),
         }
 
     def __getattr__(self, attr):
-        return self._settings[attr]
+        try:
+            return self._settings[attr]
+        except KeyError:
+            raise AttributeError(attr) from None
 
 
 class SR:
@@ -1024,7 +1058,7 @@ class SR:
 
     Notes
     -----
-    The table goes from ``energy_min`` to the ion energy, on SR's own energy grid. SR
+    The table goes from ``energy_min_keV`` to the ion energy, on SR's own energy grid. SR
     Module never finishes a table that ends below 33 keV, so for a lower ion energy
     SR is asked for a table up to 33 keV and :meth:`run` keeps the rows up to the ion
     energy (the rows do not depend on where the table ends). The table then ends at
@@ -1094,6 +1128,6 @@ class SR:
             lock_timeout,
             run_dir,
             lambda _value, where: SRResults(
-                where, self.settings.output_filename, max_energy=self.ion.energy / 1.0e3
+                where, self.settings.output_filename, max_energy=self.ion.energy_keV
             ),
         )

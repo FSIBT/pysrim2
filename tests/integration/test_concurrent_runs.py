@@ -22,8 +22,10 @@ ENERGIES_EV = (20e3, 60e3, 150e3, 400e3)
 
 
 def make_trim(energy):
-    target = Target([Layer.from_formula("Si", density=2.33, width=40000.0)])
-    return TRIM(target, Ion("B", energy=energy), number_ions=60, calculation=1, random_seed=4711)
+    target = Target([Layer.from_formula("Si", density=2.33, thickness_nm=4000)])
+    return TRIM(
+        target, Ion("B", energy_keV=energy / 1e3), number_ions=60, calculation=1, random_seed=4711
+    )
 
 
 def mean_depth(results):
@@ -47,8 +49,8 @@ def failing_worker(base):
     else:
         script = "import time; time.sleep(4); raise SystemExit(3)"
         srim_module._launch_command = lambda exe: [sys.executable, "-c", script]
-    target = Target([Layer.from_formula("Si", density=2.33, width=40000.0)])
-    big = TRIM(target, Ion("B", energy=100e3), number_ions=100000, calculation=1)
+    target = Target([Layer.from_formula("Si", density=2.33, thickness_nm=4000)])
+    big = TRIM(target, Ion("B", energy_keV=100), number_ions=100000, calculation=1)
     try:
         big.run(run_dir=rd)
     except Exception as exc:

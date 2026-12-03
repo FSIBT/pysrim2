@@ -36,23 +36,23 @@ def mean_depth_3d(directory):
 
 
 def test_ni_in_ni_quick_kp():
-    ion = Ion("Ni", energy=3.0e6)
-    layer = Layer.from_formula("Ni", density=8.9, width=30000.0)
+    ion = Ion("Ni", energy_keV=3000)
+    layer = Layer.from_formula("Ni", density=8.9, thickness_nm=3000)
     results = TRIM(Target([layer]), ion, number_ions=10, calculation=1, random_seed=12345).run()
     assert isinstance(results, Results)
     assert results.range.ions.sum() > 0
 
 
 def test_b_into_au_on_si():
-    ion = Ion("B", energy=20e3)
-    au = Layer.from_formula("Au", density=19.3, width=1000.0)
-    si = Layer.from_formula("Si", density=2.33, width=10000.0)
+    ion = Ion("B", energy_keV=20)
+    au = Layer.from_formula("Au", density=19.3, thickness_nm=100)
+    si = Layer.from_formula("Si", density=2.33, thickness_nm=1000)
     results = TRIM(
         Target([au, si]),
         ion,
         number_ions=200,
         calculation=1,
-        angle_ions=7.0,
+        angle_deg=7.0,
         ranges=1,
         random_seed=12345,
     ).run()
@@ -67,16 +67,16 @@ def test_b_into_au_on_si():
 def test_sr_table_below_33_kev_finishes():
     # SR Module alone never finishes a table that ends below 33 keV; SR.run asks for
     # 33 keV and cuts the table at the ion energy.
-    layer = Layer.from_formula("Si", density=2.33, width=10000.0)
-    results = SR(layer, Ion("B", energy=20e3)).run()
+    layer = Layer.from_formula("Si", density=2.33, thickness_nm=1000)
+    results = SR(layer, Ion("B", energy_keV=20)).run()
     assert results.data[0, -1] == 20.0
     assert results.data[0, 0] == pytest.approx(1.0, rel=1e-3)
     assert (results.data[1:4] > 0).all()
 
 
 def test_sr_table_for_he_in_si():
-    ion = Ion("He", energy=1.0e6)
-    layer = Layer.from_formula("Si", density=2.33, width=10000.0)
+    ion = Ion("He", energy_keV=1000)
+    layer = Layer.from_formula("Si", density=2.33, thickness_nm=1000)
     results = SR(layer, ion, output_type=5).run()
     assert isinstance(results, SRResults)
     assert results.data.shape[0] == 6
@@ -85,8 +85,8 @@ def test_sr_table_for_he_in_si():
 
 
 def test_run_in_directory_with_space(srim_copy):
-    ion = Ion("Ni", energy=3.0e6)
-    layer = Layer.from_formula("Ni", density=8.9, width=30000.0)
+    ion = Ion("Ni", energy_keV=3000)
+    layer = Layer.from_formula("Ni", density=8.9, thickness_nm=3000)
     results = TRIM(Target([layer]), ion, number_ions=5, calculation=1, random_seed=12345).run(
         srim_directory=str(srim_copy)
     )

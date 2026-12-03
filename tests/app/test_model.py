@@ -31,13 +31,13 @@ from srim.spec import RunSpec, SpecError
 
 def boron_trim():
     """The boron reference case of docs/first-simulation.md."""
-    gold = Layer.from_formula("Au", density=19.3, width=1000.0)  # 100 nm
-    silicon = Layer.from_formula("Si", density=2.33, width=10000.0)  # 1000 nm
+    gold = Layer.from_formula("Au", density=19.3, thickness_nm=100)  # 100 nm
+    silicon = Layer.from_formula("Si", density=2.33, thickness_nm=1000)  # 1000 nm
     return TRIM(
         Target([gold, silicon]),
-        Ion("B", energy=20e3),
+        Ion("B", energy_keV=20),
         number_ions=200,
-        angle_ions=7.0,
+        angle_deg=7.0,
         ranges=1,
         random_seed=12345,
     )

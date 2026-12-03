@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- `TRIM`, `SR`, `TRIMSettings` and `SRSettings` raise `TypeError` for an unknown keyword (listing the valid ones) instead of ignoring it; a misspelled `seed=` or `number_ion=` used to do nothing.
+
+### Deprecated
+
+- Units now live in the names. `Ion(energy)` in eV, `Ion.energy` and `Ion(mass=)` are deprecated for `energy_keV` and `mass_amu`; `Layer(width)` in Angstrom and `Layer.width` for `thickness_nm` (also in `Layer.from_formula`); `TRIMSettings(angle_ions)` for `angle_deg`; `SRSettings(energy_min)` in eV for `energy_min_keV`. Passing `phase`, `name` or the ion mass positionally is deprecated. All are removed in 1.0 and warn with `Pysrim2DeprecationWarning`. `TRIM.IN` and the SR input file are unchanged.
+
 ### Added
 
 - `srim` exports `TRIMSettings`, `SRSettings` and the exceptions (`SpecError`, `SRIMRunError`,

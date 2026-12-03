@@ -315,7 +315,11 @@ def test_spec_accepts_runspec_and_dict_and_rejects_others(cache, tmp_path):
     from srim import TRIM, Ion, Layer, Target
 
     results = cache("1")
-    trim = TRIM(Target([Layer.from_formula("Si", 2.33, 1000.0)]), Ion("Ni", 1e6), seed=3)
+    trim = TRIM(
+        Target([Layer.from_formula("Si", 2.33, thickness_nm=100)]),
+        Ion("Ni", energy_keV=1000),
+        random_seed=3,
+    )
     runspec = trim.to_spec()
     expected = json.loads(json.dumps(runspec.to_dict()))
     results.to_parquet(tmp_path / "p", spec=runspec, include=["ioniz"])

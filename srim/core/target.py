@@ -1,3 +1,6 @@
+from ..spec import nm_to_A
+
+
 class Target:
     """Target that Ion Impacts
 
@@ -23,7 +26,7 @@ class Target:
            'E_d': 20.0, # Displacement Energy [eV]
            'lattice': 0.0,
            'surface': 3.0
-    }, density=3.21, width=10000.0)])
+    }, density=3.21, thickness_nm=1000.0)])
     """
 
     def __init__(self, layers):
@@ -32,4 +35,4 @@ class Target:
     @property
     def width(self):
         """total width of target (sum of layers)"""
-        return sum(layer.width for layer in self.layers)
+        return sum(nm_to_A(layer.thickness_nm) for layer in self.layers)

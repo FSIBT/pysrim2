@@ -197,8 +197,8 @@ def test_missing_install_raises_with_the_path(tmp_path):
 
 
 def quick_trim():
-    layer = Layer.from_formula("Ni", 8.9, 1000.0)
-    return TRIM(Target([layer]), Ion("Ni", energy=1.0e6), number_ions=1, random_seed=7)
+    layer = Layer.from_formula("Ni", 8.9, thickness_nm=100)
+    return TRIM(Target([layer]), Ion("Ni", energy_keV=1000), number_ions=1, random_seed=7)
 
 
 def fake_srim_program(monkeypatch, seen=None):
@@ -279,8 +279,8 @@ def test_run_dir_can_be_reused(installed, tmp_path, monkeypatch):
 def test_sr_run_is_isolated_and_supports_output_dir(installed, tmp_path, monkeypatch):
     fake_srim_program(monkeypatch)
     before = snapshot(installed)
-    layer = Layer.from_formula("Si", 2.33, 1000.0)
-    sr = SR(layer, Ion("He", energy=1.0e6))
+    layer = Layer.from_formula("Si", 2.33, thickness_nm=100)
+    sr = SR(layer, Ion("He", energy_keV=1000))
     results = sr.run(work_dir=tmp_path / "work")
     assert snapshot(installed) == before
     assert results.ion
@@ -521,8 +521,8 @@ def test_threads_run_concurrently_without_changing_the_working_directory(
     monkeypatch.setattr(subprocess, "check_call", fake)
     monkeypatch.chdir(tmp_path)
     start = os.getcwd()
-    layer = Layer.from_formula("Ni", 8.9, 1000.0)
-    runs = [TRIM(Target([layer]), Ion("Ni", energy=e), number_ions=1) for e in (1.0e6, 2.5e6)]
+    layer = Layer.from_formula("Ni", 8.9, thickness_nm=100)
+    runs = [TRIM(Target([layer]), Ion("Ni", energy_keV=e), number_ions=1) for e in (1000, 2500)]
     with cf.ThreadPoolExecutor(2) as pool:
         results = list(pool.map(lambda t: t.run(work_dir=tmp_path / "work"), runs))
     assert os.getcwd() == start
@@ -532,7 +532,7 @@ def test_threads_run_concurrently_without_changing_the_working_directory(
     assert len(inputs) == 2
     for run, result in zip(runs, results, strict=True):
         assert (Path(result.directory) / "TRIM.IN").read_bytes() in inputs
-        assert str(run.ion.energy / 1000) in (Path(result.directory) / "TRIM.IN").read_text()
+        assert str(run.ion.energy_keV) in (Path(result.directory) / "TRIM.IN").read_text()
 
 
 def old(path, days):
@@ -846,7 +846,7 @@ def test_srim_is_started_with_an_absolute_path_inside_the_run_dir(installed, tmp
     ((cmd, cwd),) = commands
     assert os.path.isabs(cmd[-1]) and cmd[-1] == os.path.join(cwd, "TRIM.exe")
     assert Path(cwd) == Path(results.directory)
-    sr = SR(Layer.from_formula("Si", 2.33, 1000.0), Ion("He", energy=1.0e6))
+    sr = SR(Layer.from_formula("Si", 2.33, thickness_nm=100), Ion("He", energy_keV=1000))
     sr.run(work_dir=tmp_path / "work")
     cmd, cwd = commands[-1]
     assert os.path.isabs(cmd[-1]) and cmd[-1].endswith("SRModule.exe") and cwd in cmd[-1]

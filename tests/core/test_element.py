@@ -61,7 +61,7 @@ def test_mass_not_positive_raises(mass):
     with pytest.raises(ValueError, match="mass"):
         Element("He", mass)
     with pytest.raises(ValueError, match="mass"):
-        Ion("He", 1e6, mass=mass)
+        Ion("He", energy_keV=1000, mass_amu=mass)
 
 
 def test_eq_other_types_is_false():

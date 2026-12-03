@@ -35,7 +35,7 @@ def test_ioniz_init(directory):
 def test_read_ion_accepts_leading_decimal_energy():
     ion = SRIM_Output()._read_ion(b"Ion = H Energy = .5 keV")
     assert ion.symbol == "H"
-    assert ion.energy == 500.0
+    assert ion.energy_keV == 0.5
 
 
 @pytest.mark.parametrize("directory", [("1"), ("2"), ("3"), ("4")])
@@ -132,7 +132,7 @@ def test_read_ion_parses_energy_formats(energy, expected_ev):
     header = b"Ion = Ni   Energy = " + energy + b" keV"
     ion = SRIM_Output()._read_ion(header)
     assert ion.symbol == "Ni"
-    assert ion.energy == pytest.approx(expected_ev)
+    assert ion.energy_keV == pytest.approx(expected_ev / 1000)
 
 
 def test_to_float_accepts_comma_and_dot_decimals():
@@ -164,7 +164,7 @@ def test_comma_decimal_range_total_ions_and_ion():
     dot = Range(os.path.join(TESTDATA_DIRECTORY, "1"))
     comma = Range(os.path.join(TESTDATA_DIRECTORY, "comma"))
     assert comma.num_ions == dot.num_ions == 1000
-    assert comma.ion.energy == dot.ion.energy
+    assert comma.ion.energy_keV == dot.ion.energy_keV
 
 
 def test_comma_decimal_results_load():
