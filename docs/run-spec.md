@@ -278,7 +278,7 @@ agree statistically with one run, not point for point.
 See {doc}`cli`.
 
 ```shell
-pysrim2 run run.yaml [--set KEY=VALUE ...] [--output DIR]
+pysrim2 run run.yaml [--set KEY=VALUE]... [--output DIR]
 pysrim2 import TRIM.IN -o run.yaml
 ```
 
@@ -319,7 +319,7 @@ platforms it is not guaranteed. What CI observed for the reference case
 - Linux under wine and the container image gave bit-identical per-ion results.
   The container runs the same SRIM binary under wine.
 - Native Windows gave a different per-ion result, but the same summary: mean
-  depth 281.977 A and 147 stopped ions.
+  depth 28.1977 nm and 147 stopped ions.
 
 So the same machine, spec and seed give identical results, and results from
 other platforms should agree statistically (and for this case in the summary

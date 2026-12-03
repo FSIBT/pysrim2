@@ -32,11 +32,11 @@ SRIM itself is free for non-commercial use only (see {doc}`installation`).
 
 A calculation is built from three objects:
 
-- an **{class}`~srim.core.Ion`** has an element and an energy in eV, for example
-  `Ion("B", energy=20e3)` (20 keV);
-- a **{class}`~srim.core.Layer`** is a set of elements with a density in g/cm³ and a width
-  in Å (1 nm is 10 Å). Each element has a stoichiometry (`stoich`) and, optionally, a
-  displacement energy (`E_d`, eV);
+- an **{class}`~srim.core.Ion`** has an element and an energy in keV, for example
+  `Ion("B", energy_keV=20)`;
+- a **{class}`~srim.core.Layer`** is a set of elements with a density in g/cm³ and a thickness
+  in nm. Each element has a stoichiometry (`stoich`) and, optionally, a
+  displacement energy (`displacement_eV`);
 - a **{class}`~srim.core.Target`** is a list of layers, from the surface down.
 
 A layer can be written with its elements spelled out:
@@ -45,24 +45,24 @@ A layer can be written with its elements spelled out:
 from srim import Layer
 
 nickel = Layer(
-    {"Ni": {"stoich": 1.0, "E_d": 30.0, "lattice": 0.0, "surface": 3.0}},
+    {"Ni": {"stoich": 1.0, "displacement_eV": 30.0, "lattice_eV": 0.0, "surface_eV": 3.0}},
     density=8.9,  # g/cm^3
-    width=20000.0,  # Å, 2 µm
+    thickness_nm=2000,  # 2 µm
 )
 ```
 
 or, when the default binding energies are fine, from a chemical formula:
-`Layer.from_formula("Au", density=19.3, width=1000.0)`.
+`Layer.from_formula("Au", density=19.3, thickness_nm=100)`.
 
 ## The boron reference case
 
-Build the target: 100 nm of gold (1000 Å) on a silicon substrate.
+Build the target: 100 nm of gold on a silicon substrate.
 
 ```python
 from srim import Layer, Target
 
-gold = Layer.from_formula("Au", density=19.3, width=1000.0)  # 100 nm
-silicon = Layer.from_formula("Si", density=2.33, width=10000.0)  # substrate
+gold = Layer.from_formula("Au", density=19.3, thickness_nm=100)
+silicon = Layer.from_formula("Si", density=2.33, thickness_nm=1000)  # substrate
 target = Target([gold, silicon])
 ```
 
@@ -71,7 +71,7 @@ Build the ion: boron at 20 keV.
 ```python
 from srim import Ion
 
-ion = Ion("B", energy=20e3)  # eV
+ion = Ion("B", energy_keV=20)
 ```
 
 Set up the calculation with `TRIM` and run it. `ranges=1` writes the final position of
@@ -84,7 +84,7 @@ trim = TRIM(
     target,
     ion,
     number_ions=200,
-    angle_ions=7.0,  # degrees from the surface normal
+    angle_deg=7.0,  # degrees from the surface normal
     ranges=1,
     random_seed=12345,
 )
@@ -106,7 +106,7 @@ results.vacancy.df  # vacancies by depth, one column per element
 results.range.summary  # the statistics SRIM prints in RANGE.txt
 ```
 
-`results.range.summary` is a dictionary; its `mean_depth_A` is the projected range.
+`results.range.summary` is a dictionary; its `mean_depth_nm` is the projected range.
 
 The per-ion final positions are in `results.range3d.df`. From them,
 {func}`srim.analysis.implant_summary` computes the range and straggling:
@@ -115,11 +115,11 @@ The per-ion final positions are in `results.range3d.df`. From them,
 from srim.analysis import implant_summary
 
 depth = implant_summary(results.range3d.df)
-print(depth["mean_depth_A"])  # about 282 Å
-print(depth["lateral_straggle_A"])  # about 242 Å
+print(depth["mean_depth_nm"])  # about 28.2 nm
+print(depth["lateral_straggle_nm"])  # about 24.2 nm
 ```
 
-The mean depth is about 282 Å (28 nm) and the lateral straggling about 242 Å. These
+The mean depth is about 28.2 nm and the lateral straggling about 24.2 nm. These
 values come from SRIM with seed 12345; they are the reference for the agent example in
 {doc}`agents`.
 
@@ -135,9 +135,9 @@ vacancy = results.vacancy.df
 element_columns = [c for c in vacancy.columns if c.startswith("vacancies_")]
 
 fig, ax = plt.subplots()
-ax.plot(vacancy["depth_A"] / 10, vacancy[element_columns].sum(axis=1))
+ax.plot(vacancy["depth_nm"], vacancy[element_columns].sum(axis=1))
 ax.set_xlabel("depth (nm)")
-ax.set_ylabel("vacancies (1/Å/ion)")
+ax.set_ylabel("vacancies (1/nm/ion)")
 fig.savefig("vacancies.png")
 ```
 

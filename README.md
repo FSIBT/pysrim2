@@ -54,11 +54,16 @@ The boron reference case (200 ions, 20 keV, 7 degrees, 100 nm of gold on silicon
 from srim import TRIM, Ion, Layer, Target
 from srim.analysis import implant_summary
 
-target = Target([Layer.from_formula("Au", 19.3, 1000.0), Layer.from_formula("Si", 2.33, 10000)])
+target = Target(
+    [
+        Layer.from_formula("Au", density=19.3, thickness_nm=100),
+        Layer.from_formula("Si", density=2.33, thickness_nm=1000),
+    ]
+)
 results = TRIM(
-    target, Ion("B", energy=20e3), number_ions=200, angle_ions=7.0, ranges=1, random_seed=12345
+    target, Ion("B", energy_keV=20), number_ions=200, angle_deg=7.0, ranges=1, random_seed=12345
 ).run()
-print(implant_summary(results.range3d.df)["mean_depth_A"])  # about 282
+print(implant_summary(results.range3d.df)["mean_depth_nm"])  # about 28.2 nm
 ```
 
 Step by step, with the installation details, is in the
@@ -78,7 +83,7 @@ pysrim2 install skill
 Then give the agent a task, for example: *Simulate a 100 nm gold layer on a silicon wafer,
 implant 200 boron ions at 7 degrees and 20 keV, and give me a pandas DataFrame of
 implantation depth and xy straggle.* The agent writes and runs the script and reports a mean
-depth of about 282 Å.
+depth of about 28.2 nm.
 
 How the agent route works, with the example prompts, is in the
 [agent guide](https://pysrim2.readthedocs.io/en/latest/agents.html).
@@ -139,6 +144,11 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 The last command makes `git blame` skip the one-off formatting commit.
 See [AGENTS.md](https://github.com/FSIBT/pysrim2/blob/main/AGENTS.md) for commit conventions. Bug reports and pull
 requests are welcome at <https://github.com/FSIBT/pysrim2>.
+
+# Compatibility
+
+What is public and how it may change before and after 1.0 is on the
+[compatibility page](https://pysrim2.readthedocs.io/en/latest/compatibility.html).
 
 # Credits
 

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking
 
+- 0.15 renames many things before the 1.0 freeze; old names that can alias warn with `Pysrim2DeprecationWarning` and are removed in 1.0. See docs/compatibility.md.
 - `TRIM`, `SR`, `TRIMSettings` and `SRSettings` raise `TypeError` for an unknown keyword (listing the valid ones) instead of ignoring it; a misspelled `seed=` or `number_ion=` used to do nothing.
 - The spec dataclasses `RunSpec`, `IonSpec`, `LayerSpec`, `ElementSpec`, `Precision`, `PositionSpec` and `BeamOptions` are keyword-only. `RunSpec(version=)` is gone (`to_dict()` still writes `"version": 1` first). The private `_prefix` argument of `RunSpec.from_dict` and the `prefix=` of `Precision.from_dict` are gone, `RunSpec.from_dict(data, *, base_dir=None)` and `shape_from_dict(value, *, base_dir=None)` take `base_dir` by keyword, and `Shape.clip(low, high)` no longer takes a key. `MergedResults(folder)` opens a finished batched point folder, the same as `srim.beam.open_results`; the old constructor is now the private `MergedResults._from_batches`.
 - One name per thing in the results. The per-ion column `ion` is `ion_number` (the `range3d`, `exyz`, `backscat`, `transmit`, `sputter` and `collision` tables, the merged tables and `sampled_ions`). In every `.metadata`, `ion` is `ion_symbol` and `num_ions` is `n_ions`. `Results` attributes now equal the `to_dataframes` keys: `e2recoil` and `phonon`.
@@ -17,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Gaussian.mean` is the mean parameter (a read-only property, like `.sigma`), not a method: `Gaussian(...).mean()` now fails. Use `mean_value()` for the mean of the truncated distribution.
 - Public and private modules are explicit: every public module has an `__all__`. `srim.rundir`, `srim.mcp.limits` and the implementation of `srim.export` are private (`srim._rundir`, `srim.mcp._limits`, `srim._export`; no shim modules); `srim.export` keeps only `METADATA_KEY`. The `srim.cli` internals are private (its re-exports of installer names are gone). `srim.output` no longer exports `buffered_findall` and `SRIM_Output`; `srim.beam.__all__` drops `check_beam`, `fingerprint` and `GRID_POINTS` and adds `sample_ions`; `srim.notebook.__all__` is `load_run` and `LoadedRun`.
 - `srim.config` is removed. Use `srim.paths.srim_dir()`; `DEFAULT_SRIM_DIRECTORY` was fixed at import time and could disagree with the directory pysrim2 actually used.
-
 - One exit-code table for every command: 0 ok, 1 failed, 2 bad input or usage, 3 an admin step skipped, 130 interrupted. Changed: `install` with a skipped admin step exits 3 (was 2); `app` without its extra or on an unsupported Python exits 2 (was 1); `import` onto an existing file exits 2 (was 1); `scan clean` that refuses (a symbolic link, the working directory or a folder above it, the home folder) or finds a running scan exits 2 (was 1). `mcp` without its extra already exited 2.
 - `/tmp/srim` is no longer searched for SRIM: the directory is writable by every user. Set `PYSRIM2_SRIM_DIR=/tmp/srim` to keep using it; `pysrim2 doctor` reports an install found there.
 - The test-only `runner_from_env` and `SCAN_RUNNER_VAR` (`PYSRIM2_SCAN_RUNNER`) moved from `srim.cli` to the private `srim._testing_runner`.
@@ -28,7 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Deprecated
 
 - `--set a=1 b=2` (several values after one `--set`) of `run` and `scan run`/`prepare`: repeat `--set` for each value. It still works and prints a note on stderr.
-
 - `SRResults.data`, `.ion`, `.target` and `.units` are deprecated for `.df` and `.metadata`.
 - Units now live in the names. `Ion(energy)` in eV, `Ion.energy` and `Ion(mass=)` are deprecated for `energy_keV` and `mass_amu`; `Layer(width)` in Angstrom and `Layer.width` for `thickness_nm` (also in `Layer.from_formula`); `TRIMSettings(angle_ions)` for `angle_deg`; `SRSettings(energy_min)` in eV for `energy_min_keV`. Passing `phase`, `name` or the ion mass positionally is deprecated. All are removed in 1.0 and warn with `Pysrim2DeprecationWarning`. `TRIM.IN` and the SR input file are unchanged.
 - Element entries of `Material`/`Layer` use the `run.yaml` names: `displacement_eV`, `lattice_eV` and `surface_eV` replace `E_d`, `lattice` and `surface` (in the input mapping and when reading `layer.elements[el][...]`); the old keys and the list form `[stoich, E_d, lattice, surface]` warn with `Pysrim2DeprecationWarning` and are removed in 1.0.
@@ -40,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- docs/compatibility.md: what is public and how it may change.
+- Docs, examples, notebooks and the agent skill use the 0.15 names; `tests/test_docs_names.py` fails on an old one, and the CI docs build treats pysrim2's deprecation warnings as errors.
 - MCP: every tool has a typed result (`srim.mcp.types`), published as the tool's output schema, and `docs/agents.md` has the tool contract as a table (parameters, defaults, result keys); minor releases may add result keys, so agents must ignore keys they don't know. `docs/api/mcp.md` lists its members explicitly, with the `activity.jsonl` field table and the closed set of `answer` values.
 - run.yaml schema 1.2: `bounds` on a distribution. A file without bounds keeps its lowest version, and `spec_hash` and `cache_key` still hash `bounds` as `range`, so ids and cache keys are unchanged.
 - Every shape exposes its run.yaml parameters as read-only properties (`value`, `low`, `high`, `mode`, `mu`, `sigma`, `mean`, `edges`, `counts`, `file`, `ref`), and `Shape.mean_value()`.

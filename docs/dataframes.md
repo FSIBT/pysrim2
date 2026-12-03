@@ -4,9 +4,15 @@ Every SRIM output that pysrim2 reads has a `.df` attribute: a
 {class}`pandas.DataFrame` with snake_case column names and the unit as a suffix
 (`depth_nm`, `energy_keV`, `y_nm`, ...). Lengths are nm, ion energies keV and
 stopping and densities per nm (eV/nm); recoil energies stay in eV. SRIM writes
-Angstrom, and the parsers convert (divide lengths by 10). The older attributes
-(`.depth`, `.ions`, ...) keep working unchanged and stay in SRIM's own units
-(Angstrom).
+Angstrom, and the parsers convert (divide lengths by 10).
+
+```{important}
+The `.df` columns and the raw array properties are in different units. The array
+properties (`.depth`, `.ions`, `.energy`, `.y`, ...) keep SRIM's own units: Angstrom and eV.
+A length from `.df` is therefore 10 times smaller than the same length from the array
+(`results.ioniz.df["depth_nm"]` against `results.ioniz.depth`). Only `.df`, `.metadata`,
+the summaries and `iter_events` are in nm, keV and eV/nm.
+```
 
 ```python
 from srim.output import Results
@@ -274,12 +280,12 @@ dictionary (the same values and types) reading one chunk of rows at a time.
 
 SRIM does not document how it computes the lateral straggling. The definition
 above is inferred; on the reference case it agrees with the `RANGE.txt` header
-to within about 1 % (146.4, 241.8 and 154.9 A against SRIM's 145.9, 238.2 and
-154.4 A for the depth, lateral and radial straggling), so do not expect exact
+to within about 1 % (14.64, 24.18 and 15.49 nm against SRIM's 14.59, 23.82 and
+15.44 nm for the depth, lateral and radial straggling), so do not expect exact
 equality. The small differences also come from SRIM's 4-digit header and from
 ions missing in `RANGE_3D.txt`.
 
-Note that the root-mean-square radial distance (about 342 A for the reference
+Note that the root-mean-square radial distance (about 34.2 nm for the reference
 case) is a different quantity from SRIM's lateral or radial straggling.
 
 ## Stopping tables (`SRResults`)

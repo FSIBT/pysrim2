@@ -101,6 +101,9 @@ jobs:
         run: uv sync --frozen --group docs
 
       - name: Build the docs with warnings as errors
+        env:
+          # a doc that uses an old (deprecated) name fails the build
+          PYTHONWARNINGS: error::srim._deprecation.Pysrim2DeprecationWarning
         run: uv run --group docs sphinx-build -W -b html docs _build/html
 
   srim-linux:

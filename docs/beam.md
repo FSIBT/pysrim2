@@ -43,9 +43,11 @@ from srim.analysis import implant_summary
 from srim.beam import Gaussian, run_beam, sampled_ions
 from srim.spec import RunSpec
 
-target = Target([Layer.from_formula("Si", density=2.33, width=10000.0)])  # 1000 nm
+target = Target([Layer.from_formula("Si", density=2.33, thickness_nm=1000)])
 data = (
-    TRIM(target, Ion("B", energy=20e3), number_ions=200, calculation=1, ranges=1, random_seed=12345)
+    TRIM(
+        target, Ion("B", energy_keV=20), number_ions=200, calculation=1, ranges=1, random_seed=12345
+    )
     .to_spec()
     .to_dict()
 )
@@ -54,7 +56,7 @@ spec = RunSpec.from_dict(data)
 
 if __name__ == "__main__":  # required for binned beams (worker processes import this file)
     with run_beam(spec, output_dir="beam-exact") as results:
-        print(implant_summary(results.range3d.df)["mean_depth_A"])
+        print(implant_summary(results.range3d.df)["mean_depth_nm"])
         print(sampled_ions(results)[["ion_number", "energy_keV", "depth_nm"]].head())
 ```
 

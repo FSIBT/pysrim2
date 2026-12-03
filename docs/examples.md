@@ -12,7 +12,7 @@ boron script is the reference case of the [agent route](agents.md) too.
 
 | Script | What it does |
 |---|---|
-| [`boron_in_gold_on_silicon.py`](https://github.com/FSIBT/pysrim2/blob/main/examples/scripts/boron_in_gold_on_silicon.py) `[ions]` | The reference case: 20 keV boron at 7 degrees into 100 nm Au on Si. Prints the mean depth (about 282 Å for 200 ions, seed 12345), the straggling and the damage peak depth. |
+| [`boron_in_gold_on_silicon.py`](https://github.com/FSIBT/pysrim2/blob/main/examples/scripts/boron_in_gold_on_silicon.py) `[ions]` | The reference case: 20 keV boron at 7 degrees into 100 nm Au on Si. Prints the mean depth (about 28.2 nm for 200 ions, seed 12345), the straggling and the damage peak depth. |
 | [`multilayer_damage.py`](https://github.com/FSIBT/pysrim2/blob/main/examples/scripts/multilayer_damage.py) `[ions] [folder]` | A full-cascade run through a three-layer target (Au / Si / Al). Writes the vacancy profile to `vacancy_profile.csv`. |
 | [`stopping_table.py`](https://github.com/FSIBT/pysrim2/blob/main/examples/scripts/stopping_table.py) `[folder]` | SRIM's SR module: stopping power and range of He in Si from 10 keV to 1 MeV, as `stopping_table.csv`. Fast. |
 | [`run_yaml_example/`](https://github.com/FSIBT/pysrim2/tree/main/examples/scripts/run_yaml_example) | The boron case as a `run.yaml`, for `pysrim2 run run.yaml --set ion.energy_keV=30`. |

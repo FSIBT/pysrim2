@@ -377,8 +377,8 @@ missing.
 ## The result of the first prompt
 
 For the first prompt (200 ions, `random_seed=12345`) the mean implantation depth is
-about **282 angstrom**, and the lateral straggling (SRIM's definition) is about
-**242 angstrom**. The picture below is the depth of the ions from that run, with the
+about **28.2 nm**, and the lateral straggling (SRIM's definition) is about
+**24.2 nm**. The picture below is the depth of the ions from that run, with the
 Au/Si interface and the mean depth marked. The {ref}`gallery entry <gallery-agent_boron>`
 has the script that makes it.
 

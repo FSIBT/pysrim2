@@ -42,7 +42,7 @@ for a plot or a report.
   it, unless the folder already holds the same scan (then its recorded seed is kept). The
   same scan with the same seed gives the same numbers on the same platform.
 - **Extractors.** An extractor turns the outputs of one run into columns of the result
-  (for example `mean_depth_A`). See [Extractors](#extractors).
+  (for example `mean_depth_nm`). See [Extractors](#extractors).
 
 ## A first scan
 
@@ -58,10 +58,10 @@ from srim.ui import PlainProgress
 
 
 def main():
-    target = Target([Layer.from_formula("Si", density=2.33, width=10000.0)])  # 1000 nm
+    target = Target([Layer.from_formula("Si", density=2.33, thickness_nm=1000)])
     base = TRIM(
         target,
-        Ion("B", energy=20e3),  # eV
+        Ion("B", energy_keV=20),
         number_ions=50,
         calculation=1,  # quick Kinchin-Pease
         ranges=1,  # RANGE_3D.txt, needed by implant_summary
@@ -142,20 +142,20 @@ mapping, for example `{vacancy_at: {depth_nm: 50.0}}`.
 | Name | Columns | Unit | Needs in the run |
 |---|---|---|---|
 | `implant_summary` (default) | `n_ions_stopped` (count of stopped ions) | count | `ranges: 1` |
-| | `mean_depth_A` (projected range) | Angstrom | |
-| | `straggle_depth_A` (projected straggling, sample SD) | Angstrom | |
-| | `lateral_range_A` (mean of (\|y\|+\|z\|)/2) | Angstrom | |
-| | `lateral_straggle_A` (SD of the signed y and z values) | Angstrom | |
-| | `radial_range_A` (mean of r = sqrt(y²+z²)) | Angstrom | |
-| | `radial_straggle_A` (SD of r) | Angstrom | |
+| | `mean_depth_nm` (projected range) | nm | |
+| | `straggle_depth_nm` (projected straggling, sample SD) | nm | |
+| | `lateral_range_nm` (mean of (\|y\|+\|z\|)/2) | nm | |
+| | `lateral_straggle_nm` (SD of the signed y and z values) | nm | |
+| | `radial_range_nm` (mean of r = sqrt(y²+z²)) | nm | |
+| | `radial_straggle_nm` (SD of r) | nm | |
 | | `skewness`, `kurtosis` (of depth; kurtosis is 3 for a Gaussian) | dimensionless | |
-| `peak_vacancy_depth` | `peak_vacancy_depth_A`: centre of the bin with most vacancies (element columns) | Angstrom | nothing extra |
+| `peak_vacancy_depth` | `peak_vacancy_depth_nm`: centre of the bin with most vacancies (element columns) | nm | nothing extra |
 | `sputter_yield` | `sputter_yield_atoms_per_ion` (sputtered atoms per incident ion) | atoms/ion | `sputtered: 1`, `calculation: 2` |
 | `backscattered_fraction` | `backscattered_fraction` (atoms leaving backwards per incident ion) | per ion | `backscattered: 1` |
 | `transmitted_fraction` | `transmitted_fraction` (atoms leaving the back per incident ion) | per ion | `transmit: 1` |
 | `energy_to_recoils` | `energy_to_recoils_eV_per_ion` (energy given to recoils, summed over depth) | eV/ion | nothing extra |
-| `vacancy_at(depth_nm)` | `vacancies_per_A_per_ion_at_<depth>nm`: vacancies of the target elements at that depth | 1/(Angstrom ion) | nothing extra |
-| | `knock_ons_per_A_per_ion_at_<depth>nm`: primary knock-on atoms at that depth | 1/(Angstrom ion) | |
+| `vacancy_at(depth_nm)` | `vacancies_per_nm_per_ion_at_<depth>nm`: vacancies of the target elements at that depth | 1/(nm ion) | nothing extra |
+| | `knock_ons_per_nm_per_ion_at_<depth>nm`: primary knock-on atoms at that depth | 1/(nm ion) | |
 | `ions_in_layer(layer_index)` | `fraction_of_stopped_ions_in_layer_<i>` (0 = the surface layer) | fraction | `ranges: 1` |
 
 Notes on the table:
@@ -192,8 +192,8 @@ An extractor takes `(results, point)` and returns a dict. Use `results.range3d.d
 # my_extractors.py
 def deep_fraction(results, point=None):
     """Fraction of the stopped ions that are deeper than 50 nm."""
-    depth_a = results.range3d.df["depth_A"]  # Angstrom
-    return {"deep_fraction_50nm": float((depth_a > 500.0).mean())}
+    depth = results.range3d.df["depth_nm"]
+    return {"deep_fraction_50nm": float((depth > 50.0).mean())}
 ```
 
 Use it from Python by passing the function:
@@ -335,7 +335,7 @@ Exports and the plot:
 result.to_csv("out")  # out/scan.csv and out/metadata.yaml
 result.to_parquet("out/scan.parquet")  # needs pysrim2[parquet]
 result.to_hdf5("out/scan.h5")  # needs pysrim2[hdf5]
-ax = result.plot("ion.energy_keV", "mean_depth_A")  # needs pysrim2[plot]
+ax = result.plot("ion.energy_keV", "mean_depth_nm")  # needs pysrim2[plot]
 ```
 
 `plot(x, y, hue=True)` draws `y` against the parameter `x`, one series per value of the
@@ -566,7 +566,7 @@ close the view at once. The exit code is the scan's in every case (see
 The plot shows the extracted value `y` against the parameter `x`, with one series per value
 of a second parameter. The defaults are the first scanned parameter for `x`, the second for
 the series, and the first extracted value for `y`. Choose them with `--plot X,Y[,HUE]`:
-`--plot ion.energy_keV,mean_depth_A` or `--plot ion.energy_keV,mean_depth_A,` (no series).
+`--plot ion.energy_keV,mean_depth_nm` or `--plot ion.energy_keV,mean_depth_nm,` (no series).
 
 The views redraw in place, work over SSH and in tmux, and never hold up the workers.
 

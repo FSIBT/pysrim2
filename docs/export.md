@@ -36,7 +36,7 @@ Every table carries the same kind of record:
 | `pysrim2_version` | pysrim2 version that wrote the file |
 | `exported_utc` | export time, ISO 8601, UTC |
 | `table` | table name (`ioniz`, ...) |
-| `metadata` | the output's `.metadata` (`ion_symbol`, `energy_eV`, `n_ions`, `source`, ...) |
+| `metadata` | the output's `.metadata` (`ion_symbol`, `energy_keV`, `n_ions`, `source`, ...) |
 | `spec` | the run spec (as in {doc}`run-spec`), or `null` |
 
 `spec` defaults to `results.spec`, which `TRIM.run()` fills in; for `Results`
