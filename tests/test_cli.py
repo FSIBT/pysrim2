@@ -88,7 +88,7 @@ def test_rerun_prints_only_ok_lines(rec, capsys):
 
 
 def test_admin_step_skipped_without_yes(rec, capsys):
-    assert cli.main(["install", "wine", "srim"]) == 2
+    assert cli.main(["install", "wine", "srim"]) == 3
     out = capsys.readouterr().out
     assert "[skip] wine-packages: needs admin rights — rerun with --yes or run:" in out
     assert "    cmd two" in out
@@ -145,7 +145,7 @@ def test_doctor_all_ok(monkeypatch, tmp_path, capsys):
 
 
 @pytest.mark.parametrize(
-    ("answer", "code", "ran"), [("y", 0, ["wine-packages", "wine"]), ("n", 2, [])]
+    ("answer", "code", "ran"), [("y", 0, ["wine-packages", "wine"]), ("n", 3, [])]
 )
 def test_interactive_confirmation(rec, monkeypatch, capsys, answer, code, ran):
     monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
@@ -225,7 +225,7 @@ def test_comment_only_commands_are_not_offered(rec, monkeypatch, capsys):
         ),
     )
     _interactive(monkeypatch, lambda prompt="": pytest.fail("must not prompt"))
-    assert cli.main(["install", "srim", "--yes"]) == 2
+    assert cli.main(["install", "srim", "--yes"]) == 3
     out = capsys.readouterr().out
     assert "[skip] srim:" in out
     assert "https://example.org" in out
@@ -291,7 +291,7 @@ def test_image_waits_for_runtime_not_failed(rec, monkeypatch, capsys):
             requires=("runtime",),
         ),
     )
-    assert cli.main(["install", "runtime", "image"]) == 2
+    assert cli.main(["install", "runtime", "image"]) == 3
     out = capsys.readouterr().out
     assert "[skip] image: waiting for runtime" in out
     assert rec.ran == []
@@ -454,3 +454,49 @@ def test_doctor_native_route_on_windows_checks_vb5_only(monkeypatch, tmp_path):
 def test_doctor_unknown_route_is_an_error(monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         _route_checks(monkeypatch, tmp_path, "linux", "vm")
+
+
+def test_install_with_a_skipped_admin_step_exits_3(rec, capsys):
+    assert cli.main(["install", "wine"]) == 3
+    assert "[skip] wine-packages" in capsys.readouterr().out
+
+
+def test_mcp_without_its_extra_exits_2(monkeypatch, capsys):
+    monkeypatch.setattr(cli.mcp_pkg, "mcp_available", lambda: False)
+    assert cli.main(["mcp"]) == 2
+
+
+def test_app_without_its_extra_exits_2(monkeypatch, capsys):
+    monkeypatch.setattr(cli.app_install, "app_supported", lambda: True)
+    monkeypatch.setattr(cli.app_install, "app_available", lambda: False)
+    assert cli.main(["app"]) == 2
+    assert "pysrim2 install app" in capsys.readouterr().err
+
+
+def test_app_on_an_unsupported_python_exits_2(monkeypatch, capsys):
+    monkeypatch.setattr(cli.app_install, "app_supported", lambda: False)
+    assert cli.main(["app"]) == 2
+
+
+def test_doctor_says_that_tmp_srim_is_no_longer_used(monkeypatch, tmp_path, capsys):
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    (legacy / "TRIM.exe").write_text("x")
+    monkeypatch.setattr("srim.paths.LEGACY_SRIM_DIR", legacy)
+    monkeypatch.delenv("PYSRIM2_SRIM_DIR", raising=False)
+    monkeypatch.setenv("PYSRIM2_HOME", str(tmp_path / "data"))
+    monkeypatch.setattr(steps, "current_platform", lambda: "windows")
+    assert cli.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert (
+        f"SRIM in {legacy} is no longer used; set PYSRIM2_SRIM_DIR={legacy} to keep using it" in out
+    )
+
+
+def test_the_test_runner_lives_outside_the_cli():
+    from srim import _testing_runner
+
+    assert not hasattr(cli, "_runner_from_env")
+    assert not hasattr(cli, "SCAN_RUNNER_VAR")
+    assert callable(_testing_runner.runner_from_env)
+    assert _testing_runner.SCAN_RUNNER_VAR == "PYSRIM2_SCAN_RUNNER"

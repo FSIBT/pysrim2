@@ -10,7 +10,8 @@ from pathlib import Path
 
 __all__ = ["data_dir", "srim_dir", "wine_prefix"]
 
-# Location used by earlier pysrim releases. An install found here is still used.
+# Location used by earlier pysrim releases. It is world-writable, so it is no longer used;
+# only ``pysrim2 doctor`` looks at it, to tell the user how to keep using it.
 LEGACY_SRIM_DIR = Path("/tmp/srim")
 
 
@@ -43,8 +44,8 @@ def srim_dir():
     """Return the directory that contains ``TRIM.exe``.
 
     Checked in order: ``$PYSRIM2_SRIM_DIR``; ``data_dir()/srim`` if it holds
-    ``TRIM.exe``; the legacy ``/tmp/srim`` if it holds ``TRIM.exe``; otherwise
-    ``data_dir()/srim`` (where a new install would go).
+    ``TRIM.exe``; otherwise ``data_dir()/srim`` (where a new install would go).
+    ``/tmp/srim`` is not looked at: set ``$PYSRIM2_SRIM_DIR`` to use it.
     """
     override = _env_path("PYSRIM2_SRIM_DIR")
     if override:
@@ -52,8 +53,6 @@ def srim_dir():
     installed = data_dir() / "srim"
     if (installed / "TRIM.exe").is_file():
         return installed
-    if (LEGACY_SRIM_DIR / "TRIM.exe").is_file():
-        return LEGACY_SRIM_DIR
     return installed
 
 

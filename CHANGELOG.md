@@ -18,7 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Public and private modules are explicit: every public module has an `__all__`. `srim.rundir`, `srim.mcp.limits` and the implementation of `srim.export` are private (`srim._rundir`, `srim.mcp._limits`, `srim._export`; no shim modules); `srim.export` keeps only `METADATA_KEY`. The `srim.cli` internals are private (its re-exports of installer names are gone). `srim.output` no longer exports `buffered_findall` and `SRIM_Output`; `srim.beam.__all__` drops `check_beam`, `fingerprint` and `GRID_POINTS` and adds `sample_ions`; `srim.notebook.__all__` is `load_run` and `LoadedRun`.
 - `srim.config` is removed. Use `srim.paths.srim_dir()`; `DEFAULT_SRIM_DIRECTORY` was fixed at import time and could disagree with the directory pysrim2 actually used.
 
+- One exit-code table for every command: 0 ok, 1 failed, 2 bad input or usage, 3 an admin step skipped, 130 interrupted. Changed: `install` with a skipped admin step exits 3 (was 2); `app` without its extra or on an unsupported Python exits 2 (was 1); `import` onto an existing file exits 2 (was 1); `scan clean` that refuses (a symbolic link, the working directory or a folder above it, the home folder) or finds a running scan exits 2 (was 1). `mcp` without its extra already exited 2.
+- `/tmp/srim` is no longer searched for SRIM: the directory is writable by every user. Set `PYSRIM2_SRIM_DIR=/tmp/srim` to keep using it; `pysrim2 doctor` reports an install found there.
+- The test-only `runner_from_env` and `SCAN_RUNNER_VAR` (`PYSRIM2_SCAN_RUNNER`) moved from `srim.cli` to the private `srim._testing_runner`.
+
 ### Deprecated
+
+- `--set a=1 b=2` (several values after one `--set`) of `run` and `scan run`/`prepare`: repeat `--set` for each value. It still works and prints a note on stderr.
 
 - `SRResults.data`, `.ion`, `.target` and `.units` are deprecated for `.df` and `.metadata`.
 - Units now live in the names. `Ion(energy)` in eV, `Ion.energy` and `Ion(mass=)` are deprecated for `energy_keV` and `mass_amu`; `Layer(width)` in Angstrom and `Layer.width` for `thickness_nm` (also in `Layer.from_formula`); `TRIMSettings(angle_ions)` for `angle_deg`; `SRSettings(energy_min)` in eV for `energy_min_keV`. Passing `phase`, `name` or the ion mass positionally is deprecated. All are removed in 1.0 and warn with `Pysrim2DeprecationWarning`. `TRIM.IN` and the SR input file are unchanged.

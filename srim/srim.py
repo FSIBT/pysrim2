@@ -857,8 +857,7 @@ class TRIM:
             written into it) instead of in a private copy. Concurrent in-place runs on
             the same directory take turns (exclusive file lock). Default ``None``: run
             isolated, copying ``srim_dir()`` (resolved when this method is called:
-            ``$PYSRIM2_SRIM_DIR``, then pysrim2's data directory, then ``/tmp/srim``
-            if it holds an install).
+            ``$PYSRIM2_SRIM_DIR``, then pysrim2's data directory).
         write_spec : :obj:`bool`, optional
             write ``run.yaml`` next to the outputs (in the run directory, where the
             results are read from; :meth:`copy_output_files` copies it along with them).
@@ -1108,8 +1107,7 @@ class SR:
             run in place in this SRIM directory (``TRIM.exe`` should be located in
             it), the pre-0.9 behaviour, under an exclusive file lock. Default
             ``None``: run in a private copy of ``srim_dir()`` (resolved when this
-            method is called: ``$PYSRIM2_SRIM_DIR``, then pysrim2's data directory,
-            then ``/tmp/srim`` if it holds an install).
+            method is called: ``$PYSRIM2_SRIM_DIR``, then pysrim2's data directory).
         work_dir, output_dir, keep, lock_timeout, run_dir :
             see :meth:`TRIM.run`; ``output_dir`` receives the SR output file.
         """

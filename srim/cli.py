@@ -1,20 +1,20 @@
 """Command line interface: ``pysrim2 install``, ``app``, ``mcp``, ``doctor``, ``run``, ``run-job``,
 ``import``, ``clean`` and ``scan``.
 
-Exit codes of the ``scan`` commands (also in their help):
+Exit codes of every command (one table, also in docs/cli.md):
 
-- 0: every point done or cached (a point that reached ``max_ions`` prints a warning)
-- 1: some point failed or is missing
-- 2: bad input: an invalid spec, ``--set`` or scan folder, or nothing could start (no SRIM,
-  no container runtime)
+- 0: ok (for ``scan``: every point done or cached; a point that reached ``max_ions`` warns)
+- 1: failed (a run, a step or a point failed or is missing; ``doctor`` found a problem)
+- 2: bad input or usage: an invalid spec, ``--set``, file or scan folder, an output file that
+  exists, nothing could start (no SRIM, no container runtime), or ``mcp`` / ``app`` without
+  their extra
+- 3: an admin step of ``install`` was skipped (rerun with ``--yes`` or run its commands)
 - 130: stopped by Ctrl-C; the partial result is written
 
-``PYSRIM2_SCAN_RUNNER=module:function`` makes ``scan run`` use that function in place of SRIM.
-It is for the tests of the command line only.
+The test-only ``PYSRIM2_SCAN_RUNNER`` hook is in ``srim._testing_runner``.
 """
 
 import argparse
-import importlib
 import importlib.util
 import json
 import os
@@ -31,6 +31,8 @@ from pathlib import Path
 
 import srim
 from srim import mcp as mcp_pkg
+from srim import paths
+from srim._testing_runner import runner_from_env
 from srim.app.routes import ROUTES
 from srim.installer import app as app_install
 from srim.installer import container, skill
@@ -46,8 +48,7 @@ from srim.ui.web import WebView, port_problem
 
 EXIT_OK = 0
 EXIT_FAILED = 1
-EXIT_ADMIN_SKIPPED = 2
-EXIT_BAD_INPUT = 2  # run / import: invalid run.yaml, unreadable TRIM.IN or --set
+EXIT_BAD_INPUT = 2  # bad input or usage: invalid file, --set, existing output, missing extra
 EXIT_INTERRUPTED = 130
 
 
@@ -91,15 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         help="run specification (see docs/run-spec.md); may also follow --set",
     )
-    run.add_argument(
-        "--set",
-        dest="overrides",
-        nargs="+",
-        action="extend",
-        default=[],
-        metavar="KEY=VALUE",
-        help="change a value before running, e.g. ion.energy_keV=30 target.0.thickness_nm=50",
-    )
+    _add_set(run, "change a value before running, e.g. --set ion.energy_keV=30")
     run.add_argument(
         "--output",
         "-o",
@@ -340,7 +333,7 @@ def _install(args) -> int:
         confirm=_ask_admin,
         say=lambda line: print(line, flush=True),
     )
-    return outcome.exit_code
+    return outcome.exit_code  # 0, 1, 3 (admin step skipped) or 130
 
 
 # --- app --------------------------------------------------------------------
@@ -350,13 +343,13 @@ def _app(args) -> int:
     """Open the desktop app; the Qt code is imported only once the extra is known to be there."""
     if not app_install.app_supported():
         print(app_install.APP_PYTHON_NOTE, file=sys.stderr)
-        return EXIT_FAILED
+        return EXIT_BAD_INPUT
     if not app_install.app_available():
         print(
             "the desktop app is not installed (or incomplete); run: pysrim2 install app",
             file=sys.stderr,
         )
-        return EXIT_FAILED
+        return EXIT_BAD_INPUT
     from srim.app.main import main as app_main
 
     return app_main([])
@@ -376,7 +369,7 @@ def _mcp(args) -> int:
         return 0
     if not mcp_pkg.mcp_available():
         print(mcp_pkg.INSTALL_HINT, file=sys.stderr)
-        return 2  # the extra is missing: a usage problem, as for a bad argument
+        return EXIT_BAD_INPUT  # the extra is missing: a usage problem
     from srim.mcp import server
 
     return server.main()
@@ -385,13 +378,12 @@ def _mcp(args) -> int:
 # --- run / import -----------------------------------------------------------
 
 
-def _spec_path(value, overrides):
-    """The ``run.yaml`` / ``scan.yaml`` path and the ``--set`` items.
+def _guess_spec_path(value, overrides):
+    """The path and the ``--set`` items of the deprecated ``--set a=1 b=2 run.yaml`` form.
 
-    ``--set`` takes several values, so ``run --set a=1 run.yaml`` reads the path as a value.
-    The path is then the first item with no "=", or else the last item that is an existing
-    file or ends in .yaml/.yml (a folder name may hold "=": ``runs/x=1/run.yaml``). None
-    when neither is there.
+    The path is the first item with no "=", or else the last item that is an existing file or
+    ends in .yaml/.yml (a folder name may hold "=": ``runs/x=1/run.yaml``). None when neither
+    is there.
     """
     if value is not None:
         return value, overrides
@@ -403,6 +395,25 @@ def _spec_path(value, overrides):
         if Path(item).is_file() or item.endswith((".yaml", ".yml")):
             return item, overrides[:i] + overrides[i + 1 :]
     return None, overrides
+
+
+def _spec_path(value, occurrences):
+    """The ``run.yaml`` / ``scan.yaml`` path and the flat list of ``--set`` items.
+
+    ``occurrences`` is one list per ``--set``. With one value each, the path is the positional
+    argument. A ``--set`` with several values is the deprecated form: it may swallow the path,
+    which is guessed (:func:`_guess_spec_path`), and a note says to repeat ``--set``.
+    """
+    flat = [item for occurrence in occurrences for item in occurrence]
+    if all(len(occurrence) == 1 for occurrence in occurrences):
+        return value, flat
+    path, items = _guess_spec_path(value, flat)
+    if len(items) > len(occurrences):
+        print(
+            "pysrim2: --set with several values is deprecated; repeat --set for each",
+            file=sys.stderr,
+        )
+    return path, items
 
 
 def _run(args) -> int:
@@ -450,7 +461,7 @@ def _run_beam(path, spec, output) -> int:
     from srim.spec import SpecError
 
     try:
-        runner = _runner_from_env()
+        runner = runner_from_env()
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return EXIT_BAD_INPUT
@@ -490,7 +501,7 @@ def _import(args) -> int:
     target = Path(args.output or "run.yaml")
     if args.output is None and target.exists():
         print(f"{target} exists; choose another file with -o", file=sys.stderr)
-        return EXIT_FAILED
+        return EXIT_BAD_INPUT
     try:
         spec = parse_trim_in(args.trim_in)
         spec.to_yaml(
@@ -530,8 +541,6 @@ SCAN_EXIT_CODES = """exit codes:
   2    bad input: spec, --set or scan folder invalid, or nothing could start
   130  stopped by Ctrl-C; the partial result is written
 """
-#: the environment variable that replaces SRIM by a runner (``module:function``), tests only
-SCAN_RUNNER_VAR = "PYSRIM2_SCAN_RUNNER"
 GRAPHICAL_UIS = ("plot", "dashboard", "web")
 #: the views that run the Textual app (in a terminal)
 TERMINAL_VIEWS = ("plot", "dashboard")
@@ -542,15 +551,22 @@ _SHARD_NAME = re.compile(r"[0-9a-f]{2}")
 _KEY_NAME = re.compile(r"[0-9a-f]{64}")
 
 
-def _add_set(parser) -> None:
+def _add_set(
+    parser, help="change a value of the scan's base spec, e.g. --set ion.energy_keV=30"
+) -> None:
+    """Repeatable ``--set KEY=VALUE``.
+
+    ``nargs="+"`` is kept only so that the old ``--set a=1 b=2`` form still parses; the values
+    are then a list per occurrence (see :func:`_spec_path`).
+    """
     parser.add_argument(
         "--set",
         dest="overrides",
         nargs="+",
-        action="extend",
+        action="append",
         default=[],
         metavar="KEY=VALUE",
-        help="change a value of the scan's base spec, e.g. ion.energy_keV=30 number_ions=500",
+        help=f"{help}; repeat --set for each value",
     )
 
 
@@ -639,22 +655,6 @@ def _scan_folder_problem(folder: Path) -> str | None:
     if not [item for item in folder.iterdir() if item.name != LOCK_NAME]:
         return None  # empty, or holds only the lock of a scan that is starting
     return f"{folder} is not a scan folder (no scan.yaml) and is not empty; choose another folder"
-
-
-def _runner_from_env():
-    """The runner named by ``$PYSRIM2_SCAN_RUNNER`` (``module:function``), or None."""
-    ref = os.environ.get(SCAN_RUNNER_VAR)
-    if not ref:
-        return None
-    module_name, _, name = ref.partition(":")
-    if not module_name or not name:
-        raise ValueError(f"{SCAN_RUNNER_VAR} must look like module:function, got {ref!r}")
-    try:
-        runner = getattr(importlib.import_module(module_name), name)
-    except (ImportError, AttributeError) as exc:
-        raise ValueError(f"{SCAN_RUNNER_VAR}={ref}: {exc}") from None
-    print(f"pysrim2: using test runner {ref} ({SCAN_RUNNER_VAR})", file=sys.stderr)
-    return runner
 
 
 #: the packages of the [tui] extra that each graphical view needs, and their names for users
@@ -873,7 +873,7 @@ def _scan_run(args) -> int:
             cache=_cache_arg(args),
             retries=args.retries,
             image=args.image,
-            runner=_runner_from_env(),
+            runner=runner_from_env(),
         )
 
     # the server stops when the scan has ended (see WebView); SIGTERM stops the scan as in a
@@ -1020,7 +1020,7 @@ def _clear_cache(path: Path, dry_run: bool, scan_folder: Path | None = None) -> 
             lock.acquire()
         except TimeoutError:
             print(f"a scan is running in {scan_folder}; nothing removed", file=sys.stderr)
-            return EXIT_FAILED
+            return EXIT_BAD_INPUT
     try:
         removed = clear_cache(path)
     finally:
@@ -1051,7 +1051,7 @@ def _remove_scan_folder(folder: Path, dry_run: bool) -> int:
     refusal = _removal_refusal(folder)
     if refusal:
         print(f"{folder} {refusal}; nothing removed", file=sys.stderr)
-        return EXIT_FAILED
+        return EXIT_BAD_INPUT
     if not (folder / MARKER_NAME).is_file():
         print(
             f"{folder} is not a scan folder (no {MARKER_NAME} marker); nothing removed",
@@ -1067,7 +1067,7 @@ def _remove_scan_folder(folder: Path, dry_run: bool) -> int:
         lock.acquire()
     except TimeoutError:
         print(f"a scan is running in {folder}; nothing removed", file=sys.stderr)
-        return EXIT_FAILED
+        return EXIT_BAD_INPUT
     lock.release()  # the lock file is inside the folder: release it before the removal
     try:
         shutil.rmtree(folder)
@@ -1202,6 +1202,16 @@ def collect_checks(route: str | None = None) -> list[dict]:
         checks += [_check(n, True, _SKIP) for n in _SRIM_CHECKS]
     else:
         checks += _srim_checks(directory)
+        legacy = paths.LEGACY_SRIM_DIR
+        if not (directory / "TRIM.exe").is_file() and (legacy / "TRIM.exe").is_file():
+            checks.append(
+                _check(
+                    "legacy-srim-dir",
+                    False,
+                    f"SRIM in {legacy} is no longer used; "
+                    f"set PYSRIM2_SRIM_DIR={legacy} to keep using it",
+                )
+            )
     if system == "windows" and effective != "container":
         ready = vb5_ready(directory)
         checks.append(

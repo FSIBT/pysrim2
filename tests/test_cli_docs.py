@@ -80,3 +80,7 @@ def test_every_option_is_in_the_synopsis():
     top = synopsis.get((), "")
     missing += [opt for opt in _options(build_parser()) if opt not in top]
     assert not missing, f"docs/cli.md synopsis lacks the options: {missing}"
+
+
+def test_there_are_at_least_12_leaf_commands():
+    assert len(_leaf_commands()) >= 12

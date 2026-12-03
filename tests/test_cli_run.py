@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from srim import cli
+from srim._testing_runner import SCAN_RUNNER_VAR
 from srim.beam.exact import read_trim_dat
 from srim.scan.spec import spec_hash
 from srim.spec import RunSpec
@@ -152,7 +153,7 @@ def test_import_default_name_and_no_overwrite(tmp_path, monkeypatch, capsys):
     source = str(TEST_FILES / "1" / "TRIM.IN")
     assert cli.main(["import", source]) == 0
     assert (tmp_path / "run.yaml").is_file()
-    assert cli.main(["import", source]) == 1
+    assert cli.main(["import", source]) == 2
     assert "exists" in capsys.readouterr().err
     assert cli.main(["import", source, "-o", "run.yaml"]) == 0
 
@@ -195,10 +196,12 @@ def test_run_set_with_a_path_that_holds_an_equals_sign(srim_install, run_yaml, t
 @pytest.mark.parametrize(
     ("value", "overrides", "expected"),
     [
-        (None, ["ion.energy_keV=30", "run.yaml"], ("run.yaml", ["ion.energy_keV=30"])),
-        (None, ["a=1", "runs/x=1/run.yaml"], ("runs/x=1/run.yaml", ["a=1"])),
-        ("given.yaml", ["a=1"], ("given.yaml", ["a=1"])),
-        (None, ["a=1"], (None, ["a=1"])),
+        (None, [["ion.energy_keV=30", "run.yaml"]], ("run.yaml", ["ion.energy_keV=30"])),
+        (None, [["a=1", "runs/x=1/run.yaml"]], ("runs/x=1/run.yaml", ["a=1"])),
+        ("given.yaml", [["a=1"]], ("given.yaml", ["a=1"])),
+        ("given.yaml", [["a=1", "b=2"]], ("given.yaml", ["a=1", "b=2"])),
+        (None, [["a=1"]], (None, ["a=1"])),
+        (None, [["a=1"], ["b=2"]], (None, ["a=1", "b=2"])),
     ],
 )
 def test_spec_path_rules(value, overrides, expected):
@@ -244,7 +247,7 @@ def beam_yaml(tmp_path, *, beam=None, number_ions=200, name="beam.yaml"):
 def beam_runner(tmp_path, monkeypatch):
     (tmp_path / f"{BEAM_RUNNER_MODULE}.py").write_text(BEAM_RUNNER_SOURCE, encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv(cli.SCAN_RUNNER_VAR, BEAM_RUNNER_REF)
+    monkeypatch.setenv(SCAN_RUNNER_VAR, BEAM_RUNNER_REF)
     monkeypatch.delenv("PYSRIM2_CACHE", raising=False)
     return tmp_path
 
@@ -294,3 +297,33 @@ def test_beam_run_failure_exits_1(beam_runner, tmp_path, monkeypatch, capsys):
     path = beam_yaml(tmp_path, beam={"mode": "binned", "bins": {"energy_keV": 2}}, number_ions=10)
     assert cli.main(["run", str(path), "-o", str(tmp_path / "out")]) == 1
     assert "run failed: boom" in capsys.readouterr().err
+
+
+def test_set_repeats_one_value_per_flag(srim_install, run_yaml, tmp_path, capsys):
+    out = tmp_path / "out"
+    args = ["run", str(run_yaml), "--set", "ion.energy_keV=30", "--set", "number_ions=5"]
+    assert cli.main([*args, "-o", str(out)]) == 0
+    spec = RunSpec.from_yaml(out / "run.yaml")
+    assert (spec.ion.energy_keV, spec.number_ions) == (30.0, 5)
+    assert "deprecated" not in capsys.readouterr().err
+
+
+def test_set_with_several_values_still_works_but_says_deprecated(
+    srim_install, run_yaml, tmp_path, capsys
+):
+    out = tmp_path / "out"
+    code = cli.main(["run", str(run_yaml), "--set", "ion.energy_keV=30", "seed=9", "-o", str(out)])
+    assert code == 0
+    spec = RunSpec.from_yaml(out / "run.yaml")
+    assert (spec.ion.energy_keV, spec.seed) == (30.0, 9)
+    assert (
+        "pysrim2: --set with several values is deprecated; repeat --set for each"
+        in capsys.readouterr().err
+    )
+
+
+def test_set_before_the_path_with_one_value_has_no_note(srim_install, run_yaml, tmp_path, capsys):
+    out = tmp_path / "out"
+    assert cli.main(["run", "--set", "seed=9", str(run_yaml), "-o", str(out)]) == 0
+    assert RunSpec.from_yaml(out / "run.yaml").seed == 9
+    assert "deprecated" not in capsys.readouterr().err

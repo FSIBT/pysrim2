@@ -9,15 +9,15 @@ pysrim2 install [COMPONENT ...] [--dry-run] [--yes] [--agent claude|all] [--scop
 pysrim2 doctor [--json]
 pysrim2 app
 pysrim2 mcp [--print-config claude|codex|gemini|cursor|vscode|generic]
-pysrim2 run run.yaml [--set KEY=VALUE ...] [-o/--output DIR]
+pysrim2 run run.yaml [--set KEY=VALUE]... [-o/--output DIR]
 pysrim2 run-job DIR
 pysrim2 import TRIM.IN [-o/--output run.yaml]
 pysrim2 clean runs [--older-than DAYS] [--dry-run]
-pysrim2 scan run scan.yaml [--set KEY=VALUE ...] [--workers N] [--retries N]
+pysrim2 scan run scan.yaml [--set KEY=VALUE]... [--workers N] [--retries N]
                [--backend local|container] [--image REF]
                [--ui plot|dashboard|web|plain|json] [--no-wait] [--host HOST] [--port PORT]
                [--plot X,Y[,HUE]] [-o/--output DIR] [--cache DIR | --no-cache]
-pysrim2 scan prepare scan.yaml -o/--output DIR [--jobs N] [--set KEY=VALUE ...]
+pysrim2 scan prepare scan.yaml -o/--output DIR [--jobs N] [--set KEY=VALUE]...
 pysrim2 scan collect DIR [--cache DIR | --no-cache]
 pysrim2 scan clean [DIR] [--cache DIR] [--all] [--dry-run]
 ```
@@ -62,7 +62,7 @@ and is skipped (with its commands printed) otherwise.
 Opens the desktop app (see {doc}`app`): a window with a guided setup for the three routes
 (native, wine or container), a status bar that says what to do next, and a dark or light
 theme. It needs the `app` extra; without it the command prints
-`the desktop app is not installed (or incomplete); run: pysrim2 install app` and exits with 1. Install the
+`the desktop app is not installed (or incomplete); run: pysrim2 install app` and exits with 2. Install the
 extra with `pysrim2 install app`.
 
 ## `pysrim2 doctor`
@@ -94,13 +94,16 @@ provenance of the run (including the seed that was used) are copied to the
 `--output` directory (default `./srim-output-<UTC timestamp>`, e.g.
 `srim-output-20261104T101500Z`).
 
-`--set KEY=VALUE ...` changes values before the run (also several after one
-`--set`). Keys are dotted paths into the `spec:` section, list items are
-addressed by index, and values are converted by the schema:
+`--set KEY=VALUE` changes a value before the run; repeat it for each value. Keys are dotted
+paths into the `spec:` section, list items are addressed by index, and values are converted by
+the schema:
 
 ```shell
-pysrim2 run run.yaml --set ion.energy_keV=30 target.0.thickness_nm=50 number_ions=500 settings.ranges=1
+pysrim2 run run.yaml --set ion.energy_keV=30 --set target.0.thickness_nm=50 --set number_ions=500
 ```
+
+The older form with several values after one `--set` (`--set a=1 b=2`) still works, but prints
+`pysrim2: --set with several values is deprecated; repeat --set for each` on stderr.
 
 An invalid file or `--set` is reported with the dotted key at fault and
 nothing is run.
@@ -163,15 +166,14 @@ The server's relative paths are resolved from its working directory, which the c
 
 ## Exit codes
 
-For `run` and `import`: `0` ok, `1` SRIM failed or the output file exists, `2`
-the input is invalid (spec, `--set` value or `TRIM.IN`), `130` cancelled.
-For `scan` and `run-job` the codes are in {doc}`scans` (`run-job`: `0` all done, `1` some
-unit failed, `2` not a job folder).
-For `install` and `doctor`:
+One table for every command:
 
 | Code | Meaning |
 |---|---|
-| 0 | Everything succeeded (`doctor`: all checks ok) |
-| 1 | A step failed, or a `doctor` check failed |
-| 2 | `install` finished but skipped a step that needs admin rights (rerun with `--yes`, or run the printed commands) |
-| 130 | Cancelled with Ctrl-C (at the admin prompt or during a step) |
+| 0 | ok (`doctor`: all checks ok; `scan run`: every point done or cached) |
+| 1 | failed: a run, an install step or a scan point failed (or is missing), or a `doctor` check failed |
+| 2 | bad input or usage: an invalid file, `--set` value or scan folder, an output file that already exists (`import` without `-o`), nothing could start (no SRIM, no container runtime), or `app` / `mcp` without their extra |
+| 3 | `install` finished but skipped an admin step (rerun with `--yes`, or run the printed commands) |
+| 130 | cancelled with Ctrl-C (a partial scan result is written) |
+
+The details of each `scan` command and `run-job` are in {doc}`scans`.

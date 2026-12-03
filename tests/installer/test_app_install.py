@@ -82,7 +82,7 @@ def test_a_checkout_is_told_to_use_uv_sync(monkeypatch, capsys):
     monkeypatch.setattr(app_install, "app_available", lambda: False)
     ran = []
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: ran.append(a))
-    assert cli.main(["install", "app"]) == 2
+    assert cli.main(["install", "app"]) == 3
     assert "uv sync --extra app" in capsys.readouterr().out
     assert ran == []
 
@@ -119,14 +119,14 @@ def _no_wine():
 
 def test_pysrim2_app_without_the_extra_says_how_to_install(monkeypatch, capsys):
     monkeypatch.setattr(app_install, "app_available", lambda: False)
-    assert cli.main(["app"]) == 1
+    assert cli.main(["app"]) == 2
     assert "run: pysrim2 install app" in capsys.readouterr().err
 
 
 def test_pysrim2_app_with_an_incomplete_install_says_so(monkeypatch, capsys):
     monkeypatch.setattr(app_install, "app_supported", lambda: True)
     monkeypatch.setattr(app_install, "app_available", lambda: False)
-    assert cli.main(["app"]) == 1
+    assert cli.main(["app"]) == 2
     err = capsys.readouterr().err
     assert err.strip() == (
         "the desktop app is not installed (or incomplete); run: pysrim2 install app"
@@ -151,7 +151,7 @@ def test_install_app_on_python_3_15_says_why_and_installs_nothing(monkeypatch, c
 
 def test_pysrim2_app_on_python_3_15_says_why(monkeypatch, capsys):
     monkeypatch.setattr(app_install, "app_supported", lambda: False)
-    assert cli.main(["app"]) == 1
+    assert cli.main(["app"]) == 2
     assert "needs Python 3.14 or older" in capsys.readouterr().err
 
 

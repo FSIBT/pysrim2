@@ -96,10 +96,10 @@ def test_srim_dir_prefers_data_dir_with_install(home, monkeypatch, tmp_path):
     assert paths.srim_dir() == tmp_path / "data" / "srim"
 
 
-def test_srim_dir_uses_legacy_when_data_dir_empty(home, monkeypatch, tmp_path):
+def test_srim_dir_ignores_the_world_writable_legacy_dir(home, monkeypatch, tmp_path):
     monkeypatch.setenv("PYSRIM2_HOME", str(tmp_path / "data"))
     make_srim(paths.LEGACY_SRIM_DIR)
-    assert paths.srim_dir() == paths.LEGACY_SRIM_DIR
+    assert paths.srim_dir() == tmp_path / "data" / "srim"
 
 
 def test_srim_dir_default_when_nothing_installed(home, monkeypatch, tmp_path):
@@ -147,7 +147,7 @@ def test_wine_prefix_ignores_user_wineprefix_with_legacy_srim(home, monkeypatch,
     monkeypatch.setenv("PYSRIM2_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("WINEPREFIX", str(tmp_path / "users-own"))
     make_srim(paths.LEGACY_SRIM_DIR)
-    assert paths.srim_dir() == paths.LEGACY_SRIM_DIR
+    assert paths.srim_dir() == tmp_path / "data" / "srim"
     assert paths.wine_prefix() == tmp_path / "data" / "wine"
 
 
@@ -173,3 +173,18 @@ def test_run_resolves_srim_dir_at_call_time(cls, home, monkeypatch, tmp_path):
     with pytest.raises(FileNotFoundError) as excinfo:
         cls.run(object.__new__(cls))
     assert str(missing) in excinfo.value.filename
+
+
+def test_every_pysrim2_variable_in_the_source_is_in_the_docs_table():
+    import re
+
+    root = Path(__file__).resolve().parent.parent
+    token = re.compile(r"PYSRIM2_[A-Z0-9_]+")
+    used = set()
+    for path in (root / "srim").rglob("*"):
+        if path.suffix in (".py", ".md", ".yaml", ".txt"):
+            used |= set(token.findall(path.read_text(encoding="utf-8", errors="ignore")))
+    docs = (root / "docs" / "installation.rst").read_text(encoding="utf-8")
+    documented = set(token.findall(docs))
+    assert used - documented == set()
+    assert "test only" in docs.lower() or "test-only" in docs.lower()

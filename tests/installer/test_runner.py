@@ -39,7 +39,7 @@ def test_lines_go_to_say_and_the_outcome_lists_what_happened(rec):
     out = run_steps([rec.step("srim"), rec.step("pkgs", admin=True)], say=lines.append)
     assert out.installed == ["srim"]
     assert out.admin_skipped == [("pkgs", ["cmd one", "cmd two"])]
-    assert out.exit_code == 2
+    assert out.exit_code == 3
     assert rec.ran == ["srim"]
     assert "[skip] pkgs: needs admin rights — rerun with --yes or run:" in lines
     assert "    cmd one" in lines and "    cmd two" in lines
@@ -165,7 +165,7 @@ def test_comment_only_commands_are_listed_as_admin_skipped(rec):
     out = run_steps([rec.step("pkgs", cmds=("# install it yourself",))], say=lines.append)
     assert "[skip] pkgs: cannot be installed automatically here:" in lines
     assert out.admin_skipped == [("pkgs", ["# install it yourself"])]
-    assert out.exit_code == 2
+    assert out.exit_code == 3
 
 
 def test_srim_success_line_names_the_directory(rec, monkeypatch):
@@ -198,7 +198,7 @@ def test_progress_lines_go_to_say(rec):
     ("outcome", "code"),
     [
         (RunOutcome(), 0),
-        (RunOutcome(admin_skipped=[("p", [])]), 2),
+        (RunOutcome(admin_skipped=[("p", [])]), 3),
         (RunOutcome(failed="x"), 1),
         (RunOutcome(failed="x", admin_skipped=[("p", [])]), 1),
         (RunOutcome(interrupted=True, admin_skipped=[("p", [])]), 130),

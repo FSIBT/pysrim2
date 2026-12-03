@@ -189,13 +189,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     folder = Path(args.folder)
 
-    from srim.cli import _runner_from_env  # the test runner of PYSRIM2_SCAN_RUNNER, if set
+    from srim._testing_runner import runner_from_env  # PYSRIM2_SCAN_RUNNER, if set
     from srim.scan import run_scan
     from srim.scan.executor import ScanBusy
 
     try:
         scan = Scan.from_yaml(folder / "scan.yaml")
-        runner = _runner_from_env()
+        runner = runner_from_env()
     except Exception as exc:  # a scan that does not load is bad input, whatever the cause
         record_error(folder, str(exc))
         print(f"{folder}: {exc}", file=sys.stderr)

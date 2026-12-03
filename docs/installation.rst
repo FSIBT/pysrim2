@@ -110,18 +110,34 @@ Where things live
 
 pysrim2 keeps its files in one data directory: ``%LOCALAPPDATA%\pysrim2`` on
 Windows, ``~/Library/Application Support/pysrim2`` on macOS and
-``${XDG_DATA_HOME:-~/.local/share}/pysrim2`` elsewhere. These environment
-variables override the defaults:
+``${XDG_DATA_HOME:-~/.local/share}/pysrim2`` elsewhere. The environment variables
+below change the defaults.
 
-``PYSRIM2_HOME``
-   The data directory.
+.. list-table:: Environment variables
+   :header-rows: 1
+   :widths: 28 72
 
-``PYSRIM2_SRIM_DIR``
-   The directory holding ``TRIM.exe``. If unset, pysrim2 uses
-   ``<data directory>/srim``, then an existing ``/tmp/srim``.
-
-``PYSRIM2_WINEPREFIX``
-   The private wine prefix (default ``<data directory>/wine``).
+   * - Variable
+     - Meaning
+   * - ``PYSRIM2_HOME``
+     - The data directory.
+   * - ``PYSRIM2_SRIM_DIR``
+     - The directory holding ``TRIM.exe``. If unset, pysrim2 uses
+       ``<data directory>/srim``. The old ``/tmp/srim`` is not used any more (it is
+       writable by every user); set this variable to ``/tmp/srim`` to keep using it.
+   * - ``PYSRIM2_WINEPREFIX``
+     - The private wine prefix (default ``<data directory>/wine``).
+   * - ``PYSRIM2_CACHE``
+     - The result cache of every scan that does not name one.
+   * - ``PYSRIM2_IMAGE``
+     - The container image of the container back end.
+   * - ``PYSRIM2_IMAGE_PLATFORM``
+     - The platform of the container image, e.g. ``linux/amd64``.
+   * - ``PYSRIM2_RUN_RETENTION_DAYS``
+     - Days after which unused run directories are deleted (0 keeps them).
+   * - ``PYSRIM2_SCAN_RUNNER``
+     - Test only: ``module:function`` replaces SRIM in scans. Outside the compatibility
+       promise.
 
 ``TRIM().run()`` and ``SR().run()`` use this SRIM directory when you do not
 pass one. Runs happen in private copies of this directory; the installed directory is

@@ -76,4 +76,5 @@ Imports (`from srim import TRIM, Ion, Layer, Target`) are unchanged.
 
 Linux: pysrim2 always uses its own private wine prefix and never `~/.wine`.
 If you ran pysrim with SRIM in `/tmp/srim` and a working `~/.wine`, run
-`pysrim2 install wine` once; `/tmp/srim` is still found as the SRIM location.
+`pysrim2 install wine` once. `/tmp/srim` is no longer searched (it is writable by every user):
+set `PYSRIM2_SRIM_DIR=/tmp/srim` to keep using it; `pysrim2 doctor` says so.

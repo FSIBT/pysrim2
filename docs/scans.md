@@ -664,10 +664,10 @@ a scan that was stopped gives 130.
 holds a prepared scan); 1 the files could not be written.
 
 `pysrim2 scan collect`: see [Backends](#slurm-job-arrays). `pysrim2 scan clean`: 0 done or
-nothing to do; 1 refused (a symbolic link, the working directory or a folder above it, the
-home folder, a scan that is running in the folder, a removal that failed); 2 bad input
-(neither `DIR` nor `--cache`, or `--all` without `DIR`, a folder without the scan marker, not a
-cache).
+nothing to do; 1 a removal that failed; 2 bad input or refused (a symbolic link, the working
+directory or a folder above it, the home folder, a scan that is running in the folder, neither
+`DIR` nor `--cache`, or `--all` without `DIR`, a folder without the scan marker, not a cache).
+The table of all commands is in {doc}`cli`.
 
 ## Long runs over SSH: use tmux
 

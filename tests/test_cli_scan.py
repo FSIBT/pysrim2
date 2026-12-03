@@ -22,6 +22,7 @@ import pytest
 import srim.scan
 import srim.ui.web as web
 from srim import cli
+from srim._testing_runner import SCAN_RUNNER_VAR
 from srim.scan import Scan
 from srim.scan.backends import run_job
 from srim.spec import RunSpec
@@ -102,7 +103,7 @@ def work(tmp_path, monkeypatch):
     cache or failure left over from the developer's shell."""
     (tmp_path / f"{RUNNER_MODULE}.py").write_text(RUNNER_SOURCE, encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.setenv(cli.SCAN_RUNNER_VAR, RUNNER_REF)
+    monkeypatch.setenv(SCAN_RUNNER_VAR, RUNNER_REF)
     monkeypatch.delenv("PYSRIM2_CACHE", raising=False)
     monkeypatch.delenv("PYSRIM2_TEST_FAIL_ENERGY", raising=False)
     return tmp_path
@@ -436,7 +437,7 @@ def test_clean_all_refuses_a_symbolic_link_and_keeps_the_target(work, capsys):
     out = scan_folder(work)
     link = work / "link"
     link.symlink_to(out, target_is_directory=True)
-    assert cli.main(["scan", "clean", str(link), "--all"]) == 1
+    assert cli.main(["scan", "clean", str(link), "--all"]) == 2
     assert "is a symbolic link" in capsys.readouterr().err
     assert (out / "scan.yaml").exists()
 
@@ -446,10 +447,10 @@ def test_clean_all_refuses_the_working_directory_and_its_parents(work, monkeypat
     inner = out / "inner"
     inner.mkdir()
     monkeypatch.chdir(out)
-    assert cli.main(["scan", "clean", str(out), "--all"]) == 1
+    assert cli.main(["scan", "clean", str(out), "--all"]) == 2
     assert "holds the working directory" in capsys.readouterr().err
     monkeypatch.chdir(inner)  # the folder is above the working directory
-    assert cli.main(["scan", "clean", str(out), "--all"]) == 1
+    assert cli.main(["scan", "clean", str(out), "--all"]) == 2
     assert (out / "scan.yaml").exists()
 
 
@@ -460,7 +461,7 @@ def test_clean_all_refuses_the_home_folder(work, monkeypatch, capsys):
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))  # what Path.home() reads on Windows
     monkeypatch.chdir(work)
-    assert cli.main(["scan", "clean", str(home), "--all"]) == 1
+    assert cli.main(["scan", "clean", str(home), "--all"]) == 2
     assert "is the home folder" in capsys.readouterr().err
     assert home.exists()
 
@@ -482,9 +483,9 @@ def test_clean_is_refused_while_a_scan_holds_the_folder(work, capsys):
     out = scan_folder(work)
     held = scan_lock(out).acquire()
     try:
-        assert cli.main(["scan", "clean", str(out), "--all"]) == 1
+        assert cli.main(["scan", "clean", str(out), "--all"]) == 2
         assert "a scan is running" in capsys.readouterr().err
-        assert cli.main(["scan", "clean", str(out)]) == 1
+        assert cli.main(["scan", "clean", str(out)]) == 2
         assert cli.main(["scan", "clean", str(out), "--all", "--dry-run"]) == 0
     finally:
         held.release()
