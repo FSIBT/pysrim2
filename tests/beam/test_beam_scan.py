@@ -151,6 +151,21 @@ def specs_dir(tmp_path, monkeypatch):
     return directory
 
 
+def test_merged_results_opens_a_finished_batched_point_like_open_results(tmp_path, specs_dir):
+    from srim.scan import MergedResults
+
+    scan = Scan(beam_base(bins={"energy_keV": 5}), ions=1000, seed=BASE_SEED)
+    run_scan(scan, workers=2, runner=recording_runner, scan_dir=tmp_path / "scan", cache=False)
+    folder = point_folder(tmp_path / "scan", scan)
+    with open_results(folder) as expected, MergedResults(folder) as merged:
+        assert merged.n_ions == expected.n_ions == 1000
+        assert merged.seeds == expected.seeds
+        assert merged.spec == expected.spec
+        assert merged.beam_bins.equals(expected.beam_bins)
+        assert merged.range3d.df.equals(expected.range3d.df)
+        assert "batch" in merged.range3d.df.columns
+
+
 def test_binned_point_units(tmp_path, specs_dir):
     scan = Scan(beam_base(bins={"energy_keV": 5}), ions=1000, seed=BASE_SEED)
     scan_dir = tmp_path / "scan"

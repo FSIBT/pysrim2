@@ -340,40 +340,25 @@ class MergedResults:
     release the underlying results (and delete their run directories).
     """
 
-    def __init__(self, folder, spec):
-        """Open the batches stored in ``folder`` (one result folder per batch).
+    def __init__(self, folder):
+        """Open a finished batched point folder (``<scan folder>/points/<id>``).
 
-        ``folder`` holds one subfolder per batch, ``0``, ``1``, ... (read in numeric order),
-        each readable by :class:`srim.output.Results`. ``spec`` is the :class:`RunSpec` of
-        the whole run; its ``number_ions`` is shared out over the batches and its ``seed`` is
-        the base seed of the batch seeds (:func:`derive_seed`).
+        The folder holds ``run.yaml``, ``units.csv``, optionally ``beam_bins.csv`` and the
+        batches in ``batches/<unit>/``, exactly as :func:`srim.beam.open_results` reads them.
+
+        Raises
+        ------
+        ValueError
+            when ``folder`` is not a finished batched point (no ``units.csv`` or ``run.yaml``)
         """
         folder = Path(folder)
-        names = sorted(
-            (d.name for d in folder.iterdir() if d.is_dir()),
-            key=lambda n: (not n.isdigit(), int(n) if n.isdigit() else 0, n),
-        )
-        if not names:
-            raise ValueError(f"{folder} holds no batch folders")
-        from ..output import Results
-        from ..spec import RunSpec
-
-        if not isinstance(spec, RunSpec):
-            spec = RunSpec.from_dict(spec)
-        sizes = _shares(spec.number_ions, len(names))
-        parts = []
-        try:
-            for name in names:
-                parts.append(Results(str(folder / name)))
-        except BaseException:
-            for part in parts:
-                part.close()
-            raise
-        batches = [
-            BatchInfo(i, derive_seed(spec.seed, i), n, directory=str(folder / names[i]))
-            for i, n in enumerate(sizes)
-        ]
-        self._setup(parts, batches, spec.to_dict(), spec.seed, True, None, None)
+        missing = [n for n in (RUN_FILE, UNITS_FILE) if not (folder / n).is_file()]
+        if missing:
+            raise ValueError(
+                f"{folder} is not a finished batched point: no {' and no '.join(missing)}"
+            )
+        parts, infos, spec, bins = _read_point(folder, RUN_FILE, UNITS_FILE, BINS_FILE)
+        self._setup(parts, infos, spec.to_dict(), spec.seed, True, None, bins)
 
     @classmethod
     def _from_batches(
@@ -496,10 +481,58 @@ class MergedResults:
         return False
 
 
-def _shares(total, count):
-    """``total`` ions shared out over ``count`` batches, the first ones one ion larger."""
-    base, extra = divmod(int(total), count)
-    return [base + (1 if i < extra else 0) for i in range(count)]
+def _bin_columns(row, bins):
+    """The per-ion columns of a binned unit (None for a plain batch)."""
+    from ..spec import SpecError
+
+    if bins is None:
+        return None
+    if pd.isna(row.bin):
+        raise SpecError(f"unit {row.unit} of a binned point has no bin")
+    k = int(row.bin)
+    match = bins.loc[bins["bin"] == k]
+    if match.empty:
+        raise SpecError(f"bin {k} of unit {row.unit} is not in {BINS_FILE}")
+    return {
+        "beam_batch": int(row.beam_batch),
+        "bin": k,
+        "bin_energy_keV": float(match["energy_keV"].iloc[0]),
+        "bin_angle_deg": float(match["angle_deg"].iloc[0]),
+    }
+
+
+def _read_point(folder, run_name, units_name, bins_name):
+    """``(parts, infos, spec, bins)`` of a batched point folder (the one reader).
+
+    The units are read first, then the spec and the bins (the writer replaces them in the
+    order spec, bins, units): the spec and bins read are never older than the units.
+    """
+    from ..output import Results
+    from ..spec import RunSpec
+
+    units = pd.read_csv(folder / units_name)
+    spec = RunSpec.from_yaml(folder / run_name)
+    bins = pd.read_csv(folder / bins_name) if (folder / bins_name).is_file() else None
+    parts, infos = [], []
+    try:
+        for row in units.itertuples(index=False):
+            directory = folder / BATCHES_DIR / str(int(row.unit))
+            columns = _bin_columns(row, bins)
+            parts.append(Results(str(directory)))
+            infos.append(
+                BatchInfo(
+                    int(row.unit),
+                    int(row.seed),
+                    int(row.n_ions),
+                    directory=str(directory),
+                    columns=columns,
+                )
+            )
+    except BaseException:
+        for part in parts:
+            part.close()
+        raise
+    return parts, infos, spec, bins
 
 
 def _default_runner(spec):
@@ -565,8 +598,9 @@ def run_batches(
         batches are submitted to it and it is left running afterwards. A
         :class:`~concurrent.futures.ProcessPoolExecutor` needs a picklable ``runner`` (whose
         results have a ``directory`` that is copied) and, on macOS, Windows and Python 3.14
-        (spawn or forkserver), the calling script must be guarded by ``if __name__ == "__main__":``. When the first batch fails,
-        batches that have not started are cancelled; running ones finish.
+        (spawn or forkserver), the calling script must be guarded by
+        ``if __name__ == "__main__":``. When the first batch fails, batches that have not
+        started are cancelled; running ones finish.
     keep_per_ion : :obj:`bool`
         if False the per-ion tables (``range3d``, ``exyz`` ...) and ``collision`` are not
         provided by the result (``None``); the batch summaries are still computed.

@@ -19,19 +19,17 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..output import Results
 from ..scan.batches import (
-    BATCHES_DIR,
     BINS_FILE,
     BINS_LIVE_FILE,
     RUN_FILE,
     RUN_LIVE_FILE,
     UNITS_FILE,
     UNITS_LIVE_FILE,
-    BatchInfo,
     MergedResults,
+    _read_point,
 )
-from ..spec import RunSpec, SpecError
+from ..spec import RunSpec
 from .exact import read_trim_dat
 from .spec import MAX_TRIM_DAT_IONS
 
@@ -85,32 +83,7 @@ def open_results(point_dir, cleanup=None, live=False) -> MergedResults:
         if not (folder / name).is_file():
             what = "a live record" if live else "a finished batched point"
             raise FileNotFoundError(f"{folder} has no {name}: not {what}")
-    # the units are read first, then the spec and the bins (the writer replaces them in the
-    # order spec, bins, units): the spec and bins read are never older than the units
-    units = pd.read_csv(folder / units_name)
-    spec = RunSpec.from_yaml(folder / run_name)
-    bins = None
-    if (folder / bins_name).is_file():
-        bins = pd.read_csv(folder / bins_name)
-    parts, infos = [], []
-    try:
-        for row in units.itertuples(index=False):
-            directory = folder / BATCHES_DIR / str(int(row.unit))
-            columns = _bin_columns(row, bins)
-            parts.append(Results(str(directory)))
-            infos.append(
-                BatchInfo(
-                    int(row.unit),
-                    int(row.seed),
-                    int(row.n_ions),
-                    directory=str(directory),
-                    columns=columns,
-                )
-            )
-    except BaseException:
-        for part in parts:
-            part.close()
-        raise
+    parts, infos, spec, bins = _read_point(folder, run_name, units_name, bins_name)
     return MergedResults._from_batches(
         parts,
         infos,
@@ -119,24 +92,6 @@ def open_results(point_dir, cleanup=None, live=False) -> MergedResults:
         beam_bins=bins,
         tmpdir=cleanup,
     )
-
-
-def _bin_columns(row, bins):
-    """The per-ion columns of a binned unit (None for a plain batch)."""
-    if bins is None:
-        return None
-    if pd.isna(row.bin):
-        raise SpecError(f"unit {row.unit} of a binned point has no bin")
-    k = int(row.bin)
-    match = bins.loc[bins["bin"] == k]
-    if match.empty:
-        raise SpecError(f"bin {k} of unit {row.unit} is not in {BINS_FILE}")
-    return {
-        "beam_batch": int(row.beam_batch),
-        "bin": k,
-        "bin_energy_keV": float(match["energy_keV"].iloc[0]),
-        "bin_angle_deg": float(match["angle_deg"].iloc[0]),
-    }
 
 
 # --- running a beam ------------------------------------------------------------------------

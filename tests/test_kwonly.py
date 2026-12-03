@@ -151,16 +151,8 @@ def test_trim_run_write_spec_positional_warns():
         assert sr.parameters[name].kind is inspect.Parameter.KEYWORD_ONLY
 
 
-def test_merged_results_public_constructor_takes_folder_and_spec(tmp_path, boron_spec):
-    import shutil
-
-    for i in range(2):
-        shutil.copytree("test_files/1", tmp_path / str(i))
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        merged = MergedResults(tmp_path, boron_spec)
-    assert len(merged.batches) == 2
-    assert merged.spec["number_ions"] == boron_spec.number_ions
-    merged.close()
+def test_merged_results_constructor_takes_only_a_folder():
     with pytest.raises(TypeError):
         MergedResults([], [], spec=None)
+    with pytest.raises(ValueError, match="units.csv"):
+        MergedResults("test_files")
