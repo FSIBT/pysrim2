@@ -328,7 +328,6 @@ file, one row per ion. The values are read back from the file (7 significant dig
 | `angle_deg` | deg | angle of incidence, `arccos(cos_x)` |
 | `azimuth_deg` | deg | direction around the axis, in `[0, 360)` |
 | `y_nm`, `z_nm`, `depth_nm` | nm | start position |
-| `energy_eV`, `depth_A`, `y_A`, `z_A` | eV, A | the same values in SRIM's units, as written in `TRIM.DAT` |
 | `cos_x`, `cos_y`, `cos_z` | | direction cosines (`cos_x > 0`, into the target) |
 
 ## Exporting

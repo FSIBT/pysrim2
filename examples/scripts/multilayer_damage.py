@@ -6,7 +6,7 @@ only 20 ions; raise it for smooth profiles.
 
     python multilayer_damage.py [number_of_ions] [output_folder]
 
-The vacancy profile (vacancies per angstrom per ion by depth: ``results.vacancy.df``
+The vacancy profile (vacancies per nm per ion by depth: ``results.vacancy.df``
 plus a total) is written to
 ``<output_folder>/vacancy_profile.csv`` (default ``./output``), together with
 copies of the SRIM output files.
@@ -38,10 +38,10 @@ def run(number_ions: int = 20, outdir="output") -> pd.DataFrame:
         random_seed=12345,
     ).run()
 
-    # results.vacancy.df: depth_A, knock_ons_per_A_per_ion (vacancies made by the ion itself)
-    # and one vacancies_<element>_per_A_per_ion column per element, in SRIM's order.
+    # results.vacancy.df: depth_nm, knock_ons_per_nm_per_ion (vacancies made by the ion itself)
+    # and one vacancies_<element>_per_nm_per_ion column per element, in SRIM's order.
     profile = results.vacancy.df
-    vacancy_columns = [c for c in profile.columns if c != "depth_A"]
+    vacancy_columns = [c for c in profile.columns if c != "depth_nm"]
     profile["total"] = profile[vacancy_columns].sum(axis=1)
     profile.to_csv(outdir / "vacancy_profile.csv", index=False)
 
@@ -55,5 +55,5 @@ if __name__ == "__main__":
     out = sys.argv[2] if len(sys.argv) > 2 else "output"
     table = run(n, out)
     peak = table.loc[table["total"].idxmax()]
-    print(f"peak damage {peak['total']:.3g} vacancies/(angstrom ion) at {peak['depth_A']:.0f} A")
+    print(f"peak damage {peak['total']:.3g} vacancies/(nm ion) at {peak['depth_nm']:.1f} nm")
     print(f"wrote {Path(out) / 'vacancy_profile.csv'}")

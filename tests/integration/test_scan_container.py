@@ -82,7 +82,7 @@ def test_two_points_run_in_one_container_each(tmp_path, monkeypatch):
     )
     assert result.table["status"].tolist() == ["done", "done"], result.table["error"].tolist()
     assert result.table["n_ions"].tolist() == [10, 10]
-    assert result.table["mean_depth_A"].notna().all()
+    assert result.table["mean_depth_nm"].notna().all()
     for point in scan.points():
         point_dir = folder / "points" / point.id[:16]
         assert (point_dir / "RANGE_3D.txt").is_file()

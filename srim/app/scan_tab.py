@@ -61,16 +61,16 @@ PARAMETERS = {"vacancy_at": "depth_nm", "ions_in_layer": "layer_index"}
 TARGET_NAMES = {
     "implant_summary": (
         "n_ions_stopped",
-        "mean_depth_A",
-        "straggle_depth_A",
-        "lateral_range_A",
-        "lateral_straggle_A",
-        "radial_range_A",
-        "radial_straggle_A",
+        "mean_depth_nm",
+        "straggle_depth_nm",
+        "lateral_range_nm",
+        "lateral_straggle_nm",
+        "radial_range_nm",
+        "radial_straggle_nm",
         "skewness",
         "kurtosis",
     ),
-    "peak_vacancy_depth": ("peak_vacancy_depth_A",),
+    "peak_vacancy_depth": ("peak_vacancy_depth_nm",),
     "sputter_yield": ("sputter_yield_atoms_per_ion",),
     "backscattered_fraction": ("backscattered_fraction",),
     "transmitted_fraction": ("transmitted_fraction",),
@@ -171,7 +171,7 @@ def _target_names(extract: list) -> list[str]:
         if name in TARGET_NAMES:
             names.extend(TARGET_NAMES[name])
         if name == "vacancy_at" and _is_number(params.get("depth_nm")):
-            names.append(f"vacancies_per_A_per_ion_at_{float(params['depth_nm']):g}nm")
+            names.append(f"vacancies_per_nm_per_ion_at_{float(params['depth_nm']):g}nm")
         if name == "ions_in_layer" and _is_int(params.get("layer_index")):
             names.append(f"fraction_of_stopped_ions_in_layer_{params['layer_index']}")
     return list(dict.fromkeys(names))

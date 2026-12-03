@@ -67,9 +67,9 @@ def script(scan_obj, folder):
     for p in points[:DONE]:
         worker = p.index % WORKERS
         energy, angle = p.params["ion.energy_keV"], p.params["ion.angle_deg"]
-        depth = 33.0 * energy * math.cos(math.radians(angle))  # illustrative, Angstrom
+        depth = 3.3 * energy * math.cos(math.radians(angle))  # illustrative, nm
         events.append(PointStarted(p.index, p.id, worker, 1))
-        values = {"mean_depth_A": depth, "mean_depth_A_err": 0.03 * depth}
+        values = {"mean_depth_nm": depth, "mean_depth_nm_err": 0.03 * depth}
         events.append(PointFinished(p.index, p.id, values, 100, 12.0 + p.index))
         events.append(WorkerStats(worker, 8.0 + 0.5 * worker))
     for p, ions in zip(points[DONE : DONE + 2], (60, 35), strict=True):

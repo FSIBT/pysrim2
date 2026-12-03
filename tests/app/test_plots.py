@@ -22,6 +22,14 @@ FIXTURES = ROOT / "test_files"
 OUTPUTS = FIXTURES / "outputs-0.8"
 
 BY_KEY = {plot.key: plot for plot in CATALOGUE}
+#: the table behind each depth profile; its raw ``depth`` array stays in SRIM's Angstrom
+_RAW = {
+    "ionization": "ioniz",
+    "vacancies": "vacancy",
+    "phonons": "phonon",
+    "recoil_energy": "e2recoil",
+    "range_profile": "range",
+}
 
 RANGE3D_TEXT = "needs RANGE_3D.txt; enable 'Ranges (RANGE_3D.txt)' in Run settings"
 COLLISION_TEXT = (
@@ -121,7 +129,7 @@ def test_depth_profiles_are_drawable_on_full_cascades_with_depth_in_nm():
         assert missing_reason(BY_KEY[key], results) is None, key
         df = plot_data(BY_KEY[key], results)
         assert df.columns[0] == "depth_nm"
-        np.testing.assert_allclose(df["depth_nm"], df["depth_A"] / 10.0)
+        np.testing.assert_allclose(df["depth_nm"], getattr(results, _RAW[key]).depth / 10.0)
 
 
 def test_vacancies_are_summed_over_the_elements():
@@ -129,7 +137,7 @@ def test_vacancies_are_summed_over_the_elements():
     df = plot_data(BY_KEY["vacancies"], results)
     per_element = [c for c in results.vacancy.df.columns if c.startswith("vacancies_")]
     expected = results.vacancy.df[per_element].sum(axis=1).to_numpy()
-    np.testing.assert_allclose(df["vacancies_total_per_A_per_ion"], expected)
+    np.testing.assert_allclose(df["vacancies_total_per_nm_per_ion"], expected)
 
 
 def test_stopping_map_needs_range3d_when_the_run_wrote_none():
@@ -161,7 +169,7 @@ def test_stopping_map_data_is_in_nm_with_lateral_distance():
     df = plot_data(BY_KEY["stopping_map"], results)
     assert len(df) == results.range3d.n_ions
     np.testing.assert_allclose(df["depth_nm"], results.range3d.depth / 10.0)
-    np.testing.assert_allclose(df["lateral_nm"], np.hypot(df["y_A"], df["z_A"]) / 10.0)
+    np.testing.assert_allclose(df["lateral_nm"], np.hypot(df["y_nm"], df["z_nm"]))
     assert "capped" not in df.attrs
 
 
@@ -221,7 +229,7 @@ def test_event_plots_read_their_fixture(key, folder):
     assert missing_reason(BY_KEY[key], results) is None
     df = plot_data(BY_KEY[key], results)
     assert len(df) > 0
-    assert {"energy_eV", "atomic_number", "ion_number"} <= set(df.columns)
+    assert {"energy_keV", "atomic_number", "ion_number"} <= set(df.columns)
 
 
 @SIC_C_WARNING

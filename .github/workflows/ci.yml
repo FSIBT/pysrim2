@@ -195,14 +195,14 @@ jobs:
           {
             echo "## Reproducibility across platforms (informational)"
             echo
-            echo "| platform | digest | mean depth (A) | ions | identical to first? |"
+            echo "| platform | digest | mean depth (nm) | ions | identical to first? |"
             echo "|---|---|---|---|---|"
             first=""
             for f in digests/*/repro-digest.txt; do
               [ -f "$f" ] || continue
               label=$(sed -n 's/^label: //p' "$f")
               digest=$(sed -n 's/^digest: //p' "$f")
-              depth=$(sed -n 's/^mean_depth_A: //p' "$f")
+              depth=$(sed -n 's/^mean_depth_nm: //p' "$f")
               ions=$(sed -n 's/^n_ions: //p' "$f")
               [ -n "$first" ] || first="$digest"
               if [ "$digest" = "$first" ]; then same=yes; else same=no; fi

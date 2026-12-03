@@ -186,7 +186,7 @@ def _present(results, name: str) -> bool:
 
 def summary(folder: Path, point: int | None = None) -> list[dict]:
     """The implant summary (:func:`srim.analysis.implant_summary`) of the point's ions, as one
-    row: the mean depth and straggle, the lateral and radial ranges (Å), and ``capped`` (True
+    row: the mean depth and straggle, the lateral and radial ranges (nm), and ``capped`` (True
     when the per-ion output was read only up to the row cap). Needs RANGE_3D.txt."""
     opened = _open(folder, point)
     frame = _data(opened.results, _BY_KEY["stopping_map"])

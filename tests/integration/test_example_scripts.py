@@ -25,7 +25,7 @@ def test_stopping_table(tmp_path):
 
 def test_multilayer_damage(tmp_path):
     profile = load("multilayer_damage").run(2, tmp_path / "output")
-    assert {"depth_A", "total", "vacancies_Au_per_A_per_ion"} <= set(profile.columns)
+    assert {"depth_nm", "total", "vacancies_Au_per_nm_per_ion"} <= set(profile.columns)
     assert profile["total"].sum() > 0
     assert (tmp_path / "output" / "vacancy_profile.csv").is_file()
 
@@ -35,7 +35,7 @@ def test_angle_energy_scan(tmp_path):
     assert len(result.table) == 4
     assert set(result.table["status"]) == {"done"}
     assert (result.table["n_ions_stopped"] > 0).all()
-    assert (result.table["mean_depth_A"] > 0).all()
+    assert (result.table["mean_depth_nm"] > 0).all()
     assert (tmp_path / "scan" / "result" / "scan.csv").is_file()
 
 
@@ -43,12 +43,12 @@ def test_beam_energy_spread(tmp_path):
     table = load("beam_energy_spread").run(tmp_path / "output")
     assert list(table["mode"]) == ["exact", "binned"]
     assert (table["n_ions"] > 0.9 * 200).all()
-    assert (table["mean_depth_A"] > 0).all()
-    assert (table["straggle_depth_A"] > 0).all()
+    assert (table["mean_depth_nm"] > 0).all()
+    assert (table["straggle_depth_nm"] > 0).all()
     # a smoke test of the example: 200 ions are too few for a statistical comparison of the
     # two modes (test_beam_runs.py::test_exact_and_binned_agree does that). The loose bound only
     # catches a units or energy mistake, which would change the depth by a large factor.
-    exact, binned = table["mean_depth_A"]
+    exact, binned = table["mean_depth_nm"]
     assert 0.5 < binned / exact < 2.0
     assert (tmp_path / "output" / "beam_energy_spread.csv").is_file()
 

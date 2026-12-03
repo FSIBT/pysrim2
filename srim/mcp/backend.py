@@ -93,7 +93,7 @@ class Backend(Protocol):
         """``{"folder", "finished", "points"}`` of a run folder, read back (finished or not)."""
 
     def summary(self, folder: str | None, point: int | None = None) -> list[dict]:
-        """The implant summary of a point, as one row: mean depth and straggle (Å), the lateral
+        """The implant summary of a point, as one row: mean depth and straggle (nm), the lateral
         and radial ranges, and ``capped``. A scan needs ``point``. None for ``folder`` is the
         run of :meth:`run_status`. Raises :class:`BackendError`."""
 

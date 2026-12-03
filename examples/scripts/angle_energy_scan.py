@@ -60,9 +60,9 @@ if __name__ == "__main__":  # the guard is needed: worker processes import this 
         "ion.angle_deg",
         "status",
         "n_ions_stopped",
-        "mean_depth_A",
-        "straggle_depth_A",
-        "lateral_straggle_A",
+        "mean_depth_nm",
+        "straggle_depth_nm",
+        "lateral_straggle_nm",
     ]
     print(result.table[columns].to_string(index=False))
     print(f"wrote {folder}/result/scan.csv")

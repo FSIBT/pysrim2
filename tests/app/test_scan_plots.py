@@ -211,9 +211,8 @@ def test_draw_overlay_draws_one_curve_per_point_with_its_style():
         frames[index] = pd.DataFrame(
             {
                 "depth_nm": depth,
-                "depth_A": depth * 10.0,
-                "ions_eV_per_A_per_ion": depth + index,
-                "recoils_eV_per_A_per_ion": depth,
+                "ions_eV_per_nm_per_ion": depth + index,
+                "recoils_eV_per_nm_per_ion": depth,
             }
         )
     styles = {0: Style("#111111", "-", "o"), 1: Style("#222222", "--", "s")}
@@ -224,11 +223,11 @@ def test_draw_overlay_draws_one_curve_per_point_with_its_style():
     assert len(ax.lines) == 2
     assert ax.lines[1].get_linestyle() == "--"
     # ionization is ions + recoils: point 1 is (depth + 1) + depth
-    expected = frames[1]["ions_eV_per_A_per_ion"] + frames[1]["recoils_eV_per_A_per_ion"]
+    expected = frames[1]["ions_eV_per_nm_per_ion"] + frames[1]["recoils_eV_per_nm_per_ion"]
     np.testing.assert_allclose(ax.lines[1].get_ydata(), expected.to_numpy())
     assert [t.get_text() for t in ax.get_legend().get_texts()] == ["energy=10", "energy=20"]
     assert ax.get_title() == plot.title
-    assert ax.get_ylabel() == "ions + recoils (eV/Å/ion)"
+    assert ax.get_ylabel() == "ions + recoils (eV/nm/ion)"
 
 
 FIXTURE = Path(__file__).resolve().parents[2] / "test_files" / "2"
@@ -245,7 +244,7 @@ def test_every_depth_profile_has_an_overlay_quantity():
     "key, column",
     [
         ("range_profile", "ions_atoms_per_cm3_per_atoms_per_cm2"),
-        ("recoil_energy", "ions_eV_per_A_per_ion"),
+        ("recoil_energy", "ions_eV_per_nm_per_ion"),
     ],
 )
 def test_range_and_energy_to_recoils_overlays_draw_their_ions_column(key, column):
@@ -262,13 +261,13 @@ def test_ionization_overlay_is_ions_plus_recoils_on_the_fixture():
     fig = Figure()
     ax = fig.add_subplot()
     draw_overlay(BY_KEY["ionization"], {0: frame}, {0: Style("#000000", "-", "o")}, {}, ax)
-    total = frame["ions_eV_per_A_per_ion"] + frame["recoils_eV_per_A_per_ion"]
+    total = frame["ions_eV_per_nm_per_ion"] + frame["recoils_eV_per_nm_per_ion"]
     np.testing.assert_allclose(ax.lines[0].get_ydata(), total.to_numpy(dtype=float))
 
 
 def test_an_overlay_says_how_many_points_had_no_data():
     plot = BY_KEY["vacancies"]
-    frame = pd.DataFrame({"depth_nm": [1.0, 2.0], "vacancies_total_per_A_per_ion": [3.0, 4.0]})
+    frame = pd.DataFrame({"depth_nm": [1.0, 2.0], "vacancies_total_per_nm_per_ion": [3.0, 4.0]})
     fig = Figure()
     ax = fig.add_subplot()
     draw_overlay(plot, {0: frame}, {0: Style("#000000", "-", "o")}, {}, ax, missing=2, total=3)

@@ -23,11 +23,11 @@ FIXTURE = Path(__file__).resolve().parents[2] / "test_files" / "SiC-C"
 
 def make(outdir):
     events = Collision(str(FIXTURE)).iter_events()
-    depth, lateral = np.array([(e["depth_A"], e["y_A"]) for e in events]).T
+    depth, lateral = np.array([(e["depth_nm"], e["y_nm"]) for e in events]).T
 
     fig, ax = plt.subplots(figsize=(8, 3.5), dpi=100)
     _, _, _, image = ax.hist2d(
-        depth / 10, lateral / 10, bins=(250, 100), range=((0, 1000), (-100, 100)), norm=LogNorm()
+        depth, lateral, bins=(250, 100), range=((0, 1000), (-100, 100)), norm=LogNorm()
     )
     fig.colorbar(image, ax=ax, label="collisions per bin")
     ax.set_xlabel("depth (nm)")

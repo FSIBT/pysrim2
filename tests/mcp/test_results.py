@@ -95,9 +95,9 @@ def test_summary_gives_the_mean_depth(tmp_path):
     row = rows[0]
     assert row["n_ions"] == RANGE_ROWS
     assert row["capped"] is False
-    expected = implant_summary(Range3D(str(ONE)).df)["mean_depth_A"]
-    assert row["mean_depth_A"] == pytest.approx(expected)
-    assert row["straggle_depth_A"] > 0
+    expected = implant_summary(Range3D(str(ONE)).df)["mean_depth_nm"]
+    assert row["mean_depth_nm"] == pytest.approx(expected)
+    assert row["straggle_depth_nm"] > 0
     json.dumps(rows, allow_nan=False)  # plain JSON, no NaN
 
 
@@ -216,7 +216,7 @@ def test_export_to_csv_writes_the_tables_and_metadata(tmp_path):
     out = results.export(folder, "csv", tmp_path / "csv")
     names = {Path(path).name for path in out["written"]}
     assert {"ioniz.csv", "range.csv", "metadata.yaml"} <= names
-    assert (tmp_path / "csv" / "ioniz.csv").read_text().startswith("depth_A")
+    assert (tmp_path / "csv" / "ioniz.csv").read_text().startswith("depth_nm")
     text = (tmp_path / "csv" / "metadata.yaml").read_text()
     assert "pysrim2_version" in text
     assert str(tmp_path) not in text  # no local paths in shared files

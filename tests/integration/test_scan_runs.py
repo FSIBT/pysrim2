@@ -31,7 +31,7 @@ def test_four_points_on_two_workers(tmp_path):
 
     assert result.table["status"].tolist() == ["done"] * 4, result.table["error"].tolist()
     assert result.table["n_ions"].tolist() == [10] * 4
-    assert result.table["mean_depth_A"].notna().all()
+    assert result.table["mean_depth_nm"].notna().all()
     for point in scan.points():
         point_dir = folder / "points" / point.id[:16]
         assert (point_dir / "RANGE_3D.txt").is_file()
@@ -51,14 +51,14 @@ def test_a_precision_target_completes_with_real_srim(tmp_path):
         BASE,
         grid={"ion.energy_keV": [20.0]},
         seed=5,
-        ions=Precision(target="mean_depth_A", rel=0.05, min_ions=40, max_ions=200, batch_ions=20),
+        ions=Precision(target="mean_depth_nm", rel=0.05, min_ions=40, max_ions=200, batch_ions=20),
     )
     folder = tmp_path / "scan"
     result = run_scan(scan, workers=2, scan_dir=folder)
 
     row = result.table.iloc[0]
     assert row["status"] == "done", row["error"]
-    assert row["mean_depth_A_err"] <= 0.05 * abs(row["mean_depth_A"])
+    assert row["mean_depth_nm_err"] <= 0.05 * abs(row["mean_depth_nm"])
     assert 40 <= row["n_ions"] <= 200 and row["n_ions"] % 20 == 0
     point_dir = folder / "points" / scan.points()[0].id[:16]
     batches = sorted(point_dir.glob("batches/*"))

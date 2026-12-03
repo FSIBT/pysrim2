@@ -180,7 +180,7 @@ def test_every_point_runs_and_the_table_has_one_row_per_point(tmp_path):
     assert isinstance(result, ScanResult)
     assert result.table["status"].tolist() == ["done"] * 4
     assert result.table["ion.energy_keV"].tolist() == [10.0, 20.0, 30.0, 40.0]
-    assert "mean_depth_A" in result.table.columns  # the default extractor ran in the parent
+    assert "mean_depth_nm" in result.table.columns  # the default extractor ran in the parent
     assert result.table["n_ions"].tolist() == [10] * 4
     assert result.table["path"].tolist() == [f"points/{p.id[:16]}" for p in scan.points()]
 

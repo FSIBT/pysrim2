@@ -38,7 +38,7 @@ BASE_SEED = 7
 
 def peak_ioniz(results, point=None):
     """Extractor: the largest ionization by ions (differs between beams when units differ)."""
-    return {"peak_ioniz": float(results.ioniz.df["ions_eV_per_A_per_ion"].max())}
+    return {"peak_ioniz": float(results.ioniz.df["ions_eV_per_nm_per_ion"].max())}
 
 
 register("peak_ioniz", peak_ioniz, replace=True)

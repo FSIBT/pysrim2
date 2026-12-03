@@ -15,12 +15,12 @@ def example_path():
     return Path(__file__).resolve().parents[2] / "skills" / "pysrim2" / "examples" / NAME
 
 
-REFERENCE_MEAN_DEPTH_A = 282.0
+REFERENCE_MEAN_DEPTH_NM = 28.2
 # SRIM-style statistics from RANGE_3D.txt of the reference run (seed 12345, 147 ions stopped
 # in the target; SRIM's own RANGE.txt header gives 145.9, 238.2 and 154.4). Checked within +-30 %.
-REFERENCE_DEPTH_STRAGGLE_A = 146.4
-REFERENCE_LATERAL_STRAGGLE_A = 241.8
-REFERENCE_RADIAL_STRAGGLE_A = 154.9
+REFERENCE_DEPTH_STRAGGLE_NM = 14.64
+REFERENCE_LATERAL_STRAGGLE_NM = 24.18
+REFERENCE_RADIAL_STRAGGLE_NM = 15.49
 
 
 def test_skill_example_mean_depth(tmp_path):
@@ -28,11 +28,11 @@ def test_skill_example_mean_depth(tmp_path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     result = module.run(200, tmp_path / "output")
-    assert 0.7 * REFERENCE_MEAN_DEPTH_A <= result["mean_depth_A"] <= 1.3 * REFERENCE_MEAN_DEPTH_A
+    assert 0.7 * REFERENCE_MEAN_DEPTH_NM <= result["mean_depth_nm"] <= 1.3 * REFERENCE_MEAN_DEPTH_NM
     for key, reference in (
-        ("straggle_depth_A", REFERENCE_DEPTH_STRAGGLE_A),
-        ("lateral_straggle_A", REFERENCE_LATERAL_STRAGGLE_A),
-        ("radial_straggle_A", REFERENCE_RADIAL_STRAGGLE_A),
+        ("straggle_depth_nm", REFERENCE_DEPTH_STRAGGLE_NM),
+        ("lateral_straggle_nm", REFERENCE_LATERAL_STRAGGLE_NM),
+        ("radial_straggle_nm", REFERENCE_RADIAL_STRAGGLE_NM),
     ):
         assert 0.7 * reference <= result[key] <= 1.3 * reference, key
     assert (tmp_path / "output" / "RANGE_3D.txt").is_file()

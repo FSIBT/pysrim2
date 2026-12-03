@@ -66,6 +66,6 @@ def test_same_spec_and_seed_reproduce(srim_copy, tmp_path):
     path.write_text(
         f"label: {label}\n"
         f"digest: {digest(first)}\n"
-        f"mean_depth_A: {first['depth_A'].mean():.3f}\n"
-        f"n_ions: {first['ion'].nunique()}\n"
+        f"mean_depth_nm: {first['depth_nm'].mean():.3f}\n"
+        f"n_ions: {first['ion_number'].nunique()}\n"
     )

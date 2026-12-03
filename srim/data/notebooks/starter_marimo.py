@@ -70,9 +70,9 @@ def _(mo, plt, run):
     else:
         ioniz = run.point(run.points()[0]).ioniz.df
         fig, ax = plt.subplots()
-        ax.plot(ioniz["depth_A"], ioniz["ions_eV_per_A_per_ion"], label="ions")
-        ax.plot(ioniz["depth_A"], ioniz["recoils_eV_per_A_per_ion"], label="recoils")
-        ax.set(xlabel="depth (Å)", ylabel="ionisation (eV/Å/ion)")
+        ax.plot(ioniz["depth_nm"], ioniz["ions_eV_per_nm_per_ion"], label="ions")
+        ax.plot(ioniz["depth_nm"], ioniz["recoils_eV_per_nm_per_ion"], label="recoils")
+        ax.set(xlabel="depth (nm)", ylabel="ionisation (eV/nm/ion)")
         ax.legend()
     return
 

@@ -20,7 +20,7 @@ from srim.spec import RunSpec
 
 IONS = 200
 MODES = ("exact", "binned")
-SUMMARY = ("n_ions", "mean_depth_A", "straggle_depth_A", "lateral_straggle_A")
+SUMMARY = ("n_ions", "mean_depth_nm", "straggle_depth_nm", "lateral_straggle_nm")
 
 
 def beam_spec(mode: str, ions: int = IONS) -> RunSpec:

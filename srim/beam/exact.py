@@ -35,10 +35,6 @@ STREAMS = ("energy_keV", "angle_deg", "azimuth_deg", "y_nm", "z_nm", "depth_nm")
 COLUMNS = (
     "ion_number",
     *STREAMS,
-    "energy_eV",
-    "depth_A",
-    "y_A",
-    "z_A",
     "cos_x",
     "cos_y",
     "cos_z",
@@ -86,10 +82,6 @@ def sample_ions(spec, n=None, seed=None) -> pd.DataFrame:
         {
             "ion_number": np.arange(1, n + 1),
             **drawn,
-            "energy_eV": drawn["energy_keV"] * 1000.0,
-            "depth_A": drawn["depth_nm"] * 10.0,
-            "y_A": drawn["y_nm"] * 10.0,
-            "z_A": drawn["z_nm"] * 10.0,
             "cos_x": np.cos(theta),
             "cos_y": np.sin(theta) * np.cos(phi),
             "cos_z": np.sin(theta) * np.sin(phi),
@@ -100,7 +92,7 @@ def sample_ions(spec, n=None, seed=None) -> pd.DataFrame:
 
 def max_energy_eV(ions: pd.DataFrame) -> float:
     """The largest energy (eV) of ``ions`` as TRIM.DAT writes it (``.7g``)."""
-    return max(float(f"{e:.7g}") for e in ions["energy_eV"].to_numpy(dtype=float))
+    return max(float(f"{e:.7g}") for e in ions["energy_keV"].to_numpy(dtype=float) * 1000.0)
 
 
 def trim_in_energy_keV(max_eV: float) -> float:
@@ -168,7 +160,8 @@ def write_trim_dat(ions: pd.DataFrame, path, *, atomic_number: int, description:
     energies = []
     for row in ions.itertuples(index=False):
         ion = row.ion_number
-        energy = f"{row.energy_eV:.7g}"
+        energy_eV = row.energy_keV * 1000.0
+        energy = f"{energy_eV:.7g}"
         cos_x, cos_y, cos_z = (f"{c:.7f}" for c in (row.cos_x, row.cos_y, row.cos_z))
         parsed = [float(cos_x), float(cos_y), float(cos_z)]
         if parsed[0] <= 0.0:
@@ -178,16 +171,16 @@ def write_trim_dat(ions: pd.DataFrame, path, *, atomic_number: int, description:
                 f"ion {ion}: direction cosines {cos_x} {cos_y} {cos_z} are not normalised"
             )
         if float(energy) <= 0.0:
-            raise ValueError(f"ion {ion}: energy {row.energy_eV} eV is not positive")
+            raise ValueError(f"ion {ion}: energy {energy_eV} eV is not positive")
         energies.append(float(energy))
         data.append(
             _line(
                 ion,
                 atomic_number,
-                row.energy_eV,
-                row.depth_A,
-                row.y_A,
-                row.z_A,
+                energy_eV,
+                row.depth_nm * 10.0,
+                row.y_nm * 10.0,
+                row.z_nm * 10.0,
                 row.cos_x,
                 row.cos_y,
                 row.cos_z,
@@ -237,10 +230,6 @@ def trim_dat_frame(table) -> pd.DataFrame:
             "y_nm": y_A / 10.0,
             "z_nm": z_A / 10.0,
             "depth_nm": depth_A / 10.0,
-            "energy_eV": energy_eV,
-            "depth_A": depth_A,
-            "y_A": y_A,
-            "z_A": z_A,
             "cos_x": cos_x,
             "cos_y": cos_y,
             "cos_z": cos_z,

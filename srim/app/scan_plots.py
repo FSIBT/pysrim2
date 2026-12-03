@@ -262,15 +262,15 @@ def split_frames(stacked: pd.DataFrame) -> dict[int, pd.DataFrame]:
 #: Keyed by the plot's key; a depth profile without an entry is an error (see :func:`draw_overlay`).
 OVERLAY_QUANTITIES: dict[str, tuple[tuple[str, ...], str]] = {
     "ionization": (
-        ("ions_eV_per_A_per_ion", "recoils_eV_per_A_per_ion"),
-        "ions + recoils (eV/Å/ion)",
+        ("ions_eV_per_nm_per_ion", "recoils_eV_per_nm_per_ion"),
+        "ions + recoils (eV/nm/ion)",
     ),
-    "vacancies": (("vacancies_total_per_A_per_ion",), "vacancies (per Å/ion)"),
+    "vacancies": (("vacancies_total_per_nm_per_ion",), "vacancies (per nm/ion)"),
     "phonons": (
-        ("ions_phonons_per_A_per_ion", "recoils_phonons_per_A_per_ion"),
-        "ions + recoils (phonons/Å/ion)",
+        ("ions_phonons_per_nm_per_ion", "recoils_phonons_per_nm_per_ion"),
+        "ions + recoils (phonons/nm/ion)",
     ),
-    "recoil_energy": (("ions_eV_per_A_per_ion",), "ions (eV/Å/ion)"),
+    "recoil_energy": (("ions_eV_per_nm_per_ion",), "ions (eV/nm/ion)"),
     "range_profile": (
         ("ions_atoms_per_cm3_per_atoms_per_cm2",),
         "ions (atoms/cm³ per atoms/cm²)",

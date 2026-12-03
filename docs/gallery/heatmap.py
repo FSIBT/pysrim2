@@ -22,8 +22,8 @@ def make(outdir):
     target = Target([Layer.from_formula("Ni", density=8.9, width=40000.0)])  # 4 um
     trim = TRIM(target, Ion("Ni", energy=5e6), number_ions=IONS, ranges=1, random_seed=12345)
     df = trim.run().range3d.df
-    depth_um = df["depth_A"] / 1e4
-    lateral_um = np.hypot(df["y_A"], df["z_A"]) / 1e4
+    depth_um = df["depth_nm"] / 1e3
+    lateral_um = np.hypot(df["y_nm"], df["z_nm"]) / 1e3
 
     fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
     _, _, _, image = ax.hist2d(depth_um, lateral_um, bins=60, norm=LogNorm())

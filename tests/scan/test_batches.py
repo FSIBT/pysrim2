@@ -62,7 +62,7 @@ class FakeResults:
         # ion numbers 1..n of this batch
         r3 = r3.iloc[:n].copy()
         r3["ion_number"] = np.arange(1, len(r3) + 1)
-        r3["depth_A"] = r3["depth_A"] * factor
+        r3["depth_nm"] = r3["depth_nm"] * factor
         self.range3d = table(r3, n)
         self.exyz = self.backscat = self.transmit = self.sputter = self.collision = None
         self.closed = False
@@ -135,7 +135,7 @@ def test_depth_profile_is_weighted_mean():
 def test_range3d_concat_has_global_ion_numbers():
     merged = run_batches(SPEC, 15, 10, seed=1, runner=Runner())
     df = merged.range3d.df
-    assert list(df.columns)[:3] == ["ion_number", "batch", "depth_A"]
+    assert list(df.columns)[:3] == ["ion_number", "batch", "depth_nm"]
     first, second = df[df.batch == 0], df[df.batch == 1]
     assert first.ion_number.min() == 1 and second.ion_number.min() == 11
     assert df.ion_number.is_unique
@@ -148,7 +148,7 @@ def test_different_bins_raise():
         def __call__(self, spec):
             r = super().__call__(spec)
             if len(self.calls) == 2:
-                r.ioniz.df["depth_A"] = r.ioniz.df["depth_A"] + 1.0
+                r.ioniz.df["depth_nm"] = r.ioniz.df["depth_nm"] + 1.0
             return r
 
     merged = run_batches(SPEC, 20, 10, seed=1, runner=Shifted())
@@ -276,7 +276,7 @@ def test_bin_columns_follow_the_batch_column_in_per_ion_tables():
     plain = MergedResults._from_batches(
         [FakeResults(SPEC, 1.0)], [BatchInfo(0, 1, 10)], spec=SPEC.to_dict()
     )
-    assert list(plain.range3d.df.columns)[:3] == ["ion_number", "batch", "depth_A"]
+    assert list(plain.range3d.df.columns)[:3] == ["ion_number", "batch", "depth_nm"]
     assert plain.beam_bins is None
 
 

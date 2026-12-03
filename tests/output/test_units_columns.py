@@ -157,11 +157,7 @@ def test_collision_nm():
     assert len(sub) == len(ion)
     np.testing.assert_array_equal(sub["depth_nm"], depth / 10)
     np.testing.assert_array_equal(sub["electronic_stopping_eV_per_nm"], stopping * 10)
-    recoils = [
-        ln.replace("█", " ").split()
-        for ln in lines
-        if re.match(r"█ \d{5}\s+\d+\s", ln)
-    ]
+    recoils = [ln.replace("█", " ").split() for ln in lines if re.match(r"█ \d{5}\s+\d+\s", ln)]
     rec = df[df["kind"] == "recoil"]
     # the parser skips stray recoil lines of no collision (Collision.skipped_lines)
     expected = np.array([float(r[3]) / 10 for r in recoils])

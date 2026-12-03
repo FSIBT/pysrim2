@@ -489,7 +489,7 @@ def test_the_container_backend_gives_the_same_events_and_table_as_local(tmp_path
     assert kinds_of(container_events) == kinds_of(local_events)
     assert boxed.table["status"].tolist() == local.table["status"].tolist()
     assert boxed.table["seeds"].tolist() == local.table["seeds"].tolist()
-    assert boxed.table["mean_depth_A"].tolist() == local.table["mean_depth_A"].tolist()
+    assert boxed.table["mean_depth_nm"].tolist() == local.table["mean_depth_nm"].tolist()
 
 
 def test_a_failing_unit_is_retried_and_then_succeeds(tmp_path, fake_runtime, monkeypatch):

@@ -136,7 +136,7 @@ def test_without_a_base_seed_prepare_records_one(tmp_path):
 
 def test_precision_targets_are_refused(tmp_path):
     scan = scan_of(
-        ions=Precision(target="mean_depth_A", rel=0.05, min_ions=10, max_ions=20, batch_ions=10)
+        ions=Precision(target="mean_depth_nm", rel=0.05, min_ions=10, max_ions=20, batch_ions=10)
     )
     with pytest.raises(SpecError, match="use ions= for Slurm"):
         prepare_slurm(scan, tmp_path / "s")
@@ -180,7 +180,7 @@ def test_collect_after_all_jobs_equals_a_local_run(tmp_path):
     assert collected.table["status"].tolist() == ["done"] * 4
     assert collected.table["seeds"].tolist() == local.table["seeds"].tolist()
     assert collected.table["n_ions"].tolist() == local.table["n_ions"].tolist()
-    assert collected.table["mean_depth_A"].tolist() == local.table["mean_depth_A"].tolist()
+    assert collected.table["mean_depth_nm"].tolist() == local.table["mean_depth_nm"].tolist()
     assert collected.table["path"].tolist() == [f"points/{p.id[:16]}" for p in scan.points()]
     point = folder / "points" / scan.points()[0].id[:16]
     assert (point / "RANGE_3D.txt").is_file()
@@ -219,7 +219,7 @@ def test_collected_finished_runs_are_cached_for_a_local_run(tmp_path):
     )
     assert local.table["status"].tolist() == ["cached"] * 4
     assert local.table["seeds"].tolist() == collected.table["seeds"].tolist()
-    assert local.table["mean_depth_A"].tolist() == collected.table["mean_depth_A"].tolist()
+    assert local.table["mean_depth_nm"].tolist() == collected.table["mean_depth_nm"].tolist()
 
 
 def test_collect_reads_a_python_extractor_that_cannot_be_imported(tmp_path):

@@ -79,7 +79,7 @@ def test_register_custom_and_duplicate(monkeypatch):
 def test_resolve_plain_name_and_parameters(single):
     assert resolve("sputter_yield") is extract.sputter_yield
     fn = resolve({"vacancy_at": {"depth_nm": 50}})
-    keys = {"vacancies_per_A_per_ion_at_50nm", "knock_ons_per_A_per_ion_at_50nm"}
+    keys = {"vacancies_per_nm_per_ion_at_50nm", "knock_ons_per_nm_per_ion_at_50nm"}
     assert fn(single, None).keys() == keys
 
 
@@ -104,7 +104,7 @@ def test_implant_summary_matches_analysis_and_raw_depths(single):
     assert row["n_ions_stopped"] == len(raw)
     assert "n_ions" not in row
     # hand check of the mean projected range from the raw depth column
-    assert row["mean_depth_A"] == pytest.approx(raw["depth_A"].sum() / len(raw))
+    assert row["mean_depth_nm"] == pytest.approx(raw["depth_nm"].sum() / len(raw))
 
 
 def test_implant_summary_needs_range3d():
@@ -141,20 +141,20 @@ def test_implant_summary_extractor_does_not_read_df(single, monkeypatch):
 # -- vacancy_at and peak_vacancy_depth ----------------------------------------------------
 
 
-def bin_centres_and_widths(depth_a):
-    """Centres and widths [A] of bins whose ``depth_A`` is the upper edge (first bin from 0)"""
-    lower = np.concatenate([[0.0], depth_a[:-1]])
-    return (lower + depth_a) / 2, depth_a - lower
+def bin_centres_and_widths(depth_nm_):
+    """Centres and widths [nm] of bins whose ``depth_nm`` is the upper edge (first bin from 0)"""
+    lower = np.concatenate([[0.0], depth_nm_[:-1]])
+    return (lower + depth_nm_) / 2, depth_nm_ - lower
 
 
 def raw_vacancy_profile(results):
-    """``(depth_A, elements, knock_ons)`` from the raw VACANCY table, per A per ion"""
+    """``(depth_nm, elements, knock_ons)`` from the raw VACANCY table, per nm per ion"""
     df = results.vacancy.df
     elements = [c for c in df.columns if c.startswith("vacancies_")]
     return (
-        df["depth_A"].to_numpy(float),
+        df["depth_nm"].to_numpy(float),
         df[elements].to_numpy(float).sum(axis=1),
-        df["knock_ons_per_A_per_ion"].to_numpy(float),
+        df["knock_ons_per_nm_per_ion"].to_numpy(float),
     )
 
 
@@ -168,40 +168,40 @@ def header_total_vacancies(directory):
 def test_element_vacancies_integrate_to_header_total(folder):
     # the header total is the element vacancies only; knock-ons are not vacancies
     directory = os.path.join(D, folder)
-    depth_a, elements, _ = raw_vacancy_profile(Results(directory))
-    # depth_A is the upper edge of each bin, and the first bin starts at the surface
-    lower = np.concatenate([[0.0], depth_a[:-1]])
-    integral = float(np.sum(elements * (depth_a - lower)))
+    depth_nm_, elements, _ = raw_vacancy_profile(Results(directory))
+    # depth_nm is the upper edge of each bin, and the first bin starts at the surface
+    lower = np.concatenate([[0.0], depth_nm_[:-1]])
+    integral = float(np.sum(elements * (depth_nm_ - lower)))
     assert integral == pytest.approx(header_total_vacancies(directory), rel=0.01)
 
 
 def test_vacancy_at_gives_element_vacancies_and_knock_ons_separately(single):
-    depth_a, elements, knock_ons = raw_vacancy_profile(single)
-    centres, _ = bin_centres_and_widths(depth_a)
-    row = extract.vacancy_at(50)(single, None)  # 500 A, between two bin centres
+    depth_nm_, elements, knock_ons = raw_vacancy_profile(single)
+    centres, _ = bin_centres_and_widths(depth_nm_)
+    row = extract.vacancy_at(50)(single, None)  # 50 nm, between two bin centres
     assert row.keys() == {
-        "vacancies_per_A_per_ion_at_50nm",
-        "knock_ons_per_A_per_ion_at_50nm",
+        "vacancies_per_nm_per_ion_at_50nm",
+        "knock_ons_per_nm_per_ion_at_50nm",
     }
-    assert row["vacancies_per_A_per_ion_at_50nm"] == pytest.approx(
-        np.interp(500.0, centres, elements)
+    assert row["vacancies_per_nm_per_ion_at_50nm"] == pytest.approx(
+        np.interp(50.0, centres, elements)
     )
-    assert row["knock_ons_per_A_per_ion_at_50nm"] == pytest.approx(
-        np.interp(500.0, centres, knock_ons)
+    assert row["knock_ons_per_nm_per_ion_at_50nm"] == pytest.approx(
+        np.interp(50.0, centres, knock_ons)
     )
 
 
 def test_vacancy_at_first_bin_is_nonzero_and_equals_first_bin(single):
-    # the first bin covers [0, first depth_A]: 10 nm = 100 A lies in it
+    # the first bin covers [0, first depth_nm]: 10 nm lies in it
     _, elements, _ = raw_vacancy_profile(single)
     row = extract.vacancy_at(10)(single, None)
-    assert row["vacancies_per_A_per_ion_at_10nm"] == pytest.approx(elements[0])
+    assert row["vacancies_per_nm_per_ion_at_10nm"] == pytest.approx(elements[0])
     assert elements[0] > 0
 
 
 def test_vacancy_at_outside_table_is_zero(single):
-    depth_a, _, _ = raw_vacancy_profile(single)
-    beyond_nm = (depth_a[-1] + 1000.0) / 10
+    depth_nm_, _, _ = raw_vacancy_profile(single)
+    beyond_nm = depth_nm_[-1] + 100.0
     row = extract.vacancy_at(beyond_nm)(single, None)
     assert list(row.values()) == [0.0, 0.0]
 
@@ -214,10 +214,10 @@ def test_vacancy_at_rejects_bad_depth():
 
 
 def test_peak_vacancy_depth_uses_element_vacancies(single):
-    depth_a, elements, _ = raw_vacancy_profile(single)
-    centres, _ = bin_centres_and_widths(depth_a)
+    depth_nm_, elements, _ = raw_vacancy_profile(single)
+    centres, _ = bin_centres_and_widths(depth_nm_)
     assert extract.peak_vacancy_depth(single) == {
-        "peak_vacancy_depth_A": centres[int(np.argmax(elements))]
+        "peak_vacancy_depth_nm": centres[int(np.argmax(elements))]
     }
 
 
@@ -291,21 +291,21 @@ def test_fraction_requires_file():
 
 
 def test_ions_in_layer_from_boundaries(single):
-    depth = single.range3d.df["depth_A"].to_numpy(float)
+    depth = single.range3d.df["depth_nm"].to_numpy(float)
     row = extract.ions_in_layer(0, boundaries_nm=[0, 1000.0])(single, None)
-    expected = np.mean((depth >= 0) & (depth < 10000.0))
+    expected = np.mean((depth >= 0) & (depth < 1000.0))
     assert row == {"fraction_of_stopped_ions_in_layer_0": pytest.approx(expected)}
 
 
 def test_ions_in_layer_from_spec_second_layer(single):
     single.spec = {"target": [{"thickness_nm": 100.0}, {"thickness_nm": 200.0}]}
     try:
-        depth = single.range3d.df["depth_A"].to_numpy(float)
+        depth = single.range3d.df["depth_nm"].to_numpy(float)
         row = extract.ions_in_layer(1)(single, None)
     finally:
         single.spec = None
     # layer 1 spans 100 nm .. 300 nm
-    expected = np.mean((depth >= 1000.0) & (depth < 3000.0))
+    expected = np.mean((depth >= 100.0) & (depth < 300.0))
     assert row == {"fraction_of_stopped_ions_in_layer_1": pytest.approx(expected)}
 
 
@@ -325,8 +325,8 @@ def test_ions_in_layer_errors(single):
 
 def test_energy_to_recoils_integrates_over_depth(single):
     df = single.e2recoil.df
-    _, width = bin_centres_and_widths(df["depth_A"].to_numpy(float))
-    expected = float(np.sum(df["ions_eV_per_A_per_ion"].to_numpy(float) * width))
+    _, width = bin_centres_and_widths(df["depth_nm"].to_numpy(float))
+    expected = float(np.sum(df["ions_eV_per_nm_per_ion"].to_numpy(float) * width))
     row = extract.energy_to_recoils(single)
     assert row == {"energy_to_recoils_eV_per_ion": pytest.approx(expected, rel=1e-12)}
     assert row["energy_to_recoils_eV_per_ion"] > 0
@@ -345,17 +345,19 @@ def test_combine_merges_and_runs_in_order(single):
     )
     row = combined(single, None)
     assert set(row) == {
-        "peak_vacancy_depth_A",
-        "vacancies_per_A_per_ion_at_50nm",
-        "knock_ons_per_A_per_ion_at_50nm",
+        "peak_vacancy_depth_nm",
+        "vacancies_per_nm_per_ion_at_50nm",
+        "knock_ons_per_nm_per_ion_at_50nm",
         "energy_to_recoils_eV_per_ion",
     }
-    assert row["peak_vacancy_depth_A"] == extract.peak_vacancy_depth(single)["peak_vacancy_depth_A"]
+    assert (
+        row["peak_vacancy_depth_nm"] == extract.peak_vacancy_depth(single)["peak_vacancy_depth_nm"]
+    )
 
 
 def test_combine_duplicate_key_raises(single):
     combined = combine([extract.peak_vacancy_depth, extract.peak_vacancy_depth])
-    with pytest.raises(ValueError, match="peak_vacancy_depth_A"):
+    with pytest.raises(ValueError, match="peak_vacancy_depth_nm"):
         combined(single, None)
 
 
@@ -406,29 +408,29 @@ def test_extractors_on_merged_results(single):
 
         # implant summary of both batches: the same ions twice
         assert extract.implant_summary(merged)["n_ions_stopped"] == 2 * len(raw3d)
-        assert extract.implant_summary(merged)["mean_depth_A"] == pytest.approx(
-            raw3d["depth_A"].mean()
+        assert extract.implant_summary(merged)["mean_depth_nm"] == pytest.approx(
+            raw3d["depth_nm"].mean()
         )
 
         # profiles: ion-weighted means of identical batches are the raw profile
         _, elements, _ = raw_vacancy_profile(real)
-        centres, _ = bin_centres_and_widths(real.vacancy.df["depth_A"].to_numpy(float))
+        centres, _ = bin_centres_and_widths(real.vacancy.df["depth_nm"].to_numpy(float))
         row = extract.vacancy_at(10)(merged, None)
-        assert row["vacancies_per_A_per_ion_at_10nm"] == pytest.approx(elements[0])
-        assert extract.peak_vacancy_depth(merged)["peak_vacancy_depth_A"] == pytest.approx(
+        assert row["vacancies_per_nm_per_ion_at_10nm"] == pytest.approx(elements[0])
+        assert extract.peak_vacancy_depth(merged)["peak_vacancy_depth_nm"] == pytest.approx(
             centres[int(np.argmax(elements))]
         )
-        _, width = bin_centres_and_widths(real.e2recoil.df["depth_A"].to_numpy(float))
-        expected = float(np.sum(real.e2recoil.df["ions_eV_per_A_per_ion"] * width))
+        _, width = bin_centres_and_widths(real.e2recoil.df["depth_nm"].to_numpy(float))
+        expected = float(np.sum(real.e2recoil.df["ions_eV_per_nm_per_ion"] * width))
         assert extract.energy_to_recoils(merged)["energy_to_recoils_eV_per_ion"] == pytest.approx(
             expected
         )
 
         # layer of the merged run's spec (100 nm of Si): stopped-ion fraction in it
-        depth = r3["depth_A"].to_numpy(float)
+        depth = r3["depth_nm"].to_numpy(float)
         layer = extract.ions_in_layer(0)(merged, None)
         key = "fraction_of_stopped_ions_in_layer_0"
-        assert layer[key] == pytest.approx(np.mean(depth < 1000.0))
+        assert layer[key] == pytest.approx(np.mean(depth < 100.0))
 
         # the merged results have no sputter output: a clear error, not a crash
         with pytest.raises(ValueError, match="sputtered=1"):

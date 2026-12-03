@@ -44,7 +44,7 @@ _BINS = 50
 _CURVE_POINTS = 400
 #: header lines of a TRIM.DAT file
 _TRIM_DAT_HEADER_LINES = 10
-_DEPTH_COLUMNS = ("depth_nm", "depth_A")
+_DEPTH_COLUMNS = ("depth_nm",)
 
 _RANGE3D_FILE = "RANGE_3D.txt"
 
@@ -162,26 +162,17 @@ def _beam_rows(results) -> Iterator[list]:
 # --- data -----------------------------------------------------------------------------------
 
 
-def _with_depth_nm(frame: pd.DataFrame) -> pd.DataFrame:
-    """``depth_nm`` (the depth in nm, from ``depth_A``) as the first column."""
-    frame.insert(0, "depth_nm", frame["depth_A"].to_numpy(dtype=float) / 10.0)
-    return frame
-
-
 def _with_lateral(frame: pd.DataFrame) -> pd.DataFrame:
-    """``depth_nm`` and ``lateral_nm`` (the lateral distance sqrt(y^2 + z^2), in nm)."""
-    frame["depth_nm"] = frame["depth_A"].to_numpy(dtype=float) / 10.0
-    frame["lateral_nm"] = (
-        np.hypot(frame["y_A"].to_numpy(float), frame["z_A"].to_numpy(float)) / 10.0
-    )
+    """``lateral_nm`` (the lateral distance sqrt(y^2 + z^2), in nm) after the columns."""
+    frame["lateral_nm"] = np.hypot(frame["y_nm"].to_numpy(float), frame["z_nm"].to_numpy(float))
     return frame
 
 
 def _profile(attribute: str) -> Callable[[Any], pd.DataFrame]:
-    """A depth profile of the run: the table's own frame, with ``depth_nm`` first."""
+    """A depth profile of the run: the table's own frame (``depth_nm`` first)."""
 
     def data(results):
-        return _with_depth_nm(getattr(results, attribute).df.copy())
+        return getattr(results, attribute).df.copy()
 
     return data
 
@@ -189,28 +180,26 @@ def _profile(attribute: str) -> Callable[[Any], pd.DataFrame]:
 def _vacancies(results) -> pd.DataFrame:
     df = results.vacancy.df
     per_element = [c for c in df.columns if c.startswith("vacancies_")]
-    frame = pd.DataFrame(
+    return pd.DataFrame(
         {
-            "depth_A": df["depth_A"].to_numpy(),
-            "vacancies_total_per_A_per_ion": df[per_element].sum(axis=1).to_numpy(),
+            "depth_nm": df["depth_nm"].to_numpy(),
+            "vacancies_total_per_nm_per_ion": df[per_element].sum(axis=1).to_numpy(),
         }
     )
-    return _with_depth_nm(frame)
 
 
 def _damage_energy(results) -> pd.DataFrame:
     """The damage energy by depth, with the scaling of :func:`srim.plot.plot_damage_energy`."""
     phonons = results.phonon
     df = phonons.df
-    depth = df["depth_A"].to_numpy(dtype=float)
-    ions = df["ions_phonons_per_A_per_ion"].to_numpy(dtype=float)
-    recoils = df["recoils_phonons_per_A_per_ion"].to_numpy(dtype=float)
+    depth = df["depth_nm"].to_numpy(dtype=float)
+    ions = df["ions_phonons_per_nm_per_ion"].to_numpy(dtype=float)
+    recoils = df["recoils_phonons_per_nm_per_ion"].to_numpy(dtype=float)
     n_ions = getattr(phonons, "n_ions", None)  # merged tables have none: the run's count
     if n_ions is None:
         n_ions = results.n_ions
     energy = (ions + recoils) * (depth.max() / 100.0)
-    frame = pd.DataFrame({"depth_A": depth, "damage_energy_per_ion": energy / n_ions})
-    return _with_depth_nm(frame)
+    return pd.DataFrame({"depth_nm": depth, "damage_energy_per_ion": energy / n_ions})
 
 
 def _parsed_frame(folders: list[str], parse: Callable[[str, int], Any]) -> pd.DataFrame:
@@ -321,10 +310,10 @@ def _draw_map(frame, ax) -> None:
 
 
 def _draw_energies(frame, ax) -> None:
-    values = frame["energy_eV"].to_numpy(dtype=float)
+    values = frame["energy_keV"].to_numpy(dtype=float)
     if values.size:
         ax.hist(values, bins=_BINS)
-    ax.set_xlabel("energy (eV)")
+    ax.set_xlabel("energy (keV)")
     ax.set_ylabel("count")
 
 

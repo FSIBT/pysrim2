@@ -227,7 +227,7 @@ def _incident_ions(results):
 
 
 def _vacancy_profile(results):
-    """``(depth_A, vacancies, knock_ons)``, per A per ion.
+    """``(depth_nm, vacancies, knock_ons)``, per nm per ion.
 
     ``vacancies`` is the sum of the element columns, the vacancies of the target. This is
     the "Total Target Vacancies" of VACANCY.txt. Primary knock-on atoms are not vacancies
@@ -236,17 +236,17 @@ def _vacancy_profile(results):
     df = results.vacancy.df
     elements = [c for c in df.columns if c.startswith("vacancies_")]
     vacancies = df[elements].to_numpy(dtype=float).sum(axis=1)
-    knock_ons = df["knock_ons_per_A_per_ion"].to_numpy(dtype=float)
-    return df["depth_A"].to_numpy(dtype=float), vacancies, knock_ons
+    knock_ons = df["knock_ons_per_nm_per_ion"].to_numpy(dtype=float)
+    return df["depth_nm"].to_numpy(dtype=float), vacancies, knock_ons
 
 
-def _bin_geometry(depth_a):
-    """``(lower, centre, width)`` of each depth bin [A].
+def _bin_geometry(depth_nm):
+    """``(lower, centre, width)`` of each depth bin [nm].
 
-    ``depth_A`` of the depth tables is the UPPER edge of its bin; the first bin starts at
+    ``depth_nm`` of the depth tables is the UPPER edge of its bin; the first bin starts at
     the surface (0).
     """
-    upper = np.asarray(depth_a, dtype=float)
+    upper = np.asarray(depth_nm, dtype=float)
     lower = np.concatenate([[0.0], upper[:-1]])
     return lower, (lower + upper) / 2.0, upper - lower
 
@@ -264,15 +264,15 @@ def _spec_dict(spec):
 def implant_summary(results, point=None) -> dict[str, float]:
     """Implantation statistics of the stopped ions (:func:`srim.analysis.implant_summary`).
 
-    Needs ``ranges=1`` (``range3d``). Lengths in Angstrom.
+    Needs ``ranges=1`` (``range3d``). Lengths in nm.
 
     Returns
     -------
     dict
         ``n_ions_stopped`` (count of stopped ions; ``n_ions`` is the scan's own column for
-        the ions run), ``mean_depth_A`` (projected range), ``straggle_depth_A``,
-        ``lateral_range_A``, ``lateral_straggle_A``, ``radial_range_A``,
-        ``radial_straggle_A``, ``skewness`` and ``kurtosis`` (dimensionless).
+        the ions run), ``mean_depth_nm`` (projected range), ``straggle_depth_nm``,
+        ``lateral_range_nm``, ``lateral_straggle_nm``, ``radial_range_nm``,
+        ``radial_straggle_nm``, ``skewness`` and ``kurtosis`` (dimensionless).
         The keys of :meth:`srim.analysis.implant_summary` with ``n_ions`` renamed to
         ``n_ions_stopped``.
     """
@@ -287,7 +287,7 @@ def vacancy_at(depth_nm: float) -> Extractor:
 
     ``vacancies`` is the vacancies of the target elements (the sum of the element columns
     of the ``vacancy`` table); ``knock_ons`` the primary knock-on atoms. Each is linearly
-    interpolated between the bin centres of the table (``depth_A`` is the bin's upper
+    interpolated between the bin centres of the table (``depth_nm`` is the bin's upper
     edge, see :func:`_bin_geometry`) and is 0 beyond the table's last bin.
 
     YAML: ``{"vacancy_at": {"depth_nm": 50}}``.
@@ -295,8 +295,8 @@ def vacancy_at(depth_nm: float) -> Extractor:
     Returns
     -------
     extractor
-        with the keys ``vacancies_per_A_per_ion_at_{depth_nm}nm`` and
-        ``knock_ons_per_A_per_ion_at_{depth_nm}nm`` (1/A/ion; ``depth_nm`` formatted with
+        with the keys ``vacancies_per_nm_per_ion_at_{depth_nm}nm`` and
+        ``knock_ons_per_nm_per_ion_at_{depth_nm}nm`` (1/nm/ion; ``depth_nm`` formatted with
         ``:g``, e.g. ``..._at_50nm``)
     """
     depth = float(depth_nm)
@@ -305,26 +305,26 @@ def vacancy_at(depth_nm: float) -> Extractor:
     suffix = f"at_{depth:g}nm"
 
     def extract(results, point=None):
-        depth_a, vacancies, knock_ons = _vacancy_profile(results)
+        depth_nm_, vacancies, knock_ons = _vacancy_profile(results)
         return {
-            f"vacancies_per_A_per_ion_{suffix}": _at_depth(depth_a, vacancies, depth * 10),
-            f"knock_ons_per_A_per_ion_{suffix}": _at_depth(depth_a, knock_ons, depth * 10),
+            f"vacancies_per_nm_per_ion_{suffix}": _at_depth(depth_nm_, vacancies, depth),
+            f"knock_ons_per_nm_per_ion_{suffix}": _at_depth(depth_nm_, knock_ons, depth),
         }
 
     return extract
 
 
-def _at_depth(depth_a, values, x_a):
-    """``values`` (one per bin) interpolated at depth ``x_a`` [A] between the bin centres.
+def _at_depth(depth_nm, values, x_nm):
+    """``values`` (one per bin) interpolated at depth ``x_nm`` [nm] between the bin centres.
 
     0 beyond the last bin edge (the table's depth range), nan for an empty table. A depth
     in the first bin (``[0, first edge]``) gets the first bin's value.
     """
-    if len(depth_a) == 0:
+    if len(depth_nm) == 0:
         return math.nan
-    if 0.0 <= x_a <= depth_a[-1]:
-        _, centres, _ = _bin_geometry(depth_a)
-        return float(np.interp(x_a, centres, values))
+    if 0.0 <= x_nm <= depth_nm[-1]:
+        _, centres, _ = _bin_geometry(depth_nm)
+        return float(np.interp(x_nm, centres, values))
     return 0.0
 
 
@@ -334,14 +334,14 @@ def peak_vacancy_depth(results, point=None) -> dict[str, float]:
     Returns
     -------
     dict
-        ``peak_vacancy_depth_A`` [A]: centre of the bin with the most vacancies (the first
+        ``peak_vacancy_depth_nm`` [nm]: centre of the bin with the most vacancies (the first
         one on a tie); ``nan`` for an empty table.
     """
-    depth_a, vacancies, _ = _vacancy_profile(results)
-    if len(depth_a) == 0:
-        return {"peak_vacancy_depth_A": math.nan}
-    _, centres, _ = _bin_geometry(depth_a)
-    return {"peak_vacancy_depth_A": float(centres[int(np.argmax(vacancies))])}
+    depth_nm, vacancies, _ = _vacancy_profile(results)
+    if len(depth_nm) == 0:
+        return {"peak_vacancy_depth_nm": math.nan}
+    _, centres, _ = _bin_geometry(depth_nm)
+    return {"peak_vacancy_depth_nm": float(centres[int(np.argmax(vacancies))])}
 
 
 def sputter_yield(results, point=None) -> dict[str, float]:
@@ -437,8 +437,8 @@ def ions_in_layer(layer_index: int, boundaries_nm=None) -> Extractor:
     key = f"fraction_of_stopped_ions_in_layer_{index}"
 
     def extract(results, point=None):
-        lower, upper = _layer_bounds_A(results, index, boundaries_nm)
-        depth = _range3d_df(results, "ions_in_layer")["depth_A"].to_numpy(dtype=float)
+        lower, upper = _layer_bounds_nm(results, index, boundaries_nm)
+        depth = _range3d_df(results, "ions_in_layer")["depth_nm"].to_numpy(dtype=float)
         if depth.size == 0:
             return {key: math.nan}
         return {key: float(np.mean((depth >= lower) & (depth < upper)))}
@@ -446,7 +446,7 @@ def ions_in_layer(layer_index: int, boundaries_nm=None) -> Extractor:
     return extract
 
 
-def _layer_bounds_A(results, index, boundaries_nm):
+def _layer_bounds_nm(results, index, boundaries_nm):
     spec = _spec_dict(getattr(results, "spec", None))
     if spec and spec.get("target"):
         thicknesses = [float(layer["thickness_nm"]) for layer in spec["target"]]
@@ -462,15 +462,14 @@ def _layer_bounds_A(results, index, boundaries_nm):
         raise ValueError(
             f"layer_index {index} is out of range: the target has {len(edges) - 1} layer(s)"
         )
-    # nm -> Angstrom
-    return 10.0 * edges[index], 10.0 * edges[index + 1]
+    return float(edges[index]), float(edges[index + 1])
 
 
 def energy_to_recoils(results, point=None) -> dict[str, float]:
     """Energy the ions transfer to recoil atoms, summed over depth (``E2RECOIL.txt``).
 
-    Integrates the ``ions_eV_per_A_per_ion`` column (energy lost by the primary ions to
-    recoils) over the depth bins, each bin weighted by its width in Angstrom (see
+    Integrates the ``ions_eV_per_nm_per_ion`` column (energy lost by the primary ions to
+    recoils) over the depth bins, each bin weighted by its width in nm (see
     :func:`_bin_geometry`).
 
     Returns
@@ -479,8 +478,8 @@ def energy_to_recoils(results, point=None) -> dict[str, float]:
         ``energy_to_recoils_eV_per_ion`` (eV per incident ion)
     """
     df = results.e2recoil.df
-    _, _, widths = _bin_geometry(df["depth_A"].to_numpy(dtype=float))
-    values = df["ions_eV_per_A_per_ion"].to_numpy(dtype=float)
+    _, _, widths = _bin_geometry(df["depth_nm"].to_numpy(dtype=float))
+    values = df["ions_eV_per_nm_per_ion"].to_numpy(dtype=float)
     return {"energy_to_recoils_eV_per_ion": float(np.sum(values * widths))}
 
 

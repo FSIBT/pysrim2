@@ -43,12 +43,12 @@ def make(outdir):
     fig, ax = plt.subplots(figsize=(6, 4), dpi=100)
     with tempfile.TemporaryDirectory() as tmp:
         result = run_scan(scan, workers=2, scan_dir=Path(tmp) / "scan")
-        result.plot(x="ion.energy_keV", y="mean_depth_A", ax=ax)
+        result.plot(x="ion.energy_keV", y="mean_depth_nm", ax=ax)
     handles, labels = ax.get_legend_handles_labels()
     angles = [f"{float(label.split('=')[1]):g}°" for label in labels]
     ax.legend(handles, angles, title="angle")
     ax.set_xlabel("ion energy (keV)")
-    ax.set_ylabel("mean depth (Å)")
+    ax.set_ylabel("mean depth (nm)")
     ax.set_title("B into 1000 nm of Si")
 
     path = Path(outdir) / OUTPUT

@@ -41,7 +41,7 @@ def beam_spec(*, energy=20.0, angle=7.0, thickness_nm=TARGET_NM, number_ions, se
 
 def stopped_depths_nm(range3d_df, thickness_nm):
     """Final depths (nm) of the ions that stopped inside the layer."""
-    depth = range3d_df["depth_A"].to_numpy() / 10.0
+    depth = range3d_df["depth_nm"].to_numpy()
     return depth[(depth > 0) & (depth < thickness_nm)]
 
 
@@ -50,15 +50,15 @@ def test_exact_energies_follow_trim_dat():
     spec = beam_spec(energy=energy, thickness_nm=500.0, number_ions=300, seed=1)
     with run_beam(spec) as results:
         ions = sampled_ions(results)
-        depths = results.range3d.df[["ion", "depth_A"]]
-        joined = depths.merge(ions[["ion", "energy_keV"]], on="ion")
+        depths = results.range3d.df[["ion_number", "depth_nm"]]
+        joined = depths.merge(ions[["ion_number", "energy_keV"]], on="ion_number")
 
     assert len(ions) == 300
     assert len(joined) > 0.9 * 300  # almost every ion is in RANGE_3D
     assert joined["energy_keV"].between(5.0, 50.0).all()  # the histogram's support
     # the histogram bins: edges 5, 15, 30, 50 keV around the centres 10, 20, 40
     bin_of_ion = np.digitize(joined["energy_keV"].to_numpy(), [15.0, 30.0])
-    mean_depth = joined.assign(bin=bin_of_ion).groupby("bin")["depth_A"].mean().to_numpy()
+    mean_depth = joined.assign(bin=bin_of_ion).groupby("bin")["depth_nm"].mean().to_numpy()
     assert len(mean_depth) == 3
     assert np.all(np.diff(mean_depth) > 0), mean_depth
 

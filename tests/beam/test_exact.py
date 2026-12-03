@@ -62,7 +62,7 @@ def test_sample_reproducible():
         distributed(position={"y_nm": {"gaussian": {"mean": 0.0, "sigma": 2.0}}})
     )
     moved = sample_ions(with_position)
-    assert not np.array_equal(first.y_A, moved.y_A)
+    assert not np.array_equal(first.y_nm, moved.y_nm)
     np.testing.assert_array_equal(first.energy_keV, moved.energy_keV)
 
 
@@ -74,8 +74,8 @@ def test_directions():
     np.testing.assert_allclose(ions.cos_x, 0.5, rtol=0, atol=1e-12)
     np.testing.assert_allclose(ions.cos_y, np.sqrt(3) / 2, rtol=0, atol=1e-12)
     assert np.all(ions.cos_z == 0.0)
-    np.testing.assert_allclose(ions.energy_eV, 20000.0)
-    np.testing.assert_allclose(ions.depth_A, 0.0)
+    np.testing.assert_allclose(ions.energy_keV, 20.0)
+    np.testing.assert_allclose(ions.depth_nm, 0.0)
 
 
 # --- TRIM.DAT file ------------------------------------------------------------------------
@@ -115,9 +115,9 @@ def test_trim_dat_read_back_matches_the_sample(tmp_path):
     write_trim_dat(ions, path, atomic_number=5, description="beam test", seed=spec.seed)
     back = read_trim_dat(path)
     assert len(back) == len(ions)
-    np.testing.assert_allclose(back.energy_keV, ions.energy_eV / 1000.0, rtol=1e-6)
+    np.testing.assert_allclose(back.energy_keV, ions.energy_keV, rtol=1e-6)
     np.testing.assert_allclose(back.angle_deg, ions.angle_deg, atol=1e-3)
-    np.testing.assert_allclose(back.depth_nm, ions.depth_A / 10.0, rtol=1e-6, atol=1e-6)
+    np.testing.assert_allclose(back.depth_nm, ions.depth_nm, rtol=1e-6, atol=1e-6)
     diff = np.abs(back.azimuth_deg - ions.azimuth_deg)
     diff = np.minimum(diff, 360.0 - diff)  # the azimuth is circular
     assert np.max(diff) < 1e-3

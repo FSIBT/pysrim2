@@ -15,7 +15,7 @@ from srim.output import Results, SRResults
 # Mean ion depth in angstrom for 200 B ions at 20 keV, 7 degrees, into 100 nm Au on Si,
 # with random_seed=12345 (wine 10.0, SRIM-2013; reproduced 282.0 in two container runs).
 # Checked within +-30 %.
-REFERENCE_MEAN_DEPTH_A = 282.0
+REFERENCE_MEAN_DEPTH_NM = 28.2
 
 
 def mean_depth_3d(directory):
@@ -60,7 +60,7 @@ def test_b_into_au_on_si():
     assert results.range.ions.sum() > 0
     mean = mean_depth_3d(Path(results.directory))
     print(f"mean depth from RANGE_3D.txt: {mean:.1f} A")
-    low, high = 0.7 * REFERENCE_MEAN_DEPTH_A, 1.3 * REFERENCE_MEAN_DEPTH_A
+    low, high = 0.7 * REFERENCE_MEAN_DEPTH_NM, 1.3 * REFERENCE_MEAN_DEPTH_NM
     assert low <= mean <= high
 
 

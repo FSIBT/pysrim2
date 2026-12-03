@@ -23,14 +23,14 @@ from srim.analysis import implant_summary
 
 
 def peak_vacancy_depth(results) -> float:
-    """Depth (angstrom) where the total vacancy production per ion peaks."""
+    """Depth (nm) where the total vacancy production per ion peaks."""
     vac = results.vacancy
     total = vac.knock_ons + vac.vacancies.sum(axis=1)
-    return float(vac.depth[total.argmax()])
+    return float(vac.depth[total.argmax()]) / 10.0  # raw depth is in angstrom
 
 
 def run(number_ions: int = 200, outdir=None) -> dict:
-    """Run TRIM and return SRIM-style range statistics (angstrom)."""
+    """Run TRIM and return SRIM-style range statistics (nm)."""
     target = Target(
         [
             Layer.from_formula("Au", density=19.3, thickness_nm=100),  # 100 nm
@@ -58,12 +58,12 @@ def run(number_ions: int = 200, outdir=None) -> dict:
                     shutil.copy(src, outdir / name)
                     break
     return {
-        "mean_depth_A": summary["mean_depth_A"],
-        "straggle_depth_A": summary["straggle_depth_A"],
-        "lateral_straggle_A": summary["lateral_straggle_A"],
-        "radial_straggle_A": summary["radial_straggle_A"],
+        "mean_depth_nm": summary["mean_depth_nm"],
+        "straggle_depth_nm": summary["straggle_depth_nm"],
+        "lateral_straggle_nm": summary["lateral_straggle_nm"],
+        "radial_straggle_nm": summary["radial_straggle_nm"],
         "ions": summary["n_ions"],
-        "peak_vacancy_depth_A": peak_vacancy_depth(results),
+        "peak_vacancy_depth_nm": peak_vacancy_depth(results),
     }
 
 
