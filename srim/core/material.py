@@ -1,7 +1,32 @@
 import re
+from collections.abc import Mapping
 
+from .._deprecation import warn_renamed
 from .element import Element
 from .utils import check_input, is_greater_than_zero, is_positive, is_zero_or_one
+
+
+_OLD_KEYS = {"E_d": "displacement_eV", "lattice": "lattice_eV", "surface": "surface_eV"}
+_DEFAULTS = {"displacement_eV": 25.0, "lattice_eV": 0.0, "surface_eV": 3.0}
+
+
+class _ElementEntry(dict):
+    """Properties of one element: ``stoich``, ``displacement_eV``, ``lattice_eV``, ``surface_eV``.
+
+    The old keys ``E_d``, ``lattice`` and ``surface`` still read (with a deprecation warning).
+    """
+
+    def __getitem__(self, key):
+        if key in _OLD_KEYS:
+            warn_renamed(f"element key {key!r}", repr(_OLD_KEYS[key]))
+            key = _OLD_KEYS[key]
+        return super().__getitem__(key)
+
+    def get(self, key, default=None):
+        if key in _OLD_KEYS:
+            warn_renamed(f"element key {key!r}", repr(_OLD_KEYS[key]))
+            key = _OLD_KEYS[key]
+        return super().get(key, default)
 
 
 class Material:
@@ -15,9 +40,9 @@ class Material:
         elements : :obj:`dict`
              dictionary of elements (:class:`srim.core.elements.Element`, :obj:`str`, or :obj:`int`) with properties
                - ``stoich``  (float, int, required): Stoichiometry of element (fraction)
-               - ``E_d``     (float, int, optional): Displacement energy [eV] default 25.0 eV
-               - ``lattice`` (float, int, optional): Lattice binding energies [eV] default 0.0 eV
-               - ``surface`` (float, int, optional): Surface binding energies [eV] default 3.0 eV
+               - ``displacement_eV`` (float, int, optional): Displacement energy [eV] default 25.0 eV
+               - ``lattice_eV`` (float, int, optional): Lattice binding energy [eV] default 0.0 eV
+               - ``surface_eV`` (float, int, optional): Surface binding energy [eV] default 3.0 eV
         density : :obj:`float`
              density [g/cm^3] of material
         phase : :obj:`int`
@@ -32,9 +57,12 @@ class Material:
 
         Structure of dictionary elements properties:
          - stoich  (required): Stoichiometry of element (fraction)
-         - E_d     (optional): Displacement energy [eV] default 25.0 eV
-         - lattice (optional): Lattice binding energies [eV] default 0.0 eV
-         - surface (optional): Surface binding energies [eV] default 3.0 eV
+         - displacement_eV (optional): Displacement energy [eV] default 25.0 eV
+         - lattice_eV      (optional): Lattice binding energy [eV] default 0.0 eV
+         - surface_eV      (optional): Surface binding energy [eV] default 3.0 eV
+
+        The old keys ``E_d``, ``lattice`` and ``surface`` and the list form still work but are
+        deprecated.
 
         dictionary element properties can be:
 
@@ -42,19 +70,19 @@ class Material:
           all others take default values for now
 
         dictionary:
-          {'stoich', 'E_d', 'lattice', 'surface'}
+          {'stoich', 'displacement_eV', 'lattice_eV', 'surface_eV'}
           stoich is required all others are optional
 
-        elements list structure:
-          [stoich, E_d, lattice, surface]
+        elements list structure (deprecated):
+          [stoich, displacement_eV, lattice_eV, surface_eV]
           first element is required all others optional
 
         For example a single element in elements can be specified as:
           - {'Cu': 1.0}
           - {Element('Cu'): 1.0}
-          - {Element('Cu'): [1.0, 25.0]}
+          - {Element('Cu'): [1.0, 25.0]}  (deprecated)
           - {'Cu': {'stoich': 1.0}}
-          - {Element('Cu'): {'stoich': 1.0, 'E_d': 25.0, 'lattice': 0.0, 'surface': 3.0}
+          - {Element('Cu'): {'stoich': 1.0, 'displacement_eV': 25.0, 'lattice_eV': 0.0, 'surface_eV': 3.0}
 
         All stoichiometries will be normalized to 1.0
 
@@ -69,12 +97,22 @@ class Material:
         for element in elements:
             values = elements[element]
 
-            if isinstance(values, dict):
+            if isinstance(values, Mapping):
+                values = dict(values)
+                for old_key, new_key in _OLD_KEYS.items():
+                    if old_key in values:
+                        warn_renamed(f"element key {old_key!r}", repr(new_key), stacklevel=4)
+                        values.setdefault(new_key, values.pop(old_key))
                 stoich = values["stoich"]
-                e_disp = values.get("E_d", 25.0)
-                lattice = values.get("lattice", 0.0)
-                surface = values.get("surface", 3.0)
+                e_disp = values.get("displacement_eV", 25.0)
+                lattice = values.get("lattice_eV", 0.0)
+                surface = values.get("surface_eV", 3.0)
             elif isinstance(values, list):
+                warn_renamed(
+                    "the list form of an element",
+                    "a mapping with displacement_eV, lattice_eV and surface_eV",
+                    stacklevel=4,
+                )
                 default_values = [0.0, 25.0, 0.0, 3.0]
                 if len(values) == 0 or len(values) > 4:
                     raise ValueError("list must be 0 < length < 5")
@@ -100,7 +138,14 @@ class Material:
                 element = Element(element)
 
             self.elements.update(
-                {element: {"stoich": stoich, "E_d": e_disp, "lattice": lattice, "surface": surface}}
+                {
+                    element: _ElementEntry(
+                        stoich=stoich,
+                        displacement_eV=e_disp,
+                        lattice_eV=lattice,
+                        surface_eV=surface,
+                    )
+                }
             )
 
         # Normalize the Chemical Composisiton to 1.0
@@ -108,7 +153,7 @@ class Material:
             self.elements[element]["stoich"] /= stoich_sum
 
     @classmethod
-    def from_formula(cls, chemical_formula, density, phase=0):
+    def from_formula(cls, chemical_formula, density, phase=0, *, thresholds=None):
         """Creation Material from chemical formula string and density
 
         Parameters
@@ -119,6 +164,10 @@ class Material:
             density [g/cm^3] of material
         phase : :obj:`int`, optional
             phase of material (solid = 0, gas = 1). Default solid (0).
+        thresholds : :obj:`dict`, optional
+            per-element energies keyed by element symbol, e.g.
+            ``{"C": {"displacement_eV": 28}}`` (keys ``displacement_eV``, ``lattice_eV``,
+            ``surface_eV``)
 
         Notes
         -----
@@ -130,8 +179,26 @@ class Material:
 
         Chemical Formula will be normalized to 1.0
         """
-        elements = cls._formula_to_elements(chemical_formula)
-        return Material(elements, density, phase)
+        elements = cls._apply_thresholds(cls._formula_to_elements(chemical_formula), thresholds)
+        return cls(elements, density, phase)
+
+    @staticmethod
+    def _apply_thresholds(elements, thresholds):
+        """Turn ``{Element: stoich}`` into mapping specs carrying the given thresholds"""
+        if not thresholds:
+            return elements
+        by_symbol = {element.symbol: element for element in elements}
+        unknown = set(thresholds) - set(by_symbol)
+        if unknown:
+            raise ValueError(f"thresholds for elements not in the formula: {sorted(unknown)}")
+        result = {}
+        for element, stoich in elements.items():
+            extra = dict(thresholds.get(element.symbol, {}))
+            bad = set(extra) - set(_DEFAULTS)
+            if bad:
+                raise ValueError(f"unknown threshold keys {sorted(bad)}; use {sorted(_DEFAULTS)}")
+            result[element] = {"stoich": stoich, **extra}
+        return result
 
     @staticmethod
     def _formula_to_elements(chemical_formula):

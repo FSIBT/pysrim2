@@ -52,18 +52,26 @@ def reference_trim():
 
 def three_layer_trim():
     w = Layer(
-        {"W": {"stoich": 1.0, "E_d": 21.0, "lattice": 2.1, "surface": 3.1}}, 19.3, thickness_nm=100
+        {"W": {"stoich": 1.0, "displacement_eV": 21.0, "lattice_eV": 2.1, "surface_eV": 3.1}},
+        19.3,
+        thickness_nm=100,
     )
     sio2 = Layer(
         {
-            "Si": {"stoich": 1, "E_d": 22.0, "lattice": 2.2, "surface": 3.2},
-            "O": {"stoich": 2, "E_d": 23.0, "lattice": 2.3, "surface": 3.3},
+            "Si": {"stoich": 1, "displacement_eV": 22.0, "lattice_eV": 2.2, "surface_eV": 3.2},
+            "O": {"stoich": 2, "displacement_eV": 23.0, "lattice_eV": 2.3, "surface_eV": 3.3},
         },
         2.33,
         thickness_nm=123.45,
         name="SiO2",
     )
-    si = Layer({"Si": [1.0, 35.0, 0.0, 3.0]}, 2.32, thickness_nm=98.76, phase=1, name="Silicon")
+    si = Layer(
+        {"Si": {"stoich": 1.0, "displacement_eV": 35.0}},
+        2.32,
+        thickness_nm=98.76,
+        phase=1,
+        name="Silicon",
+    )
     return TRIM(
         Target([w, sio2, si]),
         Ion("Ni", energy_keV=1234, mass_amu=58.7),
@@ -532,7 +540,11 @@ def test_unnamed_layers_get_a_default_name_in_spec_and_trim_in(tmp_path):
 def test_unnamed_layer_name_agrees_between_run_yaml_and_layer(tmp_path):
     from srim import Ion, Layer, Target
 
-    layer = Layer({"Si": [1.0, 25.0, 0.0, 3.0], "C": [1.0, 28.0, 0.0, 3.0]}, 3.21, thickness_nm=100)
+    layer = Layer(
+        {"Si": {"stoich": 1.0}, "C": {"stoich": 1.0, "displacement_eV": 28.0}},
+        3.21,
+        thickness_nm=100,
+    )
     assert layer.name == "Si+C"
     trim = TRIM(Target([layer]), Ion("Ni", energy_keV=1000), number_ions=5, random_seed=1)
     data = trim.to_spec().to_dict()

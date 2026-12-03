@@ -628,9 +628,9 @@ class TRIM:
                     ElementSpec(
                         element.symbol,
                         props["stoich"],
-                        props["E_d"],
-                        props["lattice"],
-                        props["surface"],
+                        props["displacement_eV"],
+                        props["lattice_eV"],
+                        props["surface_eV"],
                         None if element.mass == db_mass else element.mass,
                     )
                 )
@@ -666,9 +666,9 @@ class TRIM:
             for e in layer_spec.elements:
                 elements[Element(e.symbol, e.mass_amu)] = {
                     "stoich": e.stoich,
-                    "E_d": e.displacement_eV,
-                    "lattice": e.lattice_eV,
-                    "surface": e.surface_eV,
+                    "displacement_eV": e.displacement_eV,
+                    "lattice_eV": e.lattice_eV,
+                    "surface_eV": e.surface_eV,
                 }
             layer = Layer(
                 elements,
@@ -721,9 +721,9 @@ class TRIM:
             for e in layer_spec.elements:
                 elements[Element(e.symbol, e.mass_amu)] = {
                     "stoich": e.stoich,
-                    "E_d": e.displacement_eV,
-                    "lattice": e.lattice_eV,
-                    "surface": e.surface_eV,
+                    "displacement_eV": e.displacement_eV,
+                    "lattice_eV": e.lattice_eV,
+                    "surface_eV": e.surface_eV,
                 }
             layer = Layer(
                 elements,

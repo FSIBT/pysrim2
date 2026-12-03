@@ -1,5 +1,6 @@
 import pytest
 
+from srim._deprecation import Pysrim2DeprecationWarning
 from srim.core.element import Element
 from srim.core.material import Material
 
@@ -16,21 +17,25 @@ from srim.core.material import Material
         ({Element("Au"): {"stoich": 1.0}}, (1.0, 25.0, 0.0, 3.0)),
         ({"Au": {"stoich": 1.0}}, (1.0, 25.0, 0.0, 3.0)),
         (
-            {"Au": {"stoich": 1.0, "E_d": 30.0, "lattice": 1.0, "surface": 1.0}},
+            {"Au": {"stoich": 1.0, "displacement_eV": 30.0, "lattice_eV": 1.0, "surface_eV": 1.0}},
             (1.0, 30.0, 1.0, 1.0),
         ),
     ],
 )
 def test_init_simple_prenormalized(elements, check):
     element = Element("Au")
-    material = Material(elements, 1.0)
+    if any(isinstance(v, list) for v in elements.values()):
+        with pytest.warns(Pysrim2DeprecationWarning, match="mapping"):
+            material = Material(elements, 1.0)
+    else:
+        material = Material(elements, 1.0)
 
     assert len(material.elements) == 1
     assert element in material.elements
     assert abs(material.elements[element]["stoich"] - check[0]) < 1e-6
-    assert abs(material.elements[element]["E_d"] - check[1]) < 1e-6
-    assert abs(material.elements[element]["lattice"] - check[2]) < 1e-6
-    assert abs(material.elements[element]["surface"] - check[3]) < 1e-6
+    assert abs(material.elements[element]["displacement_eV"] - check[1]) < 1e-6
+    assert abs(material.elements[element]["lattice_eV"] - check[2]) < 1e-6
+    assert abs(material.elements[element]["surface_eV"] - check[3]) < 1e-6
     assert material.density == 1.0
 
 
@@ -41,9 +46,9 @@ def test_init_single_normalize():
     assert len(material.elements) == 1
     assert element in material.elements
     assert abs(material.elements[element]["stoich"] - 1.0) < 1e-6
-    assert abs(material.elements[element]["E_d"] - 25.0) < 1e-6
-    assert abs(material.elements[element]["lattice"] - 0.0) < 1e-6
-    assert abs(material.elements[element]["surface"] - 3.0) < 1e-6
+    assert abs(material.elements[element]["displacement_eV"] - 25.0) < 1e-6
+    assert abs(material.elements[element]["lattice_eV"] - 0.0) < 1e-6
+    assert abs(material.elements[element]["surface_eV"] - 3.0) < 1e-6
     assert material.density == 1.0
 
 
@@ -143,3 +148,49 @@ def test_material_equality_not_equal_num_elements():
     material2 = Material({element1: 0.1, element2: 0.9}, 1.0)
 
     assert material1 != material2
+
+
+def test_new_keys_stored():
+    m = Material({"Si": {"stoich": 1.0, "displacement_eV": 15}}, 2.33)
+    entry = m.elements[Element("Si")]
+    assert entry["displacement_eV"] == 15
+    assert entry["lattice_eV"] == 0.0
+    assert entry["surface_eV"] == 3.0
+
+
+def test_old_keys_warn_on_read_and_write():
+    with pytest.warns(Pysrim2DeprecationWarning, match="displacement_eV"):
+        m = Material({"Si": {"stoich": 1.0, "E_d": 15}}, 2.33)
+    entry = m.elements[Element("Si")]
+    assert entry["displacement_eV"] == 15
+    with pytest.warns(Pysrim2DeprecationWarning, match="displacement_eV"):
+        assert entry["E_d"] == 15
+    with pytest.warns(Pysrim2DeprecationWarning, match="lattice_eV"):
+        assert entry.get("lattice") == 0.0
+
+
+def test_list_form_warns():
+    with pytest.warns(Pysrim2DeprecationWarning, match="mapping"):
+        m = Material({"Si": [1.0, 15, 2, 4]}, 2.33)
+    assert m.elements[Element("Si")]["surface_eV"] == 4
+
+
+def test_from_formula_returns_cls_and_takes_thresholds():
+    from srim.core.layer import Layer
+
+    class MyLayer(Layer):
+        pass
+
+    layer = MyLayer.from_formula(
+        "SiC", 3.2, thickness_nm=10, thresholds={"C": {"displacement_eV": 28}}
+    )
+    assert type(layer) is MyLayer
+    assert layer.elements[Element("C")]["displacement_eV"] == 28
+    assert layer.elements[Element("Si")]["displacement_eV"] == 25.0
+
+    class MyMaterial(Material):
+        pass
+
+    m = MyMaterial.from_formula("SiC", 3.2, thresholds={"Si": {"surface_eV": 5}})
+    assert type(m) is MyMaterial
+    assert m.elements[Element("Si")]["surface_eV"] == 5

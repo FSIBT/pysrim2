@@ -12,9 +12,9 @@ class Layer(Material):
     elements : :obj:`dict`
         dictionary of elements (:class:`srim.core.elements.Element`, :obj:`str`, or :obj:`int`) with properties
          - ``stoich``  (float, int, required): Stoichiometry of element (fraction)
-         - ``E_d``     (float, int, optional): Displacement energy [eV] default 25.0 eV
-         - ``lattice`` (float, int, optional): Lattice binding energies [eV] default 0.0 eV
-         - ``surface`` (float, int, optional): Surface binding energies [eV] default 3.0 eV
+         - ``displacement_eV`` (float, int, optional): Displacement energy [eV] default 25.0 eV
+         - ``lattice_eV`` (float, int, optional): Lattice binding energy [eV] default 0.0 eV
+         - ``surface_eV`` (float, int, optional): Surface binding energy [eV] default 3.0 eV
     density : :obj:`float`
        density [g/cm^3] of material
     width : :obj:`float`, optional
@@ -33,15 +33,15 @@ class Layer(Material):
     >>> Layer({
         'Si': {
            'stoich': 0.5,
-           'E_d': 35.0, # Displacement Energy [eV]
-           'lattice': 0.0,
-           'surface': 3.0
+           'displacement_eV': 35.0, # Displacement Energy [eV]
+           'lattice_eV': 0.0,
+           'surface_eV': 3.0
         },
         'C': {
            'stoich': 0.5,
-           'E_d': 20.0, # Displacement Energy [eV]
-           'lattice': 0.0,
-           'surface': 3.0
+           'displacement_eV': 20.0, # Displacement Energy [eV]
+           'lattice_eV': 0.0,
+           'surface_eV': 3.0
     }, density=3.21, thickness_nm=1000.0)
     """
 
@@ -67,7 +67,15 @@ class Layer(Material):
     @classmethod
     @keyword_only(4, ("phase", "name"))
     def from_formula(
-        cls, chemical_formula, density, width=None, *, thickness_nm=None, phase=0, name=None
+        cls,
+        chemical_formula,
+        density,
+        width=None,
+        *,
+        thickness_nm=None,
+        phase=0,
+        name=None,
+        thresholds=None,
     ):
         """Creation Layer from chemical formula string, density, width, phase, and name
 
@@ -87,15 +95,17 @@ class Layer(Material):
         name : :obj:`str`, optional
             name of the Layer (defaults to ``chemical_formula``, e.g. ``SiC``; unlike
             :class:`Layer`, which joins the element symbols with "+")
+        thresholds : :obj:`dict`, optional
+            per-element energies keyed by element symbol, e.g.
+            ``{"C": {"displacement_eV": 28}}``
 
         Notes
         -----
-            This method is not used as much since you do not have an
-            easy way to set the displacement energy.
+            Use ``thresholds`` to set the displacement, lattice or surface energies.
         """
-        elements = cls._formula_to_elements(chemical_formula)
+        elements = cls._apply_thresholds(cls._formula_to_elements(chemical_formula), thresholds)
         thickness_nm = cls._resolve_thickness(width, thickness_nm)
-        return Layer(
+        return cls(
             elements, density, thickness_nm=thickness_nm, phase=phase, name=name or chemical_formula
         )
 

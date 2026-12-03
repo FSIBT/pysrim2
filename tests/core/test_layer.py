@@ -17,8 +17,8 @@ def test_unnamed_layer_is_named_after_its_elements():
     from srim import Layer
 
     elements = {
-        "Si": {"stoich": 0.5, "E_d": 35.0, "lattice": 0.0, "surface": 3.0},
-        "C": {"stoich": 0.5, "E_d": 20.0, "lattice": 0.0, "surface": 3.0},
+        "Si": {"stoich": 0.5, "displacement_eV": 35.0, "lattice_eV": 0.0, "surface_eV": 3.0},
+        "C": {"stoich": 0.5, "displacement_eV": 20.0, "lattice_eV": 0.0, "surface_eV": 3.0},
     }
     assert Layer(elements, 3.21, thickness_nm=100).name == "Si+C"
     assert Layer(elements, 3.21, thickness_nm=100, name=None).name == "Si+C"

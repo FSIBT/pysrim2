@@ -14,12 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Deprecated
 
 - Units now live in the names. `Ion(energy)` in eV, `Ion.energy` and `Ion(mass=)` are deprecated for `energy_keV` and `mass_amu`; `Layer(width)` in Angstrom and `Layer.width` for `thickness_nm` (also in `Layer.from_formula`); `TRIMSettings(angle_ions)` for `angle_deg`; `SRSettings(energy_min)` in eV for `energy_min_keV`. Passing `phase`, `name` or the ion mass positionally is deprecated. All are removed in 1.0 and warn with `Pysrim2DeprecationWarning`. `TRIM.IN` and the SR input file are unchanged.
+- Element entries of `Material`/`Layer` use the `run.yaml` names: `displacement_eV`, `lattice_eV` and `surface_eV` replace `E_d`, `lattice` and `surface` (in the input mapping and when reading `layer.elements[el][...]`); the old keys and the list form `[stoich, E_d, lattice, surface]` warn with `Pysrim2DeprecationWarning` and are removed in 1.0.
 
 ### Added
 
+- `Material.from_formula` and `Layer.from_formula` take `thresholds=`, e.g. `{"C": {"displacement_eV": 28}}`, keyed by element symbol.
 - `srim` exports `TRIMSettings`, `SRSettings` and the exceptions (`SpecError`, `SRIMRunError`,
   `SRIMProcessError`, `SRIMOutputParseError`) and `Pysrim2DeprecationWarning`, the category of
   every deprecation warning in 0.15.
+
+### Fixed
+
+- `Material.from_formula` and `Layer.from_formula` return an instance of the subclass they are called on (they always returned a plain `Material`/`Layer`).
 
 ## [0.14.1] - 2026-12-02
 

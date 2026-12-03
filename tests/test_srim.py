@@ -92,15 +92,15 @@ def test_simple_srim_init():
         {
             "Si": {
                 "stoich": 0.5,
-                "E_d": 35.0,  # Displacement Energy
-                "lattice": 0.0,
-                "surface": 3.0,
+                "displacement_eV": 35.0,  # Displacement Energy
+                "lattice_eV": 0.0,
+                "surface_eV": 3.0,
             },
             "C": {
                 "stoich": 0.5,
-                "E_d": 20.0,  # Displacement Energy
-                "lattice": 0.0,
-                "surface": 3.0,
+                "displacement_eV": 20.0,  # Displacement Energy
+                "lattice_eV": 0.0,
+                "surface_eV": 3.0,
             },
         },
         density=3.21,
@@ -180,8 +180,8 @@ def test_sr_run_reads_results_from_relative_srim_directory(tmp_path, monkeypatch
 
     layer = Layer(
         {
-            "Si": {"stoich": 0.5, "E_d": 35.0, "lattice": 0.0, "surface": 3.0},
-            "C": {"stoich": 0.5, "E_d": 20.0, "lattice": 0.0, "surface": 3.0},
+            "Si": {"stoich": 0.5, "displacement_eV": 35.0, "lattice_eV": 0.0, "surface_eV": 3.0},
+            "C": {"stoich": 0.5, "displacement_eV": 20.0, "lattice_eV": 0.0, "surface_eV": 3.0},
         },
         density=3.21,
         thickness_nm=1000,
@@ -233,7 +233,7 @@ def test_trim_run_reads_results_from_relative_srim_directory(tmp_path, monkeypat
     srim_directory.mkdir()
 
     layer = Layer(
-        {"Si": {"stoich": 1.0, "E_d": 35.0, "lattice": 0.0, "surface": 3.0}},
+        {"Si": {"stoich": 1.0, "displacement_eV": 35.0, "lattice_eV": 0.0, "surface_eV": 3.0}},
         density=2.32,
         thickness_nm=1000,
     )

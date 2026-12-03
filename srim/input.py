@@ -165,7 +165,7 @@ class TRIMInput:
 
         for layer in self._trim.target.layers:
             for element in layer.elements:
-                ed_str += " {}".format(layer.elements[element]["E_d"])
+                ed_str += " {}".format(layer.elements[element]["displacement_eV"])
         return ed_str + self.newline
 
     def _write_lattice_binding(self):
@@ -173,7 +173,7 @@ class TRIMInput:
 
         for layer in self._trim.target.layers:
             for element in layer.elements:
-                lattice_str += " {}".format(layer.elements[element]["lattice"])
+                lattice_str += " {}".format(layer.elements[element]["lattice_eV"])
         return lattice_str + self.newline
 
     def _write_surface_binding(self):
@@ -181,7 +181,7 @@ class TRIMInput:
 
         for layer in self._trim.target.layers:
             for element in layer.elements:
-                surface_str += " {}".format(layer.elements[element]["surface"])
+                surface_str += " {}".format(layer.elements[element]["surface_eV"])
         return surface_str + self.newline
 
     def _write_version(self):

@@ -17,15 +17,15 @@ class Target:
     >>> Target([Layer({
         'Si': {
            'stoich': 0.5,
-           'E_d': 35.0, # Displacement Energy [eV]
-           'lattice': 0.0,
-           'surface': 3.0
+           'displacement_eV': 35.0, # Displacement Energy [eV]
+           'lattice_eV': 0.0,
+           'surface_eV': 3.0
         },
         'C': {
            'stoich': 0.5,
-           'E_d': 20.0, # Displacement Energy [eV]
-           'lattice': 0.0,
-           'surface': 3.0
+           'displacement_eV': 20.0, # Displacement Energy [eV]
+           'lattice_eV': 0.0,
+           'surface_eV': 3.0
     }, density=3.21, thickness_nm=1000.0)])
     """
 
