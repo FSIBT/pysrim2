@@ -1676,8 +1676,7 @@ def _require_srim():
     directory = srim_dir()
     if not os.path.isfile(os.path.join(directory, "TRIM.exe")):
         raise FileNotFoundError(
-            f"SRIM is not installed in {directory} (no TRIM.exe); install it with "
-            "'pysrim2 install', or pass runner="
+            f"no SRIM found in {directory}; run: pysrim2 install srim (or set PYSRIM2_SRIM_DIR)"
         )
 
 

@@ -37,7 +37,7 @@ from typing import Any
 
 import yaml
 
-from .._renames import rename_builtin, rename_column
+from .._renames import _scale, rename_builtin, rename_column
 from ..spec import RunSpec, SpecError, required_schema, schema_text
 from .extract import reference, resolve
 from .precision import Precision
@@ -233,11 +233,7 @@ def _translate_section(section: Mapping) -> dict:
             new, factor = found
             precision["target"] = new
             if "abs" in precision and isinstance(precision["abs"], (int, float)):
-                precision["abs"] = (
-                    precision["abs"] / round(1 / factor)
-                    if factor < 1
-                    else (precision["abs"] * factor)
-                )
+                precision["abs"] = _scale(precision["abs"], factor)
         out["precision"] = precision
     entries = out.get("extract")
     if isinstance(entries, list):
