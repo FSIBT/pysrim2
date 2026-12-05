@@ -1672,12 +1672,17 @@ def _retry_count(retries) -> int:
     return int(retries)
 
 
-def _require_srim():
+def _require_srim(runner_hint: bool = True):
+    """Raise FileNotFoundError when the SRIM folder has no TRIM.exe.
+
+    ``runner_hint`` adds "or pass runner=", which only helps Python callers of ``run_scan``.
+    """
     directory = srim_dir()
     if not os.path.isfile(os.path.join(directory, "TRIM.exe")):
-        raise FileNotFoundError(
-            f"no SRIM found in {directory}; run: pysrim2 install srim (or set PYSRIM2_SRIM_DIR)"
+        ways = (
+            "or set PYSRIM2_SRIM_DIR, or pass runner=" if runner_hint else "or set PYSRIM2_SRIM_DIR"
         )
+        raise FileNotFoundError(f"no SRIM found in {directory}; run: pysrim2 install srim ({ways})")
 
 
 def _prune_old_runs():

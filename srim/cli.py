@@ -421,7 +421,7 @@ def _no_srim() -> str | None:
     from srim.scan.executor import _require_srim
 
     try:
-        _require_srim()
+        _require_srim(runner_hint=False)
     except FileNotFoundError as exc:
         return str(exc)
     return None

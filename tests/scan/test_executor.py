@@ -1011,3 +1011,17 @@ def test_a_run_file_the_run_wrote_is_kept(tmp_path, monkeypatch):
     (point,) = scan.points()
     text = (folder / "points" / point.id[:16] / "run.yaml").read_text(encoding="utf-8")
     assert "srim_sha256: abc123" in text
+
+
+def test_run_scan_without_srim_names_install_and_runner(tmp_path, monkeypatch):
+    """Library callers are told both ways out: install SRIM, or pass runner=."""
+    import pytest
+
+    from srim.scan.executor import _require_srim
+
+    monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(tmp_path))
+    with pytest.raises(FileNotFoundError) as info:
+        _require_srim()
+    message = str(info.value)
+    assert "pysrim2 install srim" in message
+    assert "runner=" in message
