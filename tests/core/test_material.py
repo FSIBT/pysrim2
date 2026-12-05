@@ -185,9 +185,13 @@ def test_old_keys_alias_update_and_ior():
     assert entry["displacement_eV"] == 30
     assert entry["lattice_eV"] == 2
     assert set(dict.keys(entry)) == {"stoich", "displacement_eV", "lattice_eV", "surface_eV"}
-    with pytest.warns(Pysrim2DeprecationWarning), pytest.raises(KeyError, match="nope|E_d"):
-        entry.pop("E_d")
-        entry.pop("E_d")
+    with pytest.warns(Pysrim2DeprecationWarning, match="displacement_eV"):
+        assert entry.pop("E_d") == 30  # pops the new key, and the old name is warned about
+    assert "displacement_eV" not in dict.keys(entry)
+    with pytest.warns(Pysrim2DeprecationWarning), pytest.raises(KeyError, match="E_d"):
+        entry.pop("E_d")  # gone now: the KeyError names the key that was asked for
+    with pytest.warns(Pysrim2DeprecationWarning):
+        assert entry.pop("E_d", "default") == "default"
 
 
 def test_list_form_warns():
