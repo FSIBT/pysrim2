@@ -157,3 +157,24 @@ def test_a_caller_cannot_change_the_cached_df_or_metadata():
     pd.testing.assert_frame_equal(results.df, original)
     results.metadata["n_ions"] = -5
     assert results.metadata.get("n_ions") != -5
+
+
+def test_large_units_in_the_table_are_converted_to_nm_and_keV(tmp_path):
+    """Rows with the units the fixture does not have: GeV, and ranges in cm, m and km."""
+    lines = RAW.split(b"\r\n")
+    first = next(i for i, line in enumerate(lines) if line.startswith(b"999.999 eV"))
+    lines[first] = b"   2.50 GeV   1.599E-01  2.126E+00    1.5 m         2.0 km        3.0 cm  "
+    lines[first + 1] = b"   0.50 MeV   1.677E-01  2.230E+00    4.0 mm        5.0 um        6.0 A   "
+    (tmp_path / "SR_OUTPUT.txt").write_bytes(b"\r\n".join(lines))
+    df = SRResults(str(tmp_path)).df
+    assert df["energy_keV"].iloc[0] == pytest.approx(2.5e6)
+    assert df["projected_range_nm"].iloc[0] == pytest.approx(1.5e9)
+    assert df["longitudinal_straggling_nm"].iloc[0] == pytest.approx(2.0e12)
+    assert df["lateral_straggling_nm"].iloc[0] == pytest.approx(3.0e7)
+    assert df["energy_keV"].iloc[1] == pytest.approx(500.0)
+    assert df["projected_range_nm"].iloc[1] == pytest.approx(4.0e6)
+    assert df["longitudinal_straggling_nm"].iloc[1] == pytest.approx(5.0e3)
+    assert df["lateral_straggling_nm"].iloc[1] == pytest.approx(0.6)
+    # the other rows are untouched
+    rest = SRResults(SRIM).df.iloc[2:].reset_index(drop=True)
+    pd.testing.assert_frame_equal(df.iloc[2:].reset_index(drop=True), rest)
