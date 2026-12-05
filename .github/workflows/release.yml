@@ -47,6 +47,22 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # A version tag is published only when the tests and the container image pass. Each
+  # runs here for the tagged commit (the container workflow also tags and pushes the
+  # image, as it did when it ran on the tag itself).
+  tests:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  container:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    uses: ./.github/workflows/container.yml
+    permissions:
+      contents: read
+      packages: write
+
   publish-testpypi:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.testpypi
@@ -69,7 +85,7 @@ jobs:
           repository-url: https://test.pypi.org/legacy/
 
   publish-pypi:
-    needs: build
+    needs: [build, tests, container]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     environment:

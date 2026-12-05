@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A version tag is published to PyPI only after the tests and the container image build and pass: the release workflow runs the ci and container workflows for the tag first.
+
+### Fixed
+
+- Test coverage was under-reported from 0.15.0 (83 % instead of about 92 %; 57 % on Python 3.15, below its minimum): the pytest `filterwarnings` setting imported `srim` before coverage started. The deprecation filter is now set by a fixture in `tests/conftest.py`.
+- The real-SRIM test of B into Au on Si compared a depth in Å with the reference in nm, and a recent-files test used a path that is not absolute on Windows.
+
 ## [0.15.0] - 2026-12-03
 
 ### Breaking
