@@ -1,6 +1,7 @@
 """The headless backend edits the run setup without a window: values, sections, files, undo."""
 
 import pytest
+import yaml
 
 from srim.mcp.backend import BackendError, NeedsApp
 from srim.mcp.headless import HeadlessBackend
@@ -237,6 +238,26 @@ def test_set_section_round_trips_what_get_setup_returns(tmp_path, name):
     assert b.get_setup()["setup"] == setup
 
 
+@pytest.mark.parametrize("name", ["ion", "target", "settings", "beam", "scan", "run"])
+def test_set_section_round_trips_in_a_live_session_and_keeps_it_live(tmp_path, name):
+    b = valid_setup(HeadlessBackend(tmp_path))
+    b.set_section("settings", {"description": "round trip"})
+    b.set_section("beam", {"mode": "exact"})
+    b.set_section("run", {"live": True})
+    before = b.get_setup()
+    assert before["live"] is True
+    setup = before["setup"]
+    if name == "run":  # the alias takes the top-level scalars, settings and beam
+        keys = ("number_ions", "calculation", "seed", "settings", "beam")
+        value = {k: setup[k] for k in keys if k in setup}
+    else:
+        value = setup.get(name)  # a live session has no scan: None
+    b.set_section(name, value)
+    after = b.get_setup()
+    assert after["live"] is True
+    assert after["setup"] == setup
+
+
 def test_a_section_name_that_is_not_one_is_refused_and_lists_the_names(tmp_path):
     b = HeadlessBackend(tmp_path)
     with pytest.raises(BackendError, match="settings"):
@@ -247,10 +268,15 @@ def test_settings_and_beam_sections_set_those_keys(tmp_path):
     b = valid_setup(HeadlessBackend(tmp_path))
     b.set_section("settings", {"description": "mine"})
     assert b.get_setup()["setup"]["settings"] == {"description": "mine"}
-    b.set_section("beam", {"mode": "exact"})
-    assert b._doc["beam"] == {"mode": "exact"}
-    b.set_section("beam", None)  # no beam options: a plain beam
-    assert "beam" not in b._doc
+    b.set_section("beam", {"mode": "exact"})  # a plain beam has no beam options
+    assert "beam" not in b.get_setup()["setup"]
+    # with an energy distribution the beam options are part of the setup
+    b.set_section("ion", {**n15_ion(), "energy_keV": {"uniform": {"low": 30, "high": 50}}})
+    assert b.get_setup()["setup"]["beam"] == {"mode": "exact"}
+    b.set_section("beam", {"mode": "exact", "max_bins": 50})
+    assert b.get_setup()["setup"]["beam"] == {"mode": "exact", "max_bins": 50}
+    b.set_section("beam", None)  # no beam options: the default (exact for calculation 1)
+    assert "beam" not in b.get_setup()["setup"]
 
 
 # --- the live flag is session-only: get_setup()["live"], never in the file ---------------------
@@ -292,8 +318,9 @@ def test_live_is_not_saved_and_a_reopened_file_is_not_live(tmp_path):
     b.save_setup("live.yaml")
     assert b.get_setup()["live"] is True  # the session keeps it
     text = (tmp_path / "live.yaml").read_text()
-    assert "scan" not in RunSpec.from_yaml(tmp_path / "live.yaml").to_dict()
-    assert "scan:" not in text
+    document = yaml.safe_load(text)
+    assert set(document) == {"version", "spec", "provenance"}  # no scan section, no flag
+    assert "scan" not in document["spec"] and "live" not in text
     reopened = HeadlessBackend(tmp_path / "again")
     reopened.open_setup(str(tmp_path / "live.yaml"))
     assert reopened.get_setup()["live"] is False

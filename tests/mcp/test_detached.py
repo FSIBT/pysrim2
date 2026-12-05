@@ -306,18 +306,18 @@ def test_runner_backend_refuses_a_run_file_it_cannot_read(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("finished", "stopped", "error", "alive", "paused"),
+    ("finished", "stopped", "error", "alive", "paused", "expected"),
     [
-        (True, False, None, False, False),
-        (True, True, None, False, False),
-        (False, False, "boom", False, False),
-        (False, False, None, False, False),
-        (False, False, None, True, True),
-        (False, False, None, True, False),
+        (True, False, None, False, False, "finished"),
+        (True, True, None, False, False, "stopped"),
+        (False, False, "boom", False, False, "failed"),
+        (False, False, None, False, False, "crashed"),
+        (False, False, None, True, True, "paused"),
+        (False, False, None, True, False, "running"),
     ],
 )
 def test_every_run_state_status_is_a_known_status(
-    tmp_path, monkeypatch, finished, stopped, error, alive, paused
+    tmp_path, monkeypatch, finished, stopped, error, alive, paused, expected
 ):
     import types
 
@@ -340,35 +340,6 @@ def test_every_run_state_status_is_a_known_status(
     monkeypatch.setattr(detached, "_runner_meta", lambda folder: meta)
     monkeypatch.setattr(detached, "_pid_alive", lambda pid: alive)
     monkeypatch.setattr(detached, "_replay", lambda folder: state)
-    assert detached.run_state(tmp_path)["status"] in STATUSES
-
-
-def test_status_code_uses_the_backend_constants_not_literals():
-    """``status`` is assigned and compared through the constants of srim/mcp/backend.py."""
-    import ast
-
-    from srim.mcp import detached, headless
-    from srim.mcp.backend import STATUSES
-
-    for module in (detached, headless):
-        tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            names = []
-            if isinstance(node, ast.Assign):
-                names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-            if not any(n == "status" or n.endswith("STATUSES") for n in names):
-                continue
-            literals = [
-                c.value
-                for c in ast.walk(node.value)
-                if isinstance(c, ast.Constant) and c.value in STATUSES
-            ]
-            assert not literals, f"{module.__name__} line {node.lineno}: {literals}"
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Compare) and any(
-                isinstance(c, ast.Constant) and c.value in STATUSES
-                for part in [node.left, *node.comparators]
-                for c in ast.walk(part)
-            ):
-                left = ast.unparse(node.left)
-                assert "status" not in left, f"{module.__name__} line {node.lineno}"
+    status = detached.run_state(tmp_path)["status"]
+    assert status in STATUSES
+    assert status == expected

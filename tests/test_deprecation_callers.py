@@ -8,10 +8,10 @@ the case runs in this file, so the warning's ``filename`` must be this file.
 import warnings
 from pathlib import Path
 
+import deprecation_caller as caller
 import pytest
 import yaml
 
-import deprecation_caller as caller
 import srim
 from srim import SR, TRIM, Ion, Layer, SRSettings, TRIMSettings
 from srim._deprecation import Pysrim2DeprecationWarning

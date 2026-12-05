@@ -196,6 +196,20 @@ def test_list_runs_is_newest_first(tmp_path):
     assert {r["status"] for r in listed} <= set(STATUSES)
 
 
+def test_a_run_folder_that_cannot_be_read_is_listed_as_unreadable(tmp_path):
+    from srim.mcp.backend import STATUSES
+    from srim.mcp.detached import PID_FILE
+
+    b = boron_setup(HeadlessBackend(tmp_path))
+    b.save_setup("boron.yaml")
+    folder = tmp_path / "boron-runs" / "20260101T000000Z"
+    make_run_folder(folder, tmp_path / "boron.yaml")
+    (folder / PID_FILE).write_text("not json", encoding="utf-8")
+    (listed,) = HeadlessBackend(tmp_path).list_runs("boron.yaml")
+    assert listed["status"] == "unreadable" and listed["status"] in STATUSES
+    (folder / PID_FILE).unlink()  # the fixture that stops runners reads it at teardown
+
+
 def test_run_status_without_a_run_says_so(tmp_path):
     b = boron_setup(HeadlessBackend(tmp_path))
     b.save_setup("boron.yaml")
