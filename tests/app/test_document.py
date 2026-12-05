@@ -539,6 +539,7 @@ def test_every_histogram_place_is_copied_next_to_the_setup_and_survives_a_move(
     node = again.doc["ion"]
     for name in place:
         node = node[name]
-    assert Path(node["histogram"]["file"]).resolve() == (
-        moved_folder / "beam" / "spread.txt"
-    ).resolve()
+    assert (
+        Path(node["histogram"]["file"]).resolve()
+        == (moved_folder / "beam" / "spread.txt").resolve()
+    )
