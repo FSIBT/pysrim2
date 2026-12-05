@@ -231,7 +231,9 @@ def test_a_per_length_goal_refusal_says_the_goal_is_now_ten_times_larger():
         _scan_with_precision("vacancies_per_A_per_ion_at_50nm")
     message = str(per_length.value)
     assert "was renamed to 'vacancies_per_nm_per_ion_at_50nm' in 0.15" in message
-    assert "abs: precision goal" in message and "x10" in message and "per nm instead of per" in message
+    assert (
+        "abs: precision goal" in message and "x10" in message and "per nm instead of per" in message
+    )
     with pytest.raises(SpecError) as length:
         _scan_with_precision("mean_depth_A")
     assert "are now in nm" in str(length.value) and "x10" not in str(length.value)

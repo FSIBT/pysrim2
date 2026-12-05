@@ -49,7 +49,7 @@ def has_outputs(point_dir: Path) -> bool:
 
 
 def _read_scan_file(folder: Path) -> Scan:
-    """``scan.yaml`` of a run folder; old column names are translated only if it is from before 0.15."""
+    """``scan.yaml`` of a run folder; old names are translated only when it is from before 0.15."""
     path = folder / "scan.yaml"
     return Scan._read_yaml(path, translate=written_before_015(path))
 

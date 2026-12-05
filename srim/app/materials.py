@@ -143,9 +143,7 @@ def _merge_elements(new: list[dict], old: Any) -> list[dict]:
             (
                 i
                 for i in range(len(old))
-                if i not in used
-                and same_symbol(i, element)
-                and known(old[i]) == known(element)
+                if i not in used and same_symbol(i, element) and known(old[i]) == known(element)
             ),
             None,
         )

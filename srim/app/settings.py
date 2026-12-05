@@ -54,9 +54,7 @@ def _file_version(data: dict) -> int:
     return FILE_VERSION
 
 
-def read_envelope(
-    path: Path, key: str, *, strict: bool = False
-) -> tuple[int, dict, list | None]:
+def read_envelope(path: Path, key: str, *, strict: bool = False) -> tuple[int, dict, list | None]:
     """Read a list file: ``(version, other top-level keys, the list)``.
 
     The old bare list reads as version 1 with no other keys. A missing or broken file, or one
