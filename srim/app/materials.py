@@ -92,7 +92,7 @@ def _to_json(material: UserMaterial) -> dict:
 
 def _loads_in_full(path: Path) -> bool:
     """True when the file is a list whose every entry is a material (an empty list too)."""
-    _, _, data = read_envelope(path, "materials")
+    _, _, data = read_envelope(path, "materials", strict=True)
     return data is not None and all(_material(raw) is not None for raw in data)
 
 
@@ -106,24 +106,55 @@ def _keep_damaged_copy(path: Path) -> None:
         shutil.copyfile(path, path.with_name(path.name + ".bak"))
 
 
-def load_user_materials(path: Path | None = None) -> list[UserMaterial]:
-    """The saved materials in file order; a broken file or entry gives none or is skipped."""
+def load_user_materials(path: Path | None = None, *, strict: bool = False) -> list[UserMaterial]:
+    """The saved materials in file order; a broken file or entry gives none or is skipped.
+
+    With ``strict`` a file that cannot be read (other than a missing one) raises
+    :class:`OSError` instead; saving uses it.
+    """
     path = path or materials_path()
-    _, _, data = read_envelope(path, "materials")
+    _, _, data = read_envelope(path, "materials", strict=strict)
     if data is None:
         return []
     return [m for m in (_material(raw) for raw in data) if m is not None]
 
 
 def _merge_elements(new: list[dict], old: Any) -> list[dict]:
-    """``new`` elements with the unknown keys of the old raw element at the same position and
-    symbol."""
+    """``new`` elements with the unknown keys of the old raw elements.
+
+    An element takes the extras of the first unused old element with the same symbol and the
+    same known values (so a material that lists one element twice keeps each entry's extras
+    when one is removed or reordered); failing that, of the old element at the same position
+    when that has the same symbol and is unused."""
     if not isinstance(old, list):
         return new
+    used: set[int] = set()
+
+    def known(raw: dict) -> dict:
+        return {k: v for k, v in raw.items() if k in new_known}
+
+    def same_symbol(i: int, element: dict) -> bool:
+        return isinstance(old[i], dict) and old[i].get("symbol") == element.get("symbol")
+
+    new_known = {key for element in new for key in element}
     out = []
-    for i, element in enumerate(new):
-        raw = old[i] if i < len(old) else None
-        if isinstance(raw, dict) and raw.get("symbol") == element.get("symbol"):
+    for position, element in enumerate(new):
+        match = next(
+            (
+                i
+                for i in range(len(old))
+                if i not in used
+                and same_symbol(i, element)
+                and known(old[i]) == known(element)
+            ),
+            None,
+        )
+        if match is None and position < len(old) and position not in used:
+            if same_symbol(position, element):
+                match = position
+        if match is not None:
+            used.add(match)
+            raw = old[match]
             element = {**{k: v for k, v in raw.items() if k not in element}, **element}
         out.append(element)
     return out
@@ -133,7 +164,7 @@ def _write(path: Path, materials: list[UserMaterial]) -> None:
     """Write ``materials``, keeping the file's version, unknown top-level keys, the unknown keys
     of each entry (matched by name) and of each element (by position and symbol). In a file
     newer than version 1, entries that do not validate are carried through untouched."""
-    version, extras, raw = read_envelope(path, "materials")
+    version, extras, raw = read_envelope(path, "materials", strict=True)
     old = {
         r["name"]: r for r in raw or [] if isinstance(r, dict) and isinstance(r.get("name"), str)
     }
@@ -160,7 +191,7 @@ def save_user_material(material: UserMaterial, path: Path | None = None) -> None
     path = path or materials_path()
     out: list[UserMaterial] = []
     placed = False
-    for existing in load_user_materials(path):
+    for existing in load_user_materials(path, strict=True):
         if existing.name == material.name:
             if not placed:
                 out.append(material)
@@ -176,7 +207,7 @@ def save_user_material(material: UserMaterial, path: Path | None = None) -> None
 def delete_user_material(name: str, path: Path | None = None) -> None:
     """Remove the material called ``name``; nothing is written when there is none."""
     path = path or materials_path()
-    current = load_user_materials(path)
+    current = load_user_materials(path, strict=True)
     kept = [m for m in current if m.name != name]
     if len(kept) != len(current):
         _keep_damaged_copy(path)

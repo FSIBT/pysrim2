@@ -142,3 +142,54 @@ def test_a_newer_settings_file_keeps_its_version_and_unknown_keys(tmp_path):
     assert data["version"] == 2
     assert data["future"] == {"k": 1}
     assert data["theme"] == "dark"
+
+
+def _unreadable(monkeypatch, path):
+    """Reading ``path`` fails with PermissionError (a transient failure); other files read."""
+    from pathlib import Path
+
+    original = Path.read_text
+
+    def read_text(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError("locked by a virus scanner")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+
+
+def test_a_read_error_on_save_leaves_a_newer_file_untouched(tmp_path, monkeypatch):
+    import pytest
+
+    from srim.app.materials import UserMaterial, save_user_material
+    from srim.app.model import new_element
+    from srim.app.recent import RecentEntry, add_recent
+
+    future = json.dumps({"version": 3, "future": [1], "x": [{"keep": "me"}]})
+    for name, save in {
+        "settings.json": lambda p: save_settings(AppSettings(theme="dark"), p),
+        "materials.json": lambda p: save_user_material(
+            UserMaterial("Glass", 2.2, 0, [new_element("Si")]), p
+        ),
+        "recent.json": lambda p: add_recent(RecentEntry("/a/run.yaml", "setup", "t"), p),
+    }.items():
+        path = tmp_path / name
+        path.write_text(future)
+        _unreadable(monkeypatch, path)
+        with pytest.raises(OSError):
+            save(path)
+        monkeypatch.undo()
+        assert path.read_text() == future, name
+        assert not [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
+        assert not (tmp_path / "materials.json.bak").exists()
+
+
+def test_a_read_error_still_loads_as_nothing(tmp_path, monkeypatch):
+    from srim.app.materials import load_user_materials
+    from srim.app.recent import load_recent
+
+    path = tmp_path / "f.json"
+    path.write_text("{}")
+    _unreadable(monkeypatch, path)
+    assert load_user_materials(path) == [] and load_recent(path) == []
+    assert load_settings(path) == AppSettings()

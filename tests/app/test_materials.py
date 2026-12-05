@@ -220,3 +220,16 @@ def test_a_version_1_file_drops_entries_it_cannot_validate(tmp_path):
     out = json.loads(path.read_text(encoding="utf-8"))
     assert [m["name"] for m in out["materials"]] == ["New"]
     assert (tmp_path / "materials.json.bak").exists()
+
+
+def test_an_element_listed_twice_keeps_its_own_extras_when_the_first_is_removed(tmp_path):
+    path = tmp_path / "materials.json"
+    first = {**new_element("Si"), "stoich": 0.3, "zz": "first"}
+    second = {**new_element("Si"), "stoich": 0.7, "zz": "second"}
+    raw = {"name": "Mix", "density_g_cm3": 2.3, "phase": 0, "elements": [first, second]}
+    path.write_text(json.dumps({"version": 3, "materials": [raw]}), encoding="utf-8")
+    kept = {**new_element("Si"), "stoich": 0.7}
+    save_user_material(UserMaterial("Mix", 2.3, 0, [kept]), path)
+    out = json.loads(path.read_text(encoding="utf-8"))
+    (mix,) = out["materials"]
+    assert [e["zz"] for e in mix["elements"]] == ["second"]

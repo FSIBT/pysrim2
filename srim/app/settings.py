@@ -54,15 +54,25 @@ def _file_version(data: dict) -> int:
     return FILE_VERSION
 
 
-def read_envelope(path: Path, key: str) -> tuple[int, dict, list | None]:
+def read_envelope(
+    path: Path, key: str, *, strict: bool = False
+) -> tuple[int, dict, list | None]:
     """Read a list file: ``(version, other top-level keys, the list)``.
 
     The old bare list reads as version 1 with no other keys. A missing or broken file, or one
-    whose ``key`` is not a list, gives ``None`` for the list.
+    whose ``key`` is not a list, gives ``None`` for the list. Only a missing file counts as no
+    file: with ``strict`` (what a save uses) any other :class:`OSError` is raised, so a
+    temporary read failure never leads to a rewrite that drops a newer version's data.
     """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return FILE_VERSION, {}, None
+    except OSError:
+        if strict:
+            raise
+        return FILE_VERSION, {}, None
+    except ValueError:
         return FILE_VERSION, {}, None
     if isinstance(data, list):
         return FILE_VERSION, {}, data

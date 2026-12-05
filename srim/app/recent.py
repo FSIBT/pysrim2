@@ -72,9 +72,9 @@ def add_recent(entry: RecentEntry, path: Path | None = None) -> None:
     keep :data:`RECENT_LIMIT` entries. The file is written atomically."""
     path = path or recent_path()
     entry = RecentEntry(os.path.abspath(entry.path), entry.kind, entry.opened)
+    version, extras, raw = read_envelope(path, "recent", strict=True)  # raises: no rewrite
     rest = [saved for saved in load_recent(path) if saved.path != entry.path]
     entries = [entry, *rest][:RECENT_LIMIT]
-    version, extras, raw = read_envelope(path, "recent")
     old = {
         r["path"]: r for r in raw or [] if isinstance(r, dict) and isinstance(r.get("path"), str)
     }
