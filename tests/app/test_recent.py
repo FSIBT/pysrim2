@@ -122,14 +122,15 @@ def test_the_file_is_versioned_and_an_old_list_is_saved_in_object_form(tmp_path)
 
 def test_a_newer_file_keeps_its_version_and_unknown_keys(tmp_path):
     path = tmp_path / "recent.json"
-    entry = {"path": "/a/run.yaml", "kind": SETUP, "opened": "t", "pinned": True}
+    run = str(tmp_path / "a" / "run.yaml")  # absolute on every OS ("/a/..." is not on Windows)
+    entry = {"path": run, "kind": SETUP, "opened": "t", "pinned": True}
     path.write_text(json.dumps({"version": 2, "future": [1], "recent": [entry]}), encoding="utf-8")
     add_recent(new_entry(tmp_path / "b.yaml", SETUP), path)
-    add_recent(RecentEntry("/a/run.yaml", SETUP, "later"), path)
+    add_recent(RecentEntry(run, SETUP, "later"), path)
     out = json.loads(path.read_text(encoding="utf-8"))
     assert out["version"] == 2
     assert out["future"] == [1]
-    (kept,) = [e for e in out["recent"] if e["path"] == "/a/run.yaml"]
+    (kept,) = [e for e in out["recent"] if e["path"] == run]
     assert kept["pinned"] is True
     assert kept["opened"] == "later"
 

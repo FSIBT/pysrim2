@@ -12,14 +12,14 @@ import pytest
 from srim import SR, TRIM, Ion, Layer, Target
 from srim.output import Results, SRResults
 
-# Mean ion depth in angstrom for 200 B ions at 20 keV, 7 degrees, into 100 nm Au on Si,
-# with random_seed=12345 (wine 10.0, SRIM-2013; reproduced 282.0 in two container runs).
+# Mean ion depth in nm for 200 B ions at 20 keV, 7 degrees, into 100 nm Au on Si,
+# with random_seed=12345 (wine 10.0, SRIM-2013; reproduced 282.0 angstrom in two container runs).
 # Checked within +-30 %.
 REFERENCE_MEAN_DEPTH_NM = 28.2
 
 
 def mean_depth_3d(directory):
-    """Mean of the first coordinate (depth, angstrom) in ``RANGE_3D.txt``."""
+    """Mean depth in nm of the ions in ``RANGE_3D.txt`` (its first coordinate, in angstrom)."""
     depths = []
     path = next(
         p
@@ -32,7 +32,7 @@ def mean_depth_3d(directory):
             if len(parts) == 4 and re.fullmatch(r"\d{7}", parts[0]):
                 depths.append(float(parts[1]))
     assert depths, "no ion positions found in RANGE_3D.txt"
-    return float(np.mean(depths))
+    return float(np.mean(depths)) / 10
 
 
 def test_ni_in_ni_quick_kp():
@@ -59,7 +59,7 @@ def test_b_into_au_on_si():
     assert results.range.depth.shape == (100,)
     assert results.range.ions.sum() > 0
     mean = mean_depth_3d(Path(results.directory))
-    print(f"mean depth from RANGE_3D.txt: {mean:.1f} A")
+    print(f"mean depth from RANGE_3D.txt: {mean:.2f} nm")
     low, high = 0.7 * REFERENCE_MEAN_DEPTH_NM, 1.3 * REFERENCE_MEAN_DEPTH_NM
     assert low <= mean <= high
 

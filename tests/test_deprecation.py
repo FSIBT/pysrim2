@@ -95,3 +95,11 @@ def test_python_w_option_cannot_name_the_category():
         text=True,
     )
     assert result.returncode == 0 and "survived" in result.stdout
+
+
+def test_a_pysrim2_deprecation_fails_a_test_that_does_not_expect_it():
+    """The autouse fixture in conftest.py turns them into errors (not pyproject.toml, see there)."""
+    import warnings
+
+    with pytest.raises(Pysrim2DeprecationWarning):
+        warnings.warn("old name", Pysrim2DeprecationWarning, stacklevel=1)

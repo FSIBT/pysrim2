@@ -4,7 +4,22 @@ Pytest puts this folder on ``sys.path`` (it holds this conftest), so the helper 
 such as ``run_folders``, import by name from any test folder.
 """
 
+import warnings
+
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def deprecations_are_errors():
+    """A pysrim2 deprecation warning fails the test, unless the test expects it (pytest.warns).
+
+    This is set here, not with ``filterwarnings`` in pyproject.toml: pytest resolves that
+    category by importing ``srim`` before coverage starts, so every line run on import (the
+    imports and definitions of each module) would count as never run.
+    """
+    from srim._deprecation import Pysrim2DeprecationWarning
+
+    warnings.filterwarnings("error", category=Pysrim2DeprecationWarning)
 
 
 @pytest.fixture(autouse=True)
