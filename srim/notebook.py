@@ -15,6 +15,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from srim._renames import written_before_015
 from srim.beam import open_results
 from srim.output import Results
 from srim.scan import MergedResults, Scan
@@ -47,6 +48,12 @@ def has_outputs(point_dir: Path) -> bool:
     return (point_dir / "run.yaml").is_file() or (point_dir / "units.csv").is_file()
 
 
+def _read_scan_file(folder: Path) -> Scan:
+    """``scan.yaml`` of a run folder; old column names are translated only if it is from before 0.15."""
+    path = folder / "scan.yaml"
+    return Scan._read_yaml(path, translate=written_before_015(path))
+
+
 def read_run_folder(folder) -> tuple[ScanResult, bool]:
     """The scan result of a run folder, and whether the run finished.
 
@@ -57,7 +64,7 @@ def read_run_folder(folder) -> tuple[ScanResult, bool]:
     folder = Path(folder)
     if (folder / "result" / "scan.csv").is_file():
         return read_scan_result(folder), True
-    scan = Scan._read_yaml(folder / "scan.yaml", translate=True)
+    scan = _read_scan_file(folder)
     rows = []
     for point in scan.points():
         rel = f"points/{point.id[:16]}"
@@ -71,7 +78,7 @@ def read_run_folder(folder) -> tuple[ScanResult, bool]:
 def _read_scan(folder: Path) -> Scan | None:
     """The scan of a run folder (its ``scan.yaml``), or None when it cannot be read."""
     try:
-        return Scan._read_yaml(folder / "scan.yaml", translate=True)
+        return _read_scan_file(folder)
     except Exception:  # a missing, broken or unreadable scan.yaml counts no points
         return None
 

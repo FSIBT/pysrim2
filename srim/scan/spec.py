@@ -208,7 +208,15 @@ def _check_not_renamed(name, where: str) -> None:
     if found is None:
         return
     new, factor = found
-    note = "; values, including an abs: precision goal, are now in nm" if factor == 0.1 else ""
+    if factor == 0.1:
+        note = "; values, including an abs: precision goal, are now in nm"
+    elif factor == 10.0:
+        note = (
+            "; values, including an abs: precision goal, are now per nm instead of per "
+            "\u00c5 (x10: a goal of 0.5 per \u00c5 is 5 per nm)"
+        )
+    else:
+        note = ""
     raise SpecError(f"{where}: {name!r} was renamed to {new!r} in 0.15{note}")
 
 

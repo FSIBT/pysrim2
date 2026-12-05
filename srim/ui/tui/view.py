@@ -21,6 +21,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from srim._renames import written_before_015
 from srim.scan import Scan
 from srim.scan.events import ScanPaused, event_from_dict
 from srim.spec import SpecError
@@ -168,7 +169,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     folder = Path(args.folder)
     try:
-        scan = Scan._read_yaml(folder / "scan.yaml", translate=True)
+        scan_file = folder / "scan.yaml"
+        scan = Scan._read_yaml(scan_file, translate=written_before_015(scan_file))
         check_plot(scan.param_names, args.plot)
     except (OSError, SpecError, ValueError) as exc:
         print(f"{folder}: not a scan folder ({exc})", file=sys.stderr)

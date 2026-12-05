@@ -174,3 +174,64 @@ def test_user_extractor_names_ending_in_a_unit_are_accepted():
     for name in ("depth_A", "energy_eV", "num_ions", "knock_ons_per_A_per_ion_at_12.5nm"):
         with pytest.raises(SpecError, match="was renamed"):
             _check_not_renamed(name, "scan.extract[0]")
+
+
+def _folder_with_precision(tmp_path, version):
+    """The 0.14 fixture, unfinished, its scan.yaml stamped ``version`` with a precision goal
+    on the column ``my_depth_A`` (a user column)."""
+    folder = shutil.copytree(FIXTURE, tmp_path / "s")
+    shutil.rmtree(folder / "result")
+    path = folder / "scan.yaml"
+    document = yaml.safe_load(path.read_text())
+    document["provenance"]["pysrim2_version"] = version
+    document["scan"].pop("ions")
+    document["scan"]["precision"] = {"target": "my_depth_A", "abs": 5}
+    document["scan"]["extract"] = ["implant_summary"]
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    return folder
+
+
+@pytest.mark.parametrize(
+    ("version", "target", "goal"),
+    [("0.15.0", "my_depth_A", 5), ("0.14.1", "my_depth_nm", 0.5)],
+)
+def test_the_readers_of_a_run_folder_gate_the_translation(tmp_path, version, target, goal):
+    from srim.notebook import _read_scan, read_run_folder
+
+    folder = _folder_with_precision(tmp_path, version)
+    result, finished = read_run_folder(folder)
+    assert not finished
+    for scan in (result.scan, _read_scan(folder)):
+        assert scan.ions.target == target and scan.ions.abs == goal
+
+
+@pytest.mark.parametrize(("version", "translated"), [("0.15.0", False), ("0.14.1", True)])
+def test_the_scan_viewer_gates_the_translation(tmp_path, monkeypatch, version, translated):
+    from srim.ui.tui import view
+
+    seen = []
+    original = Scan._read_yaml.__func__
+
+    def spy(cls, path, *, translate):
+        seen.append(translate)
+        return original(cls, path, translate=translate)
+
+    def stop(names, plot):
+        raise ValueError("stop here")
+
+    monkeypatch.setattr(Scan, "_read_yaml", classmethod(spy))
+    monkeypatch.setattr(view, "check_plot", stop)
+    folder = _folder_with_precision(tmp_path, version)
+    assert view.main([str(folder)]) == 2
+    assert seen == [translated]
+
+
+def test_a_per_length_goal_refusal_says_the_goal_is_now_ten_times_larger():
+    with pytest.raises(SpecError) as per_length:
+        _scan_with_precision("vacancies_per_A_per_ion_at_50nm")
+    message = str(per_length.value)
+    assert "was renamed to 'vacancies_per_nm_per_ion_at_50nm' in 0.15" in message
+    assert "abs: precision goal" in message and "x10" in message and "per nm instead of per" in message
+    with pytest.raises(SpecError) as length:
+        _scan_with_precision("mean_depth_A")
+    assert "are now in nm" in str(length.value) and "x10" not in str(length.value)
