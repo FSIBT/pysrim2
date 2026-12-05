@@ -496,3 +496,49 @@ def test_a_labelled_edit_that_raises_leaves_no_label_behind():
     with pytest.raises(ValueError):
         doc.edit(broken, label="agent: broken")
     assert not doc.can_undo and doc.undo_label is None
+
+
+HISTOGRAM_PLACES = [
+    (("energy_keV",), SPREAD),
+    (("azimuth_deg",), "10 1\n20 2\n30 1\n"),
+    (("position", "y_nm"), "-5 1\n0 2\n5 1\n"),
+    (("position", "z_nm"), "-5 1\n0 2\n5 1\n"),
+    (("position", "depth_nm"), "10 1\n20 2\n30 1\n"),
+]
+
+
+@pytest.mark.parametrize(
+    ("place", "content"), HISTOGRAM_PLACES, ids=[".".join(p) for p, _ in HISTOGRAM_PLACES]
+)
+def test_every_histogram_place_is_copied_next_to_the_setup_and_survives_a_move(
+    tmp_path, boron_data, write_setup, place, content
+):
+    """Energy, azimuth and the three position keys all go through ``Histogram.with_file``."""
+    source = tmp_path / "elsewhere" / "spread.txt"
+    source.parent.mkdir()
+    source.write_text(content, encoding="utf-8")
+    target = boron_data["ion"]
+    for name in place[:-1]:
+        target = target.setdefault(name, {})
+    target[place[-1]] = {"histogram": {"file": str(source)}}
+    work = tmp_path / "work"
+    path = write_setup(work / "run.yaml", boron_data)
+
+    doc = DocumentModel()
+    doc.open(path)
+    doc.save(path)
+    text = path.read_text(encoding="utf-8")
+    assert "beam/spread.txt" in text and str(source) not in text
+    assert (work / "beam" / "spread.txt").read_text(encoding="utf-8") == content
+
+    moved_folder = tmp_path / "moved"
+    shutil.move(work, moved_folder)
+    again = DocumentModel()
+    again.open(moved_folder / "run.yaml")
+    assert again.problems == []
+    node = again.doc["ion"]
+    for name in place:
+        node = node[name]
+    assert Path(node["histogram"]["file"]).resolve() == (
+        moved_folder / "beam" / "spread.txt"
+    ).resolve()

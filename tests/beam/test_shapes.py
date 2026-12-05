@@ -231,7 +231,7 @@ def test_histogram_classmethods_keep_range(tmp_path):
         Histogram.from_file(path, bounds=(0, 1), range=(0, 1))
 
 
-def test_with_file_returns_a_copy(tmp_path):
+def test_with_file_returns_a_copy():
     h = Histogram([0, 1, 2], [1, 1])
     h.nodes()
     other = h.with_file("beam/x.txt")
