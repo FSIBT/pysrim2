@@ -55,16 +55,31 @@ def test_profile_metadata(results):
     assert "ion" not in meta and "num_ions" not in meta
 
 
+ALIAS_DECLARATION = '    num_ions = deprecated_alias("n_ions", "num_ions")'
+
+
 def test_source_has_no_num_ions():
-    """Only the lines that declare the deprecated alias (and _deprecation.py) say num_ions."""
+    """``num_ions`` appears only as the exact alias declaration, in the classes that have one."""
     found = []
+    declarations = {}
     for path in sorted((ROOT / "srim").rglob("*.py")):
         if path.name in ("_deprecation.py", "_renames.py"):
             continue
+        name = path.relative_to(ROOT).as_posix()
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if "num_ions" in line and "deprecated_alias(" not in line:
-                found.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
+            if "num_ions" not in line:
+                continue
+            if line == ALIAS_DECLARATION:
+                declarations[name] = declarations.get(name, 0) + 1
+            else:
+                found.append(f"{name}:{number}: {line.strip()}")
     assert found == []
+    assert declarations == {
+        "srim/output/events.py": 2,
+        "srim/output/range3d.py": 1,
+        "srim/output/tables.py": 6,
+        "srim/scan/batches.py": 1,
+    }
 
 
 def test_num_ions_property_is_a_deprecated_alias():
