@@ -129,6 +129,7 @@ def _merge_elements(new: list[dict], old: Any) -> list[dict]:
     if not isinstance(old, list):
         return new
     used: set[int] = set()
+    new_known = {key for element in new for key in element}
 
     def known(raw: dict) -> dict:
         return {k: v for k, v in raw.items() if k in new_known}
@@ -136,7 +137,6 @@ def _merge_elements(new: list[dict], old: Any) -> list[dict]:
     def same_symbol(i: int, element: dict) -> bool:
         return isinstance(old[i], dict) and old[i].get("symbol") == element.get("symbol")
 
-    new_known = {key for element in new for key in element}
     out = []
     for position, element in enumerate(new):
         match = next(
