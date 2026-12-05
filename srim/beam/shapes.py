@@ -609,6 +609,10 @@ class Histogram(Shape):
     ):
         """A histogram from bin centres: inner edges at the midpoints, outer edges half a
         neighbouring width beyond the first and last centre.
+
+        ``bounds`` limits the histogram to a range of the variable. ``range=`` is the
+        deprecated old name of ``bounds=`` (a ``Pysrim2DeprecationWarning``; removed in 1.0);
+        giving both is a :class:`TypeError`.
         """
         c = _array(centres, "centres")
         if len(c) < 2:
@@ -625,7 +629,9 @@ class Histogram(Shape):
         """A histogram read from a text file (see :mod:`srim.beam.histfile` for the layout).
 
         A relative ``path`` is taken from ``base_dir`` (the working directory when None). The
-        histogram's ``file`` is the absolute, resolved path.
+        histogram's ``file`` is the absolute, resolved path. ``bounds`` limits the histogram to
+        a range of the variable. ``range=`` is the deprecated old name of ``bounds=`` (a
+        ``Pysrim2DeprecationWarning``; removed in 1.0); giving both is a :class:`TypeError`.
 
         Raises
         ------
