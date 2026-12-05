@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `set_section("run", {"beam": value})` of the agent server refuses a `beam` that is not a mapping, with the same error as `set_section("beam", value)`.
 - `SRResults.df` and the merged `.df` of a batched run return a copy: editing the frame no longer changes what the next call returns.
 - The app's settings, materials and recent files are not rewritten when they cannot be read for a reason other than being missing (a locked file, a permission error): the save fails with the error, and a file written by a newer version keeps its data. A material that lists one element twice keeps each entry's own extra keys when one is removed.
+- In the browser scan viewer, `p` decides between `pause` and `resume` before it changes its own flag, so a `scan_paused` event arriving at the same moment cannot turn a resume into a second pause request.
 - The scan viewer and `load_run` translate old column names in `scan.yaml` only for folders written before 0.15.
 - `Material.from_formula` and `Layer.from_formula` return an instance of the subclass they are called on (they always returned a plain `Material`/`Layer`).
 

@@ -143,8 +143,10 @@ class WebScanApp(ScanApp):
     def action_toggle_pause(self) -> None:
         if self.scan_over():
             return
+        # decided before the flag changes: the follower may set or clear it at any moment
+        word = "resume" if self.pause_event.is_set() else "pause"
         super().action_toggle_pause()
-        self._request("pause" if self.pause_event.is_set() else "resume")
+        self._request(word)
 
     def action_stop(self) -> None:
         if self.scan_over():  # nothing is left to stop, and the tab does not quit
