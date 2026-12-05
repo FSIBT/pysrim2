@@ -30,7 +30,15 @@ from srim.scan.executor import MARKER_NAME
 from srim.ui.tui.state import ScanState
 from srim.ui.web import CONTROL_FILE, read_requests, send_request
 
-from .backend import BackendError
+from .backend import (
+    CRASHED,
+    FAILED,
+    FINISHED,
+    PAUSED,
+    RUNNING,
+    STOPPED,
+    BackendError,
+)
 
 #: the events of the run, one JSON line each (the runner writes them, :func:`run_state` reads)
 EVENTS_FILE = "events.jsonl"
@@ -73,7 +81,7 @@ def start_detached(folder, workers: int, backend: str = "local", env: dict | Non
             f"{folder} is not a scan folder: call mark_scan_folder on it before writing scan.yaml"
         )
     previous = _runner_meta(folder)  # raises when runner.json is unreadable
-    if previous is not None and run_state(folder)["status"] in ("running", "paused"):
+    if previous is not None and run_state(folder)["status"] in (RUNNING, PAUSED):
         raise BackendError(f"a run is already going in {folder}; wait for it or stop it")
     # the old runner.json (and any error it kept) is not this run's
     (folder / PID_FILE).unlink(missing_ok=True)
@@ -138,15 +146,15 @@ def run_state(folder) -> dict:
     meta = _runner_meta(folder) or meta  # the error of a run that ended is written before it goes
     state = _replay(folder)
     if state.finished:
-        status = "stopped" if state.stopped else "finished"
+        status = STOPPED if state.stopped else FINISHED
     elif meta.get("error"):
-        status = "failed"
+        status = FAILED
     elif not alive:
-        status = "crashed"
+        status = CRASHED
     elif state.paused:
-        status = "paused"
+        status = PAUSED
     else:
-        status = "running"
+        status = RUNNING
     errors = [text for level, text in state.warnings if level == "error"]
     if meta.get("error") and not state.finished:
         errors.append(meta["error"])
@@ -169,7 +177,7 @@ def send_control(folder, action: str) -> None:
     if action not in ACTIONS:
         raise BackendError(f"unknown action {action!r} (have: {', '.join(ACTIONS)})")
     status = run_state(folder)["status"]
-    if status not in ("running", "paused"):
+    if status not in (RUNNING, PAUSED):
         raise BackendError(f"the run is {status}; there is nothing to {action}")
     if (_runner_meta(folder) or {}).get("backend") == "app":
         # the app's run reads its controls from its window, not from control.jsonl

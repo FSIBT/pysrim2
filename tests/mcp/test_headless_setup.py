@@ -316,3 +316,14 @@ def test_an_edit_of_a_value_keeps_the_live_flag(tmp_path):
     b = live_session(tmp_path)
     b.set_values(["number_ions=150"])
     assert b.get_setup()["live"] is True
+
+
+@pytest.mark.parametrize("value", ["gaussian", 3, [1, 2]])
+def test_the_run_alias_refuses_a_beam_that_is_not_a_mapping(tmp_path, value):
+    b = valid_setup(HeadlessBackend(tmp_path))
+    with pytest.raises(BackendError) as direct:
+        b.set_section("beam", value)
+    with pytest.raises(BackendError) as alias:
+        b.set_section("run", {"beam": value})
+    assert str(alias.value) == str(direct.value) == "beam must be a mapping"
+    assert "beam" not in b.get_setup()["setup"]

@@ -43,7 +43,14 @@ from srim.installer import steps as installer_steps
 from srim.installer.steps import ComponentUnavailable, Step
 from srim.mcp import results as results_lib
 from srim.mcp._limits import default_workers
-from srim.mcp.backend import NOT_STARTED, UNREADABLE, BackendError, NeedsApp
+from srim.mcp.backend import (
+    NOT_STARTED,
+    PAUSED,
+    RUNNING,
+    UNREADABLE,
+    BackendError,
+    NeedsApp,
+)
 from srim.mcp.detached import (
     PID_FILE,
     run_state,
@@ -70,7 +77,7 @@ SCAN_KEYS = ("grid", "ions", "batch_ions", "seed", "keep_seed", "extract")
 #: belong to ``set_values``)
 SECTIONS = ("ion", "target", "settings", "beam", "scan")
 #: the statuses of a run that is going: its folder is not deleted
-LIVE_STATUSES = ("running", "paused")
+LIVE_STATUSES = (RUNNING, PAUSED)
 #: the doctor's checks that a run does not need: a stale agent skill, the size of the run
 #: folders and the package's own version never stop a run
 NOT_NEEDED_FOR_RUNS = ("pysrim2", "agent-skill", "run-directories")
@@ -688,6 +695,8 @@ def _set_run(doc: dict, value: dict) -> None:
             continue
         if item is None and key == "beam":
             doc.pop("beam", None)  # no beam options: a plain beam
+        elif key == "beam":
+            doc[key] = _mapping(item, "beam")  # as set_section("beam", ...)
         else:
             doc[key] = deepcopy(item)
 

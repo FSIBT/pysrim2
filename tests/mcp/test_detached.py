@@ -303,3 +303,72 @@ def test_runner_backend_refuses_a_run_file_it_cannot_read(tmp_path):
     (folder / PID_FILE).write_text("not json", encoding="utf-8")
     with pytest.raises(BackendError, match="not a run file"):
         runner_backend(folder)
+
+
+@pytest.mark.parametrize(
+    ("finished", "stopped", "error", "alive", "paused"),
+    [
+        (True, False, None, False, False),
+        (True, True, None, False, False),
+        (False, False, "boom", False, False),
+        (False, False, None, False, False),
+        (False, False, None, True, True),
+        (False, False, None, True, False),
+    ],
+)
+def test_every_run_state_status_is_a_known_status(
+    tmp_path, monkeypatch, finished, stopped, error, alive, paused
+):
+    import types
+
+    from srim.mcp import detached
+    from srim.mcp.backend import STATUSES
+
+    (tmp_path / "scan.yaml").write_text("x")
+    state = types.SimpleNamespace(
+        finished=finished,
+        stopped=stopped,
+        paused=paused,
+        warnings=[],
+        n_points=0,
+        points={},
+        finished_points=lambda: 0,
+        total_ions=lambda: 0,
+        elapsed=lambda now: 0.0,
+    )
+    meta = {"pid": 1, "error": error}
+    monkeypatch.setattr(detached, "_runner_meta", lambda folder: meta)
+    monkeypatch.setattr(detached, "_pid_alive", lambda pid: alive)
+    monkeypatch.setattr(detached, "_replay", lambda folder: state)
+    assert detached.run_state(tmp_path)["status"] in STATUSES
+
+
+def test_status_code_uses_the_backend_constants_not_literals():
+    """``status`` is assigned and compared through the constants of srim/mcp/backend.py."""
+    import ast
+
+    from srim.mcp import detached, headless
+    from srim.mcp.backend import STATUSES
+
+    for module in (detached, headless):
+        tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.Assign):
+                names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            if not any(n == "status" or n.endswith("STATUSES") for n in names):
+                continue
+            literals = [
+                c.value
+                for c in ast.walk(node.value)
+                if isinstance(c, ast.Constant) and c.value in STATUSES
+            ]
+            assert not literals, f"{module.__name__} line {node.lineno}: {literals}"
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Compare) and any(
+                isinstance(c, ast.Constant) and c.value in STATUSES
+                for part in [node.left, *node.comparators]
+                for c in ast.walk(part)
+            ):
+                left = ast.unparse(node.left)
+                assert "status" not in left, f"{module.__name__} line {node.lineno}"
