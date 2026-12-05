@@ -61,7 +61,10 @@ class Backend(Protocol):
     def set_section(self, name: str, value: Any) -> dict:
         """Replace a section: ``"ion"``, ``"target"``, ``"settings"``, ``"beam"`` (None: a plain
         beam) or ``"scan"`` (None makes a single run). ``"run"`` is an alias for the top-level
-        keys (``settings``, ``beam`` and the scalars). Raises :class:`BackendError`."""
+        keys (``settings``, ``beam`` and the scalars). A ``live`` key of the alias is not part of
+        the setup: it turns the session's live flag on or off (a bool; refused while the setup
+        has a scan) and is never saved; without it the flag is left as it is. Raises
+        :class:`BackendError`."""
 
     def new_setup(self) -> dict:
         """An empty setup with no path."""

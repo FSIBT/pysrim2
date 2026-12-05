@@ -166,8 +166,9 @@ these are the groups:
   does not change. `get_setup` returns the run.yaml sections in `setup` and the live flag beside
   it as `live`. Live (the results of a single run build up in ten batches) is a session flag
   that the window's check box sets, or `set_section("run", {"live": true})` (a non-bool is
-  refused, and so is `true` while the setup has a scan): it is never saved to the file, and a 0.13 or 0.14 file that
-  was saved live opens with it on.
+  refused, and so is `true` while the setup has a scan): it is never saved to the file, and a
+  0.13 or 0.14 file that was saved live opens with it on. Without a `live` key, `set_section("run", ...)`
+  leaves the flag as it is.
 - **Looking up input:** `lookup_element` (an element or isotope, such as `N15`), and
   `find_material` (a compound with its formula and density, such as `SiO2`). Use these
   rather than guessing a density or a composition.
