@@ -417,9 +417,9 @@ def _spec_path(value, occurrences):
 
 
 def _no_srim() -> str | None:
-    """Why nothing can start (no SRIM directory), or None. Exit 2, as for ``scan run``."""
+    """Why nothing can start (no ``TRIM.exe``), or None. Exit 2, as for ``scan run``."""
     directory = srim_dir()
-    if directory.is_dir():
+    if (directory / "TRIM.exe").is_file():
         return None
     return f"no SRIM found in {directory}; run: pysrim2 install srim (or set PYSRIM2_SRIM_DIR)"
 

@@ -41,6 +41,7 @@ def srim_install(tmp_path, monkeypatch):
     directory = tmp_path / "srim"
     directory.mkdir()
     (directory / ".pysrim2-installed").write_text("deadbeef")
+    (directory / "TRIM.exe").write_bytes(b"")
     monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(directory))
     monkeypatch.setenv("PYSRIM2_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(shutil, "which", lambda name: None)
@@ -334,6 +335,24 @@ def test_run_without_srim_exits_2(run_yaml, tmp_path, monkeypatch, capsys):
     assert cli.main(["run", str(run_yaml), "-o", str(tmp_path / "out")]) == 2
     err = capsys.readouterr().err
     assert "no SRIM found" in err and "PYSRIM2_SRIM_DIR" in err
+
+
+def test_run_with_an_empty_srim_folder_exits_2(run_yaml, tmp_path, monkeypatch, capsys):
+    empty = tmp_path / "empty-srim"
+    empty.mkdir()
+    monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(empty))
+    assert cli.main(["run", str(run_yaml), "-o", str(tmp_path / "out")]) == 2
+    assert "no SRIM found" in capsys.readouterr().err
+
+
+def test_run_of_a_beam_with_an_empty_srim_folder_exits_2(tmp_path, monkeypatch, capsys):
+    empty = tmp_path / "empty-srim"
+    empty.mkdir()
+    monkeypatch.setenv("PYSRIM2_SRIM_DIR", str(empty))
+    monkeypatch.delenv(SCAN_RUNNER_VAR, raising=False)
+    path = beam_yaml(tmp_path, number_ions=200)
+    assert cli.main(["run", str(path), "-o", str(tmp_path / "out")]) == 2
+    assert "no SRIM found" in capsys.readouterr().err
 
 
 def test_run_of_a_beam_without_srim_exits_2(tmp_path, monkeypatch, capsys):
