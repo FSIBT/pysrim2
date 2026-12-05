@@ -197,7 +197,10 @@ def test_p_and_q_write_requests_and_do_not_change_the_flags_alone(folder):
             await pilot.press("p")
             await until(lambda: control.exists() and control.read_text() == "pause\n")
             write_events(folder, ScanPaused(paused=True, time=0.0))
-            await until(lambda: app.pause_event.is_set())
+            # the flag is already set by the key, so wait for the event itself to be taken: the
+            # state shows it (waiting for the flag returned at once, and the follower could take
+            # the event while the next key was being handled)
+            await until(lambda: app.state.paused)
             await pilot.press("p")
             await until(lambda: control.read_text() == "pause\nresume\n")
             await pilot.press("q")
@@ -211,6 +214,23 @@ def test_p_and_q_write_requests_and_do_not_change_the_flags_alone(folder):
         run(scenario())
     finally:
         stop_follower(follower)
+
+
+def test_the_request_is_decided_before_the_flag_changes(folder, monkeypatch):
+    """A ``scan_paused`` event that lands while ``p`` is handled must not change what is asked:
+    pausing a paused scan asks for ``resume``, whatever the follower does meanwhile."""
+    scan = make_scan_folder(folder)
+    app, _ = make_viewer(folder, scan)
+    app.pause_event.set()  # the scan is paused
+    toggle = view.ScanApp.action_toggle_pause
+
+    def toggle_then_the_follower_sets_the_flag(self):
+        toggle(self)
+        self.pause_event.set()  # the follower takes the scan_paused event of the first pause
+
+    monkeypatch.setattr(view.ScanApp, "action_toggle_pause", toggle_then_the_follower_sets_the_flag)
+    app.action_toggle_pause()
+    assert (folder / web.CONTROL_FILE).read_text() == "resume\n"
 
 
 def test_several_viewers_of_one_scan_show_the_same_state(folder):

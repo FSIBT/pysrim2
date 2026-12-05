@@ -174,7 +174,7 @@ def _blocks(path: Path):
     elif path.suffix == ".rst":
         for match in _RST_BLOCK.finditer(text):
             body = match.group("body")
-            indent = min(len(l) - len(l.lstrip()) for l in body.splitlines() if l.strip())
+            indent = min(len(row) - len(row.lstrip()) for row in body.splitlines() if row.strip())
             code = "\n".join(line[indent:] for line in body.splitlines())
             yield text[: match.start("body")].count("\n") + 1, code
 
