@@ -133,7 +133,7 @@ def _name_of(func: ast.expr) -> str | None:
 
 
 def old_names_in(tree: ast.AST) -> list[tuple[int, str]]:
-    """``(line, what)`` of every old name in parsed code: keywords, positions, attributes, strings."""
+    """``(line, what)`` of each old name in parsed code."""
     hits = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
