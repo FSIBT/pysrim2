@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+import deprecation_caller as caller
 import srim
 from srim import SR, TRIM, Ion, Layer, SRSettings, TRIMSettings
 from srim._deprecation import Pysrim2DeprecationWarning
@@ -156,3 +157,42 @@ def test_warning_points_at_the_caller(name, tmp_path):
 
 def test_exported():
     assert srim.Pysrim2DeprecationWarning is Pysrim2DeprecationWarning
+
+
+def _call_lines():
+    """function name -> line of its ``# CALL`` in the out-of-package caller module"""
+    import ast
+
+    path = Path(caller.__file__)
+    text = path.read_text()
+    lines = text.splitlines()
+    found = {}
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):
+            span = range(node.lineno, node.end_lineno + 1)
+            marked = [n for n in span if lines[n - 1].endswith("# CALL")]
+            assert len(marked) == 1, node.name
+            found[node.name] = marked[0]
+    return found
+
+
+CALL_LINES = _call_lines()
+
+
+@pytest.mark.parametrize("name", sorted(caller.CALLS))
+def test_warning_is_blamed_on_the_line_of_an_out_of_package_caller(name, tmp_path):
+    function = caller.CALLS[name]
+    args = (_write_hist(tmp_path),) if name == "histogram_from_file_range" else ()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        function(*args)
+    ours = [w for w in caught if issubclass(w.category, Pysrim2DeprecationWarning)]
+    assert ours, f"{name} did not warn"
+    for w in ours:
+        assert (w.filename, w.lineno) == (caller.__file__, CALL_LINES[name]), (
+            f"{name}: {w.message} blamed on {w.filename}:{w.lineno}"
+        )
+
+
+def test_the_caller_module_covers_every_case():
+    assert set(CALL_LINES) == set(caller.CALLS)
