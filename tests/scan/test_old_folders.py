@@ -17,24 +17,42 @@ from srim.spec import SpecError
 FIXTURE = Path("test_files/scan-0.14")
 
 
-def test_old_scan_folder_translates(tmp_path):
+def test_old_scan_folder_translates_exactly_and_reads_back_the_same_twice(tmp_path):
     folder = shutil.copytree(FIXTURE, tmp_path / "s")
     old = pd.read_csv(FIXTURE / "result" / "scan.csv")
-    res = read_scan_result(folder)
+    first = read_scan_result(folder)
+    second = read_scan_result(folder)  # a second read: no double scaling, no drift
+    pd.testing.assert_frame_equal(first.table, second.table, check_exact=True)
     a_cols = [c for c in old.columns if c.endswith("_A") or c.endswith("_A_err")]
     assert a_cols  # the fixture really has old names
-    for c in a_cols:
-        new = c.replace("_A_err", "_nm_err") if c.endswith("_err") else c[:-2] + "_nm"
-        np.testing.assert_allclose(res.table[new], old[c] / 10)
     per_a = [c for c in old.columns if "_per_A_per_ion" in c]
     assert per_a
-    for c in per_a:
-        np.testing.assert_allclose(res.table[c.replace("_per_A_", "_per_nm_")], old[c] * 10)
-    assert not [c for c in res.table.columns if c.endswith("_A") or "_per_A" in c or "_A_" in c]
-    # eV per ion and other unit-free columns are untouched
-    np.testing.assert_allclose(
-        res.table["energy_to_recoils_eV_per_ion"], old["energy_to_recoils_eV_per_ion"]
-    )
+    for res in (first, second):
+        for c in a_cols:
+            new = c.replace("_A_err", "_nm_err") if c.endswith("_err") else c[:-2] + "_nm"
+            # lengths: Angstrom to nm, a division by 10 (exact, not a multiplication by 0.1)
+            pd.testing.assert_series_equal(
+                res.table[new], old[c] / 10, check_names=False, check_exact=True
+            )
+        for c in per_a:
+            # a value per Angstrom is ten times the value per nm
+            pd.testing.assert_series_equal(
+                res.table[c.replace("_per_A_", "_per_nm_")],
+                old[c] * 10,
+                check_names=False,
+                check_exact=True,
+            )
+        assert not [c for c in res.table.columns if c.endswith("_A") or "_per_A" in c or "_A_" in c]
+        # eV per ion and other unit-free columns are untouched
+        pd.testing.assert_series_equal(
+            res.table["energy_to_recoils_eV_per_ion"],
+            old["energy_to_recoils_eV_per_ion"],
+            check_exact=True,
+        )
+    # the stored file itself is never rewritten
+    assert (folder / "result" / "scan.csv").read_bytes() == (
+        FIXTURE / "result" / "scan.csv"
+    ).read_bytes()
 
 
 def test_old_folder_through_load_run_and_mcp(tmp_path):
@@ -79,8 +97,15 @@ def test_the_same_definition_is_still_refused_when_it_is_run(tmp_path):
     def never(spec):
         raise AssertionError("a refused scan must not run")
 
-    with pytest.raises(SpecError, match="was renamed"):
-        run_scan(Scan.from_yaml(folder / "scan.yaml"), folder / "out", runner=never)
+    # the refusal comes from reading the definition, so nothing is run and nothing is written
+    out = folder / "out"
+    with pytest.raises(SpecError) as refused:
+        run_scan(Scan.from_yaml(folder / "scan.yaml"), out, runner=never)
+    assert type(refused.value) is SpecError
+    assert "scan.precision.target: 'mean_depth_A' was renamed to 'mean_depth_nm' in 0.15" in str(
+        refused.value
+    )
+    assert not out.exists()
 
 
 # -- only folders written before 0.15 are translated ---------------------------------------------
@@ -237,3 +262,74 @@ def test_a_per_length_goal_refusal_says_the_goal_is_now_ten_times_larger():
     with pytest.raises(SpecError) as length:
         _scan_with_precision("mean_depth_A")
     assert "are now in nm" in str(length.value) and "x10" not in str(length.value)
+
+
+# -- the extract names of an old scan.yaml --------------------------------------------------------
+
+
+def test_extract_names_of_an_old_definition_are_translated_when_the_folder_is_read(
+    tmp_path, monkeypatch
+):
+    from srim.scan import extract
+
+    monkeypatch.setitem(extract._REGISTRY, "depth_nm", lambda results, point: {})
+    monkeypatch.setitem(extract._REGISTRY, "peak_depth_nm", lambda **params: lambda r, p: {})
+    monkeypatch.setattr(extract, "_FACTORIES", extract._FACTORIES | {"peak_depth_nm"})
+    folder = shutil.copytree(FIXTURE, tmp_path / "s")
+    path = folder / "scan.yaml"
+    document = yaml.safe_load(path.read_text())
+    document["scan"]["extract"] = ["implant_summary", "depth_A", {"peak_depth_A": {}}]
+    path.write_text(yaml.safe_dump(document, sort_keys=False))
+    with pytest.raises(SpecError, match="'depth_A' was renamed to 'depth_nm'"):
+        Scan.from_yaml(path)  # a definition that is run is refused
+    for scan in (
+        Scan._read_yaml(path, translate=True),
+        read_scan_result(folder).scan,
+        load_run(folder).result.scan,
+    ):
+        assert scan.extract == ["implant_summary", "depth_nm", {"peak_depth_nm": {}}]
+
+
+# -- a batched point written by 0.14 ------------------------------------------------------------
+
+
+def _old_batched_point(tmp_path):
+    """A batched point as 0.14 wrote it: old names in units.csv and beam_bins.csv, no 0.15 stamp."""
+    from srim.scan.batches import write_point_record
+    from srim.spec import RunSpec
+
+    spec = RunSpec.from_yaml(FIXTURE / "points" / "674c3dcd9a58f4e1" / "run.yaml")
+    point = tmp_path / "point"
+    for unit in (0, 1):
+        shutil.copytree("test_files/1", point / "batches" / str(unit))
+    bins = pd.DataFrame({"bin": [0, 1], "energy_keV": [10.0, 12.0], "angle_deg": [7.0, 7.0]})
+    rows = [(0, 0, 0, 10, 100), (1, 0, 1, 10, 101)]
+    write_point_record(point, spec, rows, bins, provenance={"pysrim2_version": "0.14.1"})
+    units = pd.read_csv(point / "units.csv").rename(columns={"n_ions": "num_ions"})
+    units.to_csv(point / "units.csv", index=False)
+    old_bins = bins.assign(width_A=[50.0, 60.0])
+    old_bins.to_csv(point / "beam_bins.csv", index=False)
+    return point
+
+
+def test_open_results_and_merged_results_read_an_old_point_in_the_new_units(tmp_path):
+    from srim.beam import open_results
+    from srim.output import Results
+    from srim.scan import MergedResults
+
+    point = _old_batched_point(tmp_path)
+    single = Results("test_files/1")
+    for opened in (open_results(point), MergedResults(point)):
+        with opened as merged:
+            assert merged.n_ions == 20
+            assert list(merged.beam_bins["width_nm"]) == [5.0, 6.0]
+            assert "width_A" not in merged.beam_bins.columns
+            # the batches are parsed with the current parser: nm, and the two batches have the
+            # same profile, so the ion-weighted mean is the single result's, with no rescaling
+            assert "depth_nm" in merged.ioniz.df.columns
+            np.testing.assert_allclose(merged.ioniz.df["depth_nm"], single.ioniz.df["depth_nm"])
+            np.testing.assert_allclose(
+                merged.ioniz.df["ions_eV_per_nm_per_ion"],
+                single.ioniz.df["ions_eV_per_nm_per_ion"],
+            )
+            assert list(merged.range3d.df["batch"].unique()) == [0, 1]
