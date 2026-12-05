@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from srim._deprecation import Pysrim2DeprecationWarning
@@ -145,3 +146,14 @@ def test_old_accessors_keep_their_values():
         assert res.units == "MeV/(mg/cm2)"
         assert res.ion == {"A1": 131.293, "Z1": 54, "name": "Xenon"}
         assert res.target["density g/cm3"] == 3.21
+
+
+def test_a_caller_cannot_change_the_cached_df_or_metadata():
+    results = SRResults(SRIM)
+    first = results.df
+    original = first.copy()
+    first.iloc[:, :] = -1.0
+    first["extra"] = 1
+    pd.testing.assert_frame_equal(results.df, original)
+    results.metadata["n_ions"] = -5
+    assert results.metadata.get("n_ions") != -5

@@ -74,7 +74,10 @@ class SRResults(OwnsRunDir):
 
     @property
     def df(self):
-        """The table as a DataFrame (keV, nm and the stopping unit in the column names)."""
+        """The table as a DataFrame (keV, nm and the stopping unit in the column names).
+
+        Each call returns a copy: changing it does not change what a later call returns.
+        """
         if self._df is None:
             _, suffix, factor = self._unit_info()
             energy, e_stop, n_stop, rng, long_s, lat_s = self._data
@@ -89,11 +92,11 @@ class SRResults(OwnsRunDir):
                     "lateral_straggling_nm": lat_s * 1e3,
                 }
             )
-        return self._df
+        return self._df.copy()
 
     @property
     def metadata(self):
-        """Ion, density and stopping-unit information (keys without spaces)."""
+        """Ion, density and stopping-unit information (keys without spaces; a copy)."""
         if self._metadata is None:
             self._metadata = {
                 "ion_symbol": ElementDB.lookup(self._ion["Z1"])["symbol"],
@@ -103,7 +106,7 @@ class SRResults(OwnsRunDir):
                 "output_type": self._unit_info()[0],
                 "stopping_unit": self._units,
             }
-        return self._metadata
+        return dict(self._metadata)
 
     def _read_stopping_units(self, output):
         """read stopping units used in the calculation"""

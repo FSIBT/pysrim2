@@ -349,3 +349,11 @@ def test_write_atomic_gives_up_after_its_retries_and_removes_its_temporary_file(
     assert len(attempts) == 4  # the first try and three retries
     assert target.read_text(encoding="utf-8") == "old\n"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["units.live.csv"]
+
+
+def test_a_caller_cannot_change_the_cached_merged_df():
+    merged = run_batches(SPEC, 15, 10, seed=1, runner=Runner())
+    first = merged.ioniz.df
+    original = first.copy()
+    first.iloc[:, 1:] = -1.0
+    pd.testing.assert_frame_equal(merged.ioniz.df, original)

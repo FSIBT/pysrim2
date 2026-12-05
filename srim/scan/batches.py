@@ -214,10 +214,11 @@ class _MergedTable:
 
     @property
     def df(self):
-        """Merged :class:`pandas.DataFrame` (built on first access, then cached)"""
+        """Merged :class:`pandas.DataFrame` (built on first access, then cached; each call
+        returns a copy, so a caller's edit does not change later calls)"""
         if self._df is None:
             self._df = self._build()
-        return self._df
+        return self._df.copy()
 
     def _build(self):
         parts = self._parts()
