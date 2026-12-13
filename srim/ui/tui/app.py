@@ -109,8 +109,8 @@ class ScanApp(App):
             return
         if not self.screen_stack:  # starting up or shutting down: nothing to draw yet
             return
-        # a screen whose on_mount has not run yet (its tables have no columns) waits a tick
-        if isinstance(self.screen, PlotScreen | DashboardScreen) and self.screen.is_mounted:
+        # a screen that is not built yet (its widgets are not all there) waits a tick
+        if isinstance(self.screen, PlotScreen | DashboardScreen) and self.screen.ready:
             self.screen.update_from(self)
 
     def scan_over(self) -> bool:
@@ -213,10 +213,19 @@ class _LiveScreen(Screen):
         """Show everything again at the next update (the state was replaced)."""
         self._shown.clear()
 
+    @property
+    def ready(self) -> bool:
+        """True once the screen is mounted and every widget of ``compose`` is on it.
+
+        ``is_mounted`` alone is not enough: Textual sets it even when the mount did not
+        finish, and a slow machine can run a tick in between. The ``Footer`` is the last
+        widget each view composes, so the views are ready once it is there."""
+        return self.is_mounted and bool(self.query(Footer))
+
     def _show(self, widget_id: str, text: str) -> None:
         if self._shown.get(widget_id) != text:
-            self._shown[widget_id] = text
             self.query_one(f"#{widget_id}", Static).update(Text(text))
+            self._shown[widget_id] = text  # only once it is shown, so a failure tries again
 
 
 class PlotScreen(_LiveScreen):
@@ -260,7 +269,8 @@ class PlotScreen(_LiveScreen):
         self._show("strip", status_line(state, app.clock(), app.status_note))
 
     def on_screen_resume(self) -> None:
-        self.update_from(self.app)
+        if self.ready:
+            self.update_from(self.app)
 
 
 class DashboardScreen(_LiveScreen):
@@ -319,7 +329,8 @@ class DashboardScreen(_LiveScreen):
 
     def on_screen_resume(self) -> None:
         self._seen = None  # the view was hidden: check the table again
-        self.update_from(self.app)
+        if self.ready:
+            self.update_from(self.app)
 
     def update_from(self, app: ScanApp) -> None:
         state = app.state

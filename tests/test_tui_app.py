@@ -459,3 +459,36 @@ def test_q_after_a_stopped_scan_still_exits_when_it_ends(tmp_path):
             await until(lambda: app.return_code is not None)
 
     run(scenario())
+
+
+def test_a_view_whose_widgets_are_not_all_there_waits_for_the_next_tick(tmp_path):
+    """A tick can come while a view's widgets are not all on it (seen on a slow CI runner,
+    where ``is_mounted`` was already true): the redraw waits for the next tick instead of
+    failing on the missing widget, and text that could not be shown is not taken as shown."""
+    from textual.css.query import NoMatches
+    from textual.widgets import Footer
+
+    scan = scan_of()
+    app, events, _, _ = make_app(scan, tmp_path)
+    feed_start(events, scan, tmp_path)
+
+    async def scenario():
+        async with app.run_test(size=(120, 40)) as pilot:
+            await until(
+                lambda: isinstance(app.screen, PlotScreen) and "done 0/3" in app.screen.status_text
+            )
+            screen = app.screen
+            assert screen.ready
+            await screen.query_one("#strip").remove()
+            await screen.query_one(Footer).remove()
+            assert not screen.ready
+            screen.forget()
+            app.tick()  # skips the redraw: no NoMatches
+            assert screen.status_text == ""
+            with pytest.raises(NoMatches):
+                screen._show("strip", "text")
+            assert screen.status_text == ""  # not recorded, so the next update tries again
+            events.put(None)
+            await pilot.pause()
+
+    run(scenario())

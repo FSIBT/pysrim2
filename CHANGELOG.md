@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The live scan view (`--ui tui`, the web view) could stop with `NoMatches: No nodes match '#strip'` when a refresh came before the view's widgets were all on screen (seen on a slow machine). The refresh now waits for the next tick.
+
 ## [0.15.1] - 2026-12-05
 
 ### Changed
