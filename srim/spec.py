@@ -35,8 +35,10 @@ run ignores it.
 
 import math
 import numbers
+import os
 import random
 import re
+import time
 from copy import deepcopy
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -50,6 +52,25 @@ if TYPE_CHECKING:  # srim.beam imports this module, so its types are only named 
     from .beam.spec import BeamOptions, PositionSpec
 
 __all__ = ["ElementSpec", "IonSpec", "LayerSpec", "RunSpec", "SpecError"]
+
+#: Windows refuses to open a file while :func:`os.replace` puts a new one in its place (a
+#: running scan rewrites its ``scan.yaml``): a read is tried again this many times,
+#: :data:`_READ_DELAY` seconds apart, before it fails. Elsewhere the replace is atomic.
+_READ_RETRIES = 10 if os.name == "nt" else 0
+_READ_DELAY = 0.05
+
+
+def _read_text(path) -> str:
+    """The text of ``path`` (UTF-8), read again on Windows while a writer replaces the file."""
+    for attempt in range(_READ_RETRIES + 1):
+        try:
+            return Path(path).read_text(encoding="utf-8")
+        except PermissionError:
+            if attempt == _READ_RETRIES:
+                raise
+            time.sleep(_READ_DELAY)
+    raise AssertionError("unreachable")
+
 
 SCHEMA_VERSION = 1  # major version written as "version" by RunSpec.to_dict; part of spec_hash
 
@@ -443,7 +464,7 @@ class RunSpec:
     def from_yaml(cls, path):
         """Read and validate a ``run.yaml``. Raises :class:`SpecError`."""
         try:
-            document = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+            document = yaml.safe_load(_read_text(path))
         except yaml.YAMLError as exc:
             raise SpecError(f"{path}: not valid YAML: {exc}") from exc
         if not isinstance(document, dict):

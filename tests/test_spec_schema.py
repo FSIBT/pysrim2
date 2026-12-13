@@ -1,6 +1,7 @@
 """run.yaml schema versioning: parsing, required version, stamping."""
 
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 import yaml
@@ -356,3 +357,31 @@ def test_hash_form_renames_bounds_in_distributions_only():
     out = _hash_form(data)
     assert out["ion"]["energy_keV"] == {"gaussian": {"mean": 20, "sigma": 1, "range": [15, 25]}}
     assert data["ion"]["energy_keV"]["gaussian"]["bounds"] == [15, 25]
+
+
+def test_a_run_file_being_replaced_is_read_again_on_windows(tmp_path, monkeypatch):
+    """Windows refuses to open a file while os.replace puts a new one in its place (a running
+    scan rewrites its scan.yaml): the read is tried again instead of failing at once."""
+    import srim.spec
+
+    path = tmp_path / "run.yaml"
+    RunSpec.from_dict(plain()).to_yaml(path)
+    real = Path.read_text
+    refusals = []
+
+    def busy_twice(self, *args, **kwargs):
+        if self == path and len(refusals) < 2:
+            refusals.append(self)
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", busy_twice)
+    monkeypatch.setattr(srim.spec, "_READ_RETRIES", 3)
+    monkeypatch.setattr(srim.spec, "_READ_DELAY", 0)
+    assert spec_hash(RunSpec.from_yaml(path)) == spec_hash(RunSpec.from_dict(plain()))
+    assert len(refusals) == 2
+
+    refusals.clear()
+    monkeypatch.setattr(srim.spec, "_READ_RETRIES", 0)  # elsewhere: no retry
+    with pytest.raises(PermissionError):
+        RunSpec.from_yaml(path)
